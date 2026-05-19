@@ -31,7 +31,7 @@ prost = "0.13"
 prost-types = "0.13"
 protoc-bin-vendored = "3"
 # TLS introspection (peer cert parsing on the server)
-x509-parser = "0.16"
+x509-parser = "0.18"
 tokio-rustls = "0.26"
 webpki-roots = "0.26"
 axum = { version = "0.7", features = ["ws", "macros"] }
