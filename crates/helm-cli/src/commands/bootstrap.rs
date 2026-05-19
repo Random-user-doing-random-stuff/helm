@@ -1,0 +1,252 @@
+//! One-shot dev setup. Idempotent.
+//!
+//! 1. Wait for Postgres on DATABASE_URL.
+//! 2. Run migrations.
+//! 3. Generate ./secrets/ca.{key,crt} if missing.
+//! 4. Generate ./secrets/jwt.secret if missing.
+//! 5. Generate ./secrets/command-signing.key if missing.
+//! 6. Write/refresh .env with sensible dev defaults.
+//! 7. Seed dev tenant + admin user if DB is empty.
+
+use base64::Engine;
+use clap::Parser;
+use rand::RngCore;
+use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair};
+use std::path::PathBuf;
+use std::time::Duration;
+use time::OffsetDateTime;
+
+#[derive(Parser)]
+pub struct Args {
+    /// Connection URL used for migrations + seeding. Needs DDL perms.
+    /// Defaults to the superuser from the bundled docker-compose.
+    #[arg(
+        long,
+        env = "DATABASE_URL_MIGRATOR",
+        default_value = "postgres://postgres:postgres@localhost:5432/helm"
+    )]
+    pub database_url_migrator: String,
+
+    /// Connection URL the application server will use (low-priv role created
+    /// by migration 0012).
+    #[arg(
+        long,
+        env = "DATABASE_URL",
+        default_value = "postgres://helm_app:devpass@localhost:5432/helm"
+    )]
+    pub database_url: String,
+
+    /// Directory for generated secrets.
+    #[arg(long, default_value = "./secrets")]
+    pub secrets_dir: PathBuf,
+
+    /// Migrations directory.
+    #[arg(long, default_value = "./db/migrations")]
+    pub migrations: PathBuf,
+
+    /// Skip waiting for Postgres.
+    #[arg(long)]
+    pub no_wait: bool,
+}
+
+pub async fn run(args: Args) -> anyhow::Result<()> {
+    std::fs::create_dir_all(&args.secrets_dir)?;
+
+    if !args.no_wait {
+        wait_for_db(&args.database_url_migrator).await?;
+    }
+
+    println!("→ Running migrations…");
+    run_migrations(&args.database_url_migrator, &args.migrations).await?;
+
+    println!("→ Ensuring CA…");
+    ensure_ca(&args.secrets_dir)?;
+
+    println!("→ Ensuring JWT secret…");
+    let jwt_secret = ensure_random_secret(&args.secrets_dir.join("jwt.secret"))?;
+
+    println!("→ Ensuring command signing key…");
+    ensure_signing_key(&args.secrets_dir.join("command-signing.key"))?;
+
+    println!("→ Writing .env…");
+    write_dev_env(&args, &jwt_secret)?;
+
+    println!("→ Seeding dev tenant + admin…");
+    // Use the migrator URL: helm_app may not exist yet on a fresh DB if
+    // migration 0012 hasn't fully landed (it does here, but using migrator is
+    // simpler and seed needs INSERT on tenants/users which migrator has).
+    seed_dev(&args.database_url_migrator).await?;
+
+    println!();
+    println!("✅ Helm is ready.");
+    println!();
+    println!("   Login:    admin@helm.local / admin");
+    println!("   Server:   cargo run -p helm-server");
+    println!("   Dashboard: pnpm --filter dashboard dev   (then open http://localhost:5173)");
+    println!("   Fake fleet: cargo run -p helm-cli -- fake-fleet --count 10");
+    println!();
+    Ok(())
+}
+
+async fn wait_for_db(url: &str) -> anyhow::Result<()> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    print!("→ Waiting for Postgres…");
+    loop {
+        match sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .acquire_timeout(Duration::from_secs(2))
+            .connect(url)
+            .await
+        {
+            Ok(pool) => {
+                pool.close().await;
+                println!(" up");
+                return Ok(());
+            }
+            Err(_) if std::time::Instant::now() < deadline => {
+                print!(".");
+                use std::io::Write;
+                let _ = std::io::stdout().flush();
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+            Err(e) => {
+                println!();
+                anyhow::bail!("Postgres unreachable after 60s: {e}");
+            }
+        }
+    }
+}
+
+async fn run_migrations(url: &str, dir: &std::path::Path) -> anyhow::Result<()> {
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(2)
+        .connect(url)
+        .await?;
+    sqlx::migrate::Migrator::new(dir.to_path_buf())
+        .await?
+        .run(&pool)
+        .await?;
+    Ok(())
+}
+
+fn ensure_ca(dir: &std::path::Path) -> anyhow::Result<()> {
+    let cert_path = dir.join("ca.crt");
+    let key_path = dir.join("ca.key");
+    if cert_path.exists() && key_path.exists() {
+        return Ok(());
+    }
+
+    let mut params = CertificateParams::new(vec!["Helm Internal CA".into()])?;
+    params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    params.not_before = OffsetDateTime::now_utc() - time::Duration::hours(1);
+    params.not_after = OffsetDateTime::now_utc() + time::Duration::days(3650);
+
+    let key = KeyPair::generate()?;
+    let cert = params.self_signed(&key)?;
+    std::fs::write(&cert_path, cert.pem())?;
+    std::fs::write(&key_path, key.serialize_pem())?;
+    restrict_perms(&key_path);
+    Ok(())
+}
+
+fn ensure_signing_key(path: &std::path::Path) -> anyhow::Result<()> {
+    if path.exists() {
+        return Ok(());
+    }
+    let mut bytes = [0u8; 32];
+    rand::thread_rng().fill_bytes(&mut bytes);
+    std::fs::write(path, hex::encode(bytes))?;
+    restrict_perms(path);
+    Ok(())
+}
+
+fn ensure_random_secret(path: &std::path::Path) -> anyhow::Result<String> {
+    if let Ok(existing) = std::fs::read_to_string(path) {
+        let s = existing.trim().to_string();
+        if !s.is_empty() {
+            return Ok(s);
+        }
+    }
+    let mut buf = [0u8; 32];
+    rand::thread_rng().fill_bytes(&mut buf);
+    let secret = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(buf);
+    std::fs::write(path, &secret)?;
+    restrict_perms(path);
+    Ok(secret)
+}
+
+fn write_dev_env(args: &Args, jwt_secret: &str) -> anyhow::Result<()> {
+    let env_path = std::path::Path::new(".env");
+    if env_path.exists() {
+        return Ok(()); // Don't clobber custom envs.
+    }
+    let secrets = args.secrets_dir.display();
+    let contents = format!(
+        "# Auto-generated by `helmctl bootstrap`. Edit freely.\n\
+         DATABASE_URL={}\n\
+         DATABASE_URL_MIGRATOR={}\n\
+         HELM_SERVER__JWT_SECRET={jwt_secret}\n\
+         HELM_SERVER__CA_KEY_PATH={secrets}/ca.key\n\
+         HELM_SERVER__CA_CERT_PATH={secrets}/ca.crt\n\
+         HELM_SERVER__INSECURE=true\n\
+         HELM_AGENT__SERVER_URL=http://localhost:50051\n\
+         HELM_AGENT__INSECURE=true\n\
+         RUST_LOG=info,helm_server=debug,helm_agent=debug\n",
+        args.database_url, args.database_url_migrator
+    );
+    std::fs::write(env_path, contents)?;
+    Ok(())
+}
+
+async fn seed_dev(url: &str) -> anyhow::Result<()> {
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(2)
+        .connect(url)
+        .await?;
+
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM helm.tenants")
+        .fetch_one(&pool)
+        .await?;
+    if count > 0 {
+        return Ok(());
+    }
+
+    use argon2::{
+        password_hash::{rand_core::OsRng, PasswordHasher, SaltString},
+        Argon2,
+    };
+    let salt = SaltString::generate(&mut OsRng);
+    let pw_hash = Argon2::default()
+        .hash_password(b"admin", &salt)
+        .map_err(|e| anyhow::anyhow!("hash: {e}"))?
+        .to_string();
+
+    let mut tx = pool.begin().await?;
+    let tenant_id: uuid::Uuid = sqlx::query_scalar(
+        r#"INSERT INTO helm.tenants (slug, name, plan, max_devices)
+              VALUES ('dev', 'Development', 'unlimited', 10000)
+           RETURNING id"#,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        r#"INSERT INTO helm.users (tenant_id, email, password_hash, full_name, role)
+              VALUES ($1, 'admin@helm.local', $2, 'Dev Admin', 'owner')"#,
+    )
+    .bind(tenant_id)
+    .bind(&pw_hash)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(())
+}
+
+fn restrict_perms(_path: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(_path, std::fs::Permissions::from_mode(0o600));
+    }
+}

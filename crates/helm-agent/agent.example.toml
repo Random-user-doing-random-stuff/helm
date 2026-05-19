@@ -1,0 +1,13 @@
+# Example agent config. Copy to /etc/helm/agent.toml on the device.
+
+server_url = "https://helm.example.com:50051"
+buffer_path = "/var/lib/helm/buffer.db"
+cert_path = "/etc/helm/agent.crt"
+key_path = "/etc/helm/agent.key"
+ca_bundle_path = "/etc/helm/ca.crt"
+
+# Optional: only present on first boot.
+# enrollment_token_path = "/etc/helm/enrollment.token"
+
+sample_interval_seconds = 10
+buffer_cap_mb = 100

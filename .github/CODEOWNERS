@@ -1,0 +1,26 @@
+# CODEOWNERS — auto-requested reviewers per path.
+# Syntax: <path-pattern>  <github-handles…>
+#
+# Order matters: later entries override earlier ones for matching files.
+# Replace handles below with your team's actual GitHub usernames before the first push.
+
+# Default owner — applies to everything that doesn't match a more specific rule.
+*                                       @REPLACE-ME
+
+# Schema and protocol are the source of truth. Two reviewers strongly recommended.
+/db/migrations/                         @REPLACE-ME
+/proto/                                 @REPLACE-ME
+
+# Edge agent has tightest constraints (cross-compile, footprint, command allow-list).
+/crates/helm-agent/                     @REPLACE-ME
+
+# Server holds CA + signing keys + auth.
+/crates/helm-server/src/auth/           @REPLACE-ME
+/crates/helm-server/src/crypto/         @REPLACE-ME
+
+# Deploy & infra.
+/deploy/                                @REPLACE-ME
+/.github/workflows/                     @REPLACE-ME
+
+# Docs and ADRs — everyone can review, but at least one maintainer must approve ADRs.
+/docs/adr/                              @REPLACE-ME

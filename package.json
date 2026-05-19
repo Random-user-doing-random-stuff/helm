@@ -1,0 +1,20 @@
+{
+  "name": "helm-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter dashboard dev",
+    "build": "pnpm --filter dashboard build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "format": "prettier --write \"**/*.{ts,svelte,json,md,css}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.3.0",
+    "prettier-plugin-svelte": "^3.2.0"
+  }
+}

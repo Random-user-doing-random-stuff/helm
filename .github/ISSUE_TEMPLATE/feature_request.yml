@@ -1,0 +1,47 @@
+name: Feature request
+description: Propose a new capability or improvement
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user need or pain point motivates this? Avoid jumping straight to a solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What would you like to see happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Component(s) affected
+      multiple: true
+      options:
+        - helm-agent
+        - helm-server
+        - helm-cli (helmctl)
+        - dashboard (SvelteKit)
+        - db / schema
+        - proto / gRPC contract
+        - deploy
+        - docs
+
+  - type: checkboxes
+    id: adr
+    attributes:
+      label: Architectural significance
+      options:
+        - label: This change is likely large enough to need an ADR (new service, new dependency category, schema reshape, etc.)

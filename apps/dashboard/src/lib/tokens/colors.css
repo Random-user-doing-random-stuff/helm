@@ -1,0 +1,66 @@
+/* Helm DS — color tokens. Do not hardcode hex in components; use these vars. */
+
+:root {
+  /* Neutrals — light */
+  --color-bg-base: #fafafa;
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #f4f4f5;
+  --color-bg-muted: #e4e4e7;
+  --color-border-default: #e4e4e7;
+  --color-border-strong: #a1a1aa;
+  --color-text-primary: #18181b;
+  --color-text-secondary: #52525b;
+  --color-text-tertiary: #71717a;
+  --color-text-inverse: #fafafa;
+
+  /* Brand — Helm Blue */
+  --color-brand-50: #eff6ff;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+  --color-brand-700: #1d4ed8;
+
+  /* Semantic — device states */
+  --color-status-online: #10b981;
+  --color-status-online-bg: #ecfdf5;
+  --color-status-degraded: #f59e0b;
+  --color-status-degraded-bg: #fffbeb;
+  --color-status-critical: #ef4444;
+  --color-status-critical-bg: #fef2f2;
+  --color-status-offline: #71717a;
+  --color-status-offline-bg: #f4f4f5;
+  --color-status-unknown: #a855f7;
+
+  /* Data viz — qualitative */
+  --color-viz-1: #2563eb;
+  --color-viz-2: #16a34a;
+  --color-viz-3: #dc2626;
+  --color-viz-4: #ca8a04;
+  --color-viz-5: #9333ea;
+  --color-viz-6: #0891b2;
+
+  /* Metric thresholds */
+  --color-metric-ok: #10b981;
+  --color-metric-warn: #f59e0b;
+  --color-metric-crit: #ef4444;
+}
+
+[data-theme='dark'],
+@media (prefers-color-scheme: dark) {
+  [data-theme='system'] {
+    --color-bg-base: #09090b;
+    --color-bg-surface: #18181b;
+    --color-bg-subtle: #27272a;
+    --color-bg-muted: #3f3f46;
+    --color-border-default: #27272a;
+    --color-border-strong: #52525b;
+    --color-text-primary: #fafafa;
+    --color-text-secondary: #d4d4d8;
+    --color-text-tertiary: #a1a1aa;
+
+    --color-brand-600: #3b82f6;
+    --color-status-online-bg: #022c22;
+    --color-status-degraded-bg: #451a03;
+    --color-status-critical-bg: #450a0a;
+    --color-status-offline-bg: #18181b;
+  }
+}

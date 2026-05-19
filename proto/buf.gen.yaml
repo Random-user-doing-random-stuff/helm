@@ -1,0 +1,15 @@
+version: v2
+plugins:
+  - remote: buf.build/community/neoeinstein-prost
+    out: ../crates/helm-proto/src/gen
+    opt:
+      - bytes=.
+      - file_descriptor_set
+  - remote: buf.build/community/neoeinstein-tonic
+    out: ../crates/helm-proto/src/gen
+  - remote: buf.build/community/stephenh-ts-proto
+    out: ../packages/helm-sdk-ts/src/gen
+    opt:
+      - esModuleInterop=true
+      - outputServices=grpc-web
+      - useExactTypes=false

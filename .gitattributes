@@ -1,0 +1,51 @@
+# Default: detect and normalize text files; LF in the repo, native on checkout.
+* text=auto eol=lf
+
+# Shell + scripts must keep LF on Windows checkouts (so they run under WSL/git-bash).
+*.sh        text eol=lf
+bootstrap.* text eol=lf
+
+# PowerShell scripts are CRLF on Windows (Windows-native).
+*.ps1       text eol=crlf
+
+# Source code — explicit LF.
+*.rs        text eol=lf
+*.toml      text eol=lf
+*.proto     text eol=lf
+*.sql       text eol=lf
+*.svelte    text eol=lf
+*.ts        text eol=lf
+*.tsx       text eol=lf
+*.js        text eol=lf
+*.cjs       text eol=lf
+*.mjs       text eol=lf
+*.json      text eol=lf
+*.jsonc     text eol=lf
+*.yaml      text eol=lf
+*.yml       text eol=lf
+*.md        text eol=lf
+*.css       text eol=lf
+*.html      text eol=lf
+*.svg       text eol=lf
+Cargo.lock  text eol=lf -diff
+pnpm-lock.yaml text eol=lf -diff
+Justfile    text eol=lf
+Dockerfile  text eol=lf
+*.Dockerfile text eol=lf
+
+# Binary blobs — never munge.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.woff  binary
+*.woff2 binary
+*.ttf  binary
+*.otf  binary
+*.pdf  binary
+
+# Generated / large — skip in diffs by default.
+target/        export-ignore
+node_modules/  export-ignore
+.svelte-kit/   export-ignore

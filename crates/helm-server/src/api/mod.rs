@@ -1,0 +1,37 @@
+//! HTTP/WebSocket API. Mounted on `cfg.http_bind`.
+
+mod error;
+mod mw;
+mod routes;
+mod ws;
+
+use crate::AppState;
+use axum::{middleware as axum_mw, Router};
+use tower_http::{compression::CompressionLayer, cors::CorsLayer, trace::TraceLayer};
+
+pub async fn serve(state: AppState) -> anyhow::Result<()> {
+    // Routes that require authentication.
+    let authed = Router::new()
+        .nest("/devices", routes::devices::router())
+        .layer(axum_mw::from_fn_with_state(state.clone(), mw::auth::require_auth));
+
+    // Public routes (no auth).
+    let public = Router::new()
+        .nest("/auth", routes::auth::router())
+        .route("/version", axum::routing::get(|| async { env!("CARGO_PKG_VERSION") }));
+
+    let app = Router::new()
+        .nest("/api/v1", public.merge(authed))
+        .route("/ws", axum::routing::get(ws::handler))
+        .route("/healthz", axum::routing::get(routes::health::live))
+        .route("/readyz", axum::routing::get(routes::health::ready))
+        .layer(TraceLayer::new_for_http())
+        .layer(CompressionLayer::new())
+        .layer(CorsLayer::permissive())
+        .with_state(state.clone());
+
+    let listener = tokio::net::TcpListener::bind(&state.cfg.http_bind).await?;
+    tracing::info!(bind = %state.cfg.http_bind, "http listening");
+    axum::serve(listener, app).await?;
+    Ok(())
+}

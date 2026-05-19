@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package helm.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// One sample of device telemetry. Schema mirrors helm_metrics.metrics.
+message MetricSample {
+  // Monotonic, per-device sequence number for dedup/idempotency.
+  int64 seq = 1;
+  google.protobuf.Timestamp ts = 2;
+
+  // CPU
+  float cpu_pct = 10;
+  float cpu_load_1m = 11;
+  float cpu_load_5m = 12;
+  float cpu_load_15m = 13;
+
+  // Memory
+  int64 mem_used_bytes = 20;
+  int64 mem_total_bytes = 21;
+  float mem_pct = 22;
+  int64 swap_used_bytes = 23;
+
+  // Disk
+  int64 disk_used_bytes = 30;
+  int64 disk_total_bytes = 31;
+  float disk_pct = 32;
+  int64 disk_io_read_bps = 33;
+  int64 disk_io_write_bps = 34;
+
+  // Thermal
+  float temp_cpu_c = 40;
+  float temp_max_c = 41;
+  int32 throttle_count = 42;
+
+  // Network
+  int64 net_rx_bps = 50;
+  int64 net_tx_bps = 51;
+  int64 net_rx_packets = 52;
+  int64 net_tx_packets = 53;
+  int32 net_errors = 54;
+
+  // System
+  int64 uptime_seconds = 60;
+  int32 process_count = 61;
+}
+
+// Non-metric event (thermal throttle, OOM kill, agent restart, etc).
+message Event {
+  int64 seq = 1;
+  google.protobuf.Timestamp ts = 2;
+  string kind = 3;
+  EventSeverity severity = 4;
+  string message = 5;
+  map<string, string> context = 6;
+}
+
+enum EventSeverity {
+  EVENT_SEVERITY_UNSPECIFIED = 0;
+  EVENT_SEVERITY_INFO = 1;
+  EVENT_SEVERITY_WARN = 2;
+  EVENT_SEVERITY_ERROR = 3;
+  EVENT_SEVERITY_CRITICAL = 4;
+}

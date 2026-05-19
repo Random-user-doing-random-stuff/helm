@@ -1,0 +1,45 @@
+# Rust
+target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# Node
+node_modules/
+.pnpm-store/
+dist/
+.svelte-kit/
+build/
+
+# Env / secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+!*.example.pem
+secrets/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# SQLite (agent buffer)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Storybook
+storybook-static/
+
+# Coverage
+coverage/
+*.lcov

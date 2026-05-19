@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    container_name: helm-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: helm
+    ports:
+      - "5432:5432"
+    volumes:
+      - helm-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d helm"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/server.Dockerfile
+    container_name: helm-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://helm_app:devpass@postgres:5432/helm
+      HELM_SERVER__HTTP_BIND: 0.0.0.0:8080
+      HELM_SERVER__GRPC_BIND: 0.0.0.0:50051
+      HELM_SERVER__JWT_SECRET: ${JWT_SECRET:-change-me-in-prod-min-32-bytes-please}
+      HELM_SERVER__INSECURE: "true"
+      HELM_SERVER__CA_KEY_PATH: /var/lib/helm/ca.key
+      HELM_SERVER__CA_CERT_PATH: /var/lib/helm/ca.crt
+      RUST_LOG: ${RUST_LOG:-info,helm_server=debug}
+    ports:
+      - "8080:8080"
+      - "50051:50051"
+    volumes:
+      - helm-server-data:/var/lib/helm
+    profiles: ["full"]
+
+  dashboard:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/dashboard.Dockerfile
+    container_name: helm-dashboard
+    depends_on:
+      - server
+    environment:
+      ORIGIN: http://localhost:3000
+      HELM_API_URL: http://server:8080
+    ports:
+      - "3000:3000"
+    profiles: ["full"]
+
+volumes:
+  helm-pgdata:
+  helm-server-data:

@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package helm.v1;
+
+import "helm/v1/metrics.proto";
+import "helm/v1/commands.proto";
+import "helm/v1/enrollment.proto";
+
+// Single bidirectional service exposed to agents.
+service AgentService {
+  // Bootstrap: agent presents enrollment token, gets back a client cert.
+  rpc Enroll(EnrollRequest) returns (EnrollResponse);
+
+  // Main streaming session — used once mTLS handshake completed.
+  //
+  //  - agent sends MetricSample / Event / CommandAck
+  //  - server sends Command
+  //
+  // The first AgentMessage from the agent MUST be a Hello with the
+  // last_acked_seq it has, so the server can resume cleanly.
+  rpc Stream(stream AgentMessage) returns (stream ServerMessage);
+}
+
+message AgentMessage {
+  oneof payload {
+    Hello hello = 1;
+    MetricSample metric = 2;
+    Event event = 3;
+    CommandAck command_ack = 4;
+    Heartbeat heartbeat = 5;
+  }
+}
+
+message ServerMessage {
+  oneof payload {
+    HelloAck hello_ack = 1;
+    Command command = 2;
+    MetricAck metric_ack = 3;
+  }
+}
+
+message Hello {
+  string agent_version = 1;
+  int64 last_metric_seq_sent = 2;     // for the server to know what to expect
+  int64 last_command_acked = 3;
+}
+
+message HelloAck {
+  // After receiving this, the agent can stream up to max_inflight_metrics
+  // without waiting for individual acks.
+  int32 max_inflight_metrics = 1;
+  int64 server_time_unix_ms = 2;
+}
+
+message Heartbeat {
+  int64 unix_ms = 1;
+}
+
+message MetricAck {
+  // Highest seq number persisted; agent may drop everything ≤ this.
+  int64 up_to_seq = 1;
+}

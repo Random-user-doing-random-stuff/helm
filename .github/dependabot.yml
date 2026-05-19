@@ -1,0 +1,57 @@
+version: 2
+updates:
+  # Rust workspace
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "rust"]
+    groups:
+      tokio-stack:
+        patterns: ["tokio*", "tower*", "tonic*", "hyper*", "axum*"]
+      tracing-stack:
+        patterns: ["tracing*", "opentelemetry*"]
+      crypto-stack:
+        patterns: ["rustls*", "ring*", "rcgen*", "argon2*", "ed25519*", "sha2*", "jsonwebtoken*"]
+      database-stack:
+        patterns: ["sqlx*", "rusqlite*"]
+
+  # Dashboard (pnpm workspace)
+  - package-ecosystem: npm
+    directory: "/apps/dashboard"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "dashboard"]
+    groups:
+      svelte-stack:
+        patterns: ["svelte*", "@sveltejs/*"]
+      build-tooling:
+        patterns: ["vite*", "vitest*", "typescript", "tslib", "@types/*"]
+      lint-format:
+        patterns: ["eslint*", "prettier*"]
+
+  # Root devDependencies (prettier etc).
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    labels: ["dependencies", "tooling"]
+
+  # GitHub Actions
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    labels: ["dependencies", "ci"]
+
+  # Docker base images
+  - package-ecosystem: docker
+    directory: "/deploy/docker"
+    schedule:
+      interval: weekly
+    labels: ["dependencies", "docker"]

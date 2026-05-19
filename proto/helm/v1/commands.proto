@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package helm.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Server → agent command.
+message Command {
+  string id = 1;            // UUID
+  CommandKind kind = 2;
+  google.protobuf.Timestamp issued_at = 3;
+  google.protobuf.Timestamp timeout_at = 4;
+
+  // Payload varies by kind; opaque JSON.
+  bytes payload_json = 5;
+
+  // Ed25519 signature by the server signing key over canonical bytes.
+  bytes signature = 6;
+}
+
+enum CommandKind {
+  COMMAND_KIND_UNSPECIFIED = 0;
+  COMMAND_KIND_REBOOT = 1;
+  COMMAND_KIND_SHUTDOWN = 2;
+  COMMAND_KIND_RESTART_SERVICE = 3;
+  COMMAND_KIND_CLEAR_TMP = 4;
+  COMMAND_KIND_UPDATE_AGENT = 5;
+  COMMAND_KIND_ROTATE_CERT = 6;
+  COMMAND_KIND_RUN_SCRIPT = 7;
+  COMMAND_KIND_COLLECT_DIAGNOSTICS = 8;
+}
+
+// Agent → server acknowledgement (received) or result (completed).
+message CommandAck {
+  string command_id = 1;
+  CommandAckState state = 2;
+  google.protobuf.Timestamp at = 3;
+  // Result, only set when state is SUCCEEDED or FAILED.
+  optional int32 exit_code = 4;
+  optional string stdout = 5;    // truncated to 16KB
+  optional string stderr = 6;
+  optional string error = 7;
+}
+
+enum CommandAckState {
+  COMMAND_ACK_STATE_UNSPECIFIED = 0;
+  COMMAND_ACK_STATE_RECEIVED = 1;
+  COMMAND_ACK_STATE_RUNNING = 2;
+  COMMAND_ACK_STATE_SUCCEEDED = 3;
+  COMMAND_ACK_STATE_FAILED = 4;
+  COMMAND_ACK_STATE_REJECTED = 5;   // command not in allow-list
+}
