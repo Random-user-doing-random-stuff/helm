@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:20-bookworm-slim AS builder
+FROM node:26-bookworm-slim AS builder
 WORKDIR /build
 RUN corepack enable
 
@@ -12,7 +12,7 @@ RUN pnpm install --frozen-lockfile || pnpm install
 COPY apps/dashboard ./apps/dashboard
 RUN pnpm --filter dashboard build
 
-FROM node:20-bookworm-slim
+FROM node:26-bookworm-slim
 WORKDIR /app
 RUN useradd -m -u 10002 helm
 
