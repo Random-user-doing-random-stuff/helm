@@ -1,0 +1,1 @@
+ALTER ROLE helm_app NOBYPASSRLS;

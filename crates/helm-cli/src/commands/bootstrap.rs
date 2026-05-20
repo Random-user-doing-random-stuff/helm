@@ -22,7 +22,7 @@ pub struct Args {
     #[arg(
         long,
         env = "DATABASE_URL_MIGRATOR",
-        default_value = "postgres://postgres:postgres@localhost:5432/helm"
+        default_value = "postgres://postgres:postgres@localhost:5433/helm"
     )]
     pub database_url_migrator: String,
 
@@ -31,7 +31,7 @@ pub struct Args {
     #[arg(
         long,
         env = "DATABASE_URL",
-        default_value = "postgres://helm_app:devpass@localhost:5432/helm"
+        default_value = "postgres://helm_app:devpass@localhost:5433/helm"
     )]
     pub database_url: String,
 
@@ -153,7 +153,7 @@ fn ensure_signing_key(path: &std::path::Path) -> anyhow::Result<()> {
         return Ok(());
     }
     let mut bytes = [0u8; 32];
-    getrandom::fill(&mut bytes)?;
+    getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("getrandom: {e}"))?;
     std::fs::write(path, hex::encode(bytes))?;
     restrict_perms(path);
     Ok(())
@@ -167,7 +167,7 @@ fn ensure_random_secret(path: &std::path::Path) -> anyhow::Result<String> {
         }
     }
     let mut buf = [0u8; 32];
-    getrandom::fill(&mut buf)?;
+    getrandom::fill(&mut buf).map_err(|e| anyhow::anyhow!("getrandom: {e}"))?;
     let secret = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(buf);
     std::fs::write(path, &secret)?;
     restrict_perms(path);

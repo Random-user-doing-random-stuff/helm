@@ -7,7 +7,8 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: helm
     ports:
-      - "5432:5432"
+      # Bind host:5433 to avoid clashes with a native Postgres on 5432.
+      - "5433:5432"
     volumes:
       - helm-pgdata:/var/lib/postgresql/data
     healthcheck:

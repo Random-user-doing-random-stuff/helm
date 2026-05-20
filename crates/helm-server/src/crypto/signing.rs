@@ -29,7 +29,7 @@ impl CommandSigner {
         // Build an Ed25519 key directly from OS-derived entropy. Avoids
         // depending on rand's RngCore trait, which changes between versions.
         let mut seed = [0u8; 32];
-        getrandom::fill(&mut seed)?;
+        getrandom::fill(&mut seed).map_err(|e| anyhow::anyhow!("getrandom: {e}"))?;
         let signing = SigningKey::from_bytes(&seed);
         let bytes = signing.to_bytes();
         if let Some(parent) = path.parent() {

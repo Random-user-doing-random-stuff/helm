@@ -3,6 +3,8 @@ use std::path::PathBuf;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Config {
+    /// Filled from the plain DATABASE_URL env var if not set via HELM_SERVER__DATABASE_URL.
+    #[serde(default)]
     pub database_url: String,
 
     #[serde(default = "default_http_bind")]
@@ -58,15 +60,33 @@ fn default_signing_key() -> PathBuf {
 
 impl Config {
     pub fn load() -> anyhow::Result<Self> {
-        let mut c: Self = ::config::Config::builder()
-            .add_source(::config::Environment::with_prefix("HELM_SERVER").separator("__"))
-            .build()?
-            .try_deserialize()
-            .unwrap_or_else(|_| Self::dev_defaults());
+        // Start from sensible defaults so missing env vars don't bomb the
+        // deserialization. Each Environment source then overrides what's set.
+        let source = ::config::Environment::with_prefix("HELM_SERVER")
+            .separator("__")
+            .try_parsing(true); // turn "true"/"false" into bools, "12" into ints
+
+        let built = ::config::Config::builder()
+            .add_source(source)
+            .build()
+            .map_err(|e| anyhow::anyhow!("config build failed: {e}"))?;
+
+        // Deserialize; if it fails (e.g. a single bad env value), surface the
+        // error rather than silently dropping all env overrides.
+        let mut c: Self = match built.try_deserialize() {
+            Ok(c) => c,
+            Err(e) => {
+                tracing::warn!(
+                    error = %e,
+                    "could not deserialize config from env, falling back to dev defaults"
+                );
+                Self::dev_defaults()
+            }
+        };
 
         if c.database_url.is_empty() {
             c.database_url = std::env::var("DATABASE_URL")
-                .unwrap_or_else(|_| "postgres://helm_app:devpass@localhost:5432/helm".into());
+                .unwrap_or_else(|_| "postgres://helm_app:devpass@localhost:5433/helm".into());
         }
 
         if c.jwt_secret.is_empty() {

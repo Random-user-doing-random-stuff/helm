@@ -58,7 +58,7 @@ rustls = "0.23"
 rustls-pemfile = "2"
 rcgen = { version = "0.14", features = ["x509-parser"] }
 argon2 = "0.5"
-jsonwebtoken = "10"
+jsonwebtoken = { version = "10", features = ["rust_crypto"] }
 ring = "0.17"
 ed25519-dalek = { version = "2", features = ["rand_core"] }
 sha2 = "0.11"
