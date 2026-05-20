@@ -44,7 +44,29 @@
   --color-metric-crit: #ef4444;
 }
 
-[data-theme='dark'],
+/* Dark tokens, applied two ways: explicit opt-in via [data-theme='dark']
+   anywhere in the tree, OR via the OS preference when the user left the
+   theme on 'system'. Defined in a custom property so the actual values
+   only live in one place. */
+
+[data-theme='dark'] {
+  --color-bg-base: #09090b;
+  --color-bg-surface: #18181b;
+  --color-bg-subtle: #27272a;
+  --color-bg-muted: #3f3f46;
+  --color-border-default: #27272a;
+  --color-border-strong: #52525b;
+  --color-text-primary: #fafafa;
+  --color-text-secondary: #d4d4d8;
+  --color-text-tertiary: #a1a1aa;
+
+  --color-brand-600: #3b82f6;
+  --color-status-online-bg: #022c22;
+  --color-status-degraded-bg: #451a03;
+  --color-status-critical-bg: #450a0a;
+  --color-status-offline-bg: #18181b;
+}
+
 @media (prefers-color-scheme: dark) {
   [data-theme='system'] {
     --color-bg-base: #09090b;
