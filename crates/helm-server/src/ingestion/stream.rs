@@ -139,6 +139,7 @@ async fn handle_agent_message(
                 payload: Some(ServerPayload::HelloAck(HelloAck {
                     max_inflight_metrics: 256,
                     server_time_unix_ms: chrono::Utc::now().timestamp_millis(),
+                    command_verifying_key: state.signer.verifying_key_bytes().to_vec(),
                 })),
             };
             let _ = tx_out.send(Ok(ack)).await;

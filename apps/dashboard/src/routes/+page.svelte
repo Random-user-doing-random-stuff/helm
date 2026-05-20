@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { helm, type Device } from '$lib/api/client';
+  import { live } from '$lib/stores/live.svelte';
   import StatusDot from '$lib/components/StatusDot.svelte';
   import MetricGauge from '$lib/components/MetricGauge.svelte';
   import Badge from '$lib/components/Badge.svelte';
@@ -8,9 +9,6 @@
   let devices = $state<Device[]>([]);
   let loading = $state(true);
   let error = $state<string | null>(null);
-
-  // Synthetic live metrics keyed by device id. Replaced by WS feed in prod.
-  let metrics = $state<Record<string, { cpu: number; mem: number; disk: number; temp: number }>>({});
 
   onMount(async () => {
     try {
@@ -22,11 +20,26 @@
     }
   });
 
-  const kpis = $derived({
-    online: devices.filter((d) => d.status === 'online').length,
-    degraded: devices.filter((d) => d.status === 'degraded').length,
-    critical: devices.filter((d) => d.status === 'critical').length,
-    offline: devices.filter((d) => d.status === 'offline').length
+  // Effective status: server-side row, overridden by live WS update if newer.
+  function effectiveStatus(d: Device) {
+    const live_st = live.statuses[d.id];
+    return live_st ?? d.status;
+  }
+
+  function statusForDot(s: string) {
+    if (s === 'decommissioned' || s === 'pending') return 'unknown';
+    return s as 'online' | 'degraded' | 'critical' | 'offline';
+  }
+
+  const kpis = $derived.by(() => {
+    const counts = { online: 0, degraded: 0, critical: 0, offline: 0 };
+    for (const d of devices) {
+      const s = effectiveStatus(d);
+      if (s === 'online' || s === 'degraded' || s === 'critical' || s === 'offline') {
+        counts[s]++;
+      }
+    }
+    return counts;
   });
 </script>
 
@@ -61,13 +74,15 @@
     </thead>
     <tbody>
       {#each devices as d (d.id)}
-        {@const m = metrics[d.id] ?? { cpu: 0, mem: 0, disk: 0, temp: 0 }}
+        {@const m = live.metrics[d.id]}
+        {@const cpu = m?.cpu ?? 0}
+        {@const mem = m?.mem ?? 0}
         <tr>
           <td class="mono">{d.hostname}</td>
-          <td><StatusDot status={d.status === 'decommissioned' || d.status === 'pending' ? 'unknown' : d.status} label /></td>
-          <td><MetricGauge value={m.cpu} kind="cpu" /></td>
-          <td><MetricGauge value={m.mem} kind="mem" /></td>
-          <td><MetricGauge value={m.disk} kind="disk" /></td>
+          <td><StatusDot status={statusForDot(effectiveStatus(d))} label /></td>
+          <td><MetricGauge value={cpu} kind="cpu" /></td>
+          <td><MetricGauge value={mem} kind="mem" /></td>
+          <td><MetricGauge value={0} kind="disk" /></td>
           <td class="muted">{d.last_seen_at ?? '—'}</td>
           <td>{#if d.agent_version}<Badge tone="neutral" mono>{d.agent_version}</Badge>{:else}—{/if}</td>
         </tr>

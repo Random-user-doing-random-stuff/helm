@@ -1,49 +1,83 @@
 //! WebSocket endpoint for real-time dashboard updates.
+//!
+//! Auth: pass JWT as `?token=…` query param (browser WebSocket API can't set
+//! custom headers). Events are filtered by tenant.
 
+use crate::auth::jwt;
 use crate::bus::Event;
 use crate::AppState;
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        State,
+        Query, State,
     },
-    response::Response,
+    http::StatusCode,
+    response::{IntoResponse, Response},
 };
 use futures::{SinkExt, StreamExt};
+use serde::Deserialize;
 
-pub async fn handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response {
-    ws.on_upgrade(move |socket| handle_socket(socket, state))
+#[derive(Deserialize)]
+pub struct WsQuery {
+    token: Option<String>,
 }
 
-async fn handle_socket(socket: WebSocket, state: AppState) {
+pub async fn handler(
+    ws: WebSocketUpgrade,
+    Query(q): Query<WsQuery>,
+    State(state): State<AppState>,
+) -> Response {
+    let token = match q.token {
+        Some(t) => t,
+        None => return (StatusCode::UNAUTHORIZED, "missing token").into_response(),
+    };
+    let claims = match jwt::verify(&state.cfg.jwt_secret, &token) {
+        Ok(c) => c,
+        Err(_) => return (StatusCode::UNAUTHORIZED, "invalid token").into_response(),
+    };
+
+    let tenant_id = claims.tid;
+    ws.on_upgrade(move |socket| handle_socket(socket, state, tenant_id))
+}
+
+async fn handle_socket(socket: WebSocket, state: AppState, tenant_id: uuid::Uuid) {
     let (mut sender, mut receiver) = socket.split();
     let mut rx = state.bus.subscribe();
 
     let send_task = tokio::spawn(async move {
-        while let Ok(evt) = rx.recv().await {
+        loop {
+            let evt = match rx.recv().await {
+                Ok(e) => e,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            };
             let payload = match &evt {
-                Event::MetricSample { tenant_id, device_id, cpu_pct, mem_pct, ts_unix_ms } => {
+                Event::MetricSample { tenant_id: t, device_id, cpu_pct, mem_pct, ts_unix_ms } => {
+                    if *t != tenant_id { continue; }
                     serde_json::json!({
                         "type": "metric",
-                        "tenant_id": tenant_id,
                         "device_id": device_id,
                         "cpu_pct": cpu_pct,
                         "mem_pct": mem_pct,
                         "ts": ts_unix_ms,
                     })
                 }
-                Event::StatusChanged { tenant_id, device_id, status } => serde_json::json!({
-                    "type": "status",
-                    "tenant_id": tenant_id,
-                    "device_id": device_id,
-                    "status": status,
-                }),
-                Event::AlertFired { tenant_id, alert_id, severity } => serde_json::json!({
-                    "type": "alert",
-                    "tenant_id": tenant_id,
-                    "alert_id": alert_id,
-                    "severity": severity,
-                }),
+                Event::StatusChanged { tenant_id: t, device_id, status } => {
+                    if *t != tenant_id { continue; }
+                    serde_json::json!({
+                        "type": "status",
+                        "device_id": device_id,
+                        "status": status,
+                    })
+                }
+                Event::AlertFired { tenant_id: t, alert_id, severity } => {
+                    if *t != tenant_id { continue; }
+                    serde_json::json!({
+                        "type": "alert",
+                        "alert_id": alert_id,
+                        "severity": severity,
+                    })
+                }
             };
             if sender.send(Message::Text(payload.to_string())).await.is_err() {
                 break;
@@ -51,7 +85,6 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         }
     });
 
-    // Drain incoming (we only use this channel server→client for now).
     while let Some(Ok(msg)) = receiver.next().await {
         if matches!(msg, Message::Close(_)) {
             break;

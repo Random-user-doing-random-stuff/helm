@@ -27,6 +27,9 @@ secrets/
 .DS_Store
 Thumbs.db
 
+# Claude Code local settings (per-developer)
+.claude/settings.local.json
+
 # Logs
 *.log
 logs/

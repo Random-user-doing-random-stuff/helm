@@ -1,8 +1,16 @@
 <script lang="ts">
   import '$lib/../app.css';
+  import { onMount, onDestroy } from 'svelte';
   import { page } from '$app/stores';
+  import { auth } from '$lib/stores/auth.svelte';
+  import { live } from '$lib/stores/live.svelte';
 
   let { children } = $props();
+
+  onMount(() => {
+    if (auth.isAuthenticated) live.start();
+  });
+  onDestroy(() => live.stop());
 </script>
 
 <div class="app">
@@ -10,6 +18,7 @@
     <div class="brand">
       <span class="logo" aria-hidden="true">⎈</span>
       <strong>Helm</strong>
+      <span class="conn" data-on={live.connected} title={live.connected ? 'Live' : 'Disconnected'}></span>
     </div>
     <nav>
       <a href="/" aria-current={$page.url.pathname === '/' ? 'page' : undefined}>Fleet</a>
@@ -49,6 +58,16 @@
   .logo {
     color: var(--color-brand-600);
     font-size: var(--text-lg);
+  }
+  .conn {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: var(--color-status-offline);
+    margin-left: var(--space-2);
+  }
+  .conn[data-on='true'] {
+    background: var(--color-status-online);
   }
   nav {
     display: flex;

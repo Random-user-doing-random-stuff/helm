@@ -5,16 +5,18 @@
 //!   - **mTLS** (prod): client cert + key + CA bundle from disk.
 
 use crate::buffer::Buffer;
+use crate::commands::{allowlist::Kind, executor, verify};
 use crate::config::Config;
+use ed25519_dalek::VerifyingKey;
 use helm_proto::v1::{
     agent_message::Payload as A,
     agent_service_client::AgentServiceClient,
     server_message::Payload as S,
-    AgentMessage, Hello, MetricSample,
+    AgentMessage, CommandAck, CommandAckState, Hello, MetricSample,
 };
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Mutex};
 use tokio_stream::{wrappers::ReceiverStream, StreamExt};
 use tonic::transport::{Channel, ClientTlsConfig, Endpoint, Identity};
 use tonic::{metadata::MetadataValue, Request};
@@ -23,24 +25,21 @@ pub async fn connect_and_run(cfg: &Config, buffer: Arc<Buffer>) -> anyhow::Resul
     let channel = build_channel(cfg).await?;
     let mut client = AgentServiceClient::new(channel);
 
-    // Outbound channel: messages we send to the server.
     let (tx, rx) = mpsc::channel::<AgentMessage>(64);
     let outbound = ReceiverStream::new(rx);
 
-    // For insecure mode, attach identity metadata to the streaming request.
     let mut req = Request::new(outbound);
     if cfg.insecure {
         let tenant = MetadataValue::try_from(cfg.tenant.as_str())?;
-        let hostname = MetadataValue::try_from(
-            cfg.hostname.as_deref().unwrap_or("unknown-host"),
-        )?;
+        let hostname =
+            MetadataValue::try_from(cfg.hostname.as_deref().unwrap_or("unknown-host"))?;
         req.metadata_mut().insert("x-helm-tenant", tenant);
         req.metadata_mut().insert("x-helm-hostname", hostname);
     }
 
     let mut inbound = client.stream(req).await?.into_inner();
 
-    // Send Hello.
+    // Hello.
     let hello = AgentMessage {
         payload: Some(A::Hello(Hello {
             agent_version: env!("CARGO_PKG_VERSION").into(),
@@ -50,7 +49,10 @@ pub async fn connect_and_run(cfg: &Config, buffer: Arc<Buffer>) -> anyhow::Resul
     };
     tx.send(hello).await.ok();
 
-    // Drain buffer task: every N ms, ship any pending samples.
+    // Server-issued verifying key, populated after HelloAck.
+    let verifying_key: Arc<Mutex<Option<VerifyingKey>>> = Arc::new(Mutex::new(None));
+
+    // Drain buffer task.
     {
         let buffer = buffer.clone();
         let tx = tx.clone();
@@ -91,15 +93,27 @@ pub async fn connect_and_run(cfg: &Config, buffer: Arc<Buffer>) -> anyhow::Resul
                                 max_inflight = h.max_inflight_metrics,
                                 "server hello-ack"
                             );
+                            match verify::build_key(&h.command_verifying_key) {
+                                Ok(k) => {
+                                    *verifying_key.lock().await = Some(k);
+                                    tracing::info!("command verifying key installed");
+                                }
+                                Err(e) => {
+                                    tracing::warn!(error = %e, "invalid verifying key in HelloAck");
+                                }
+                            }
                         }
                         S::MetricAck(ack) => {
                             if let Err(e) = buffer.ack(ack.up_to_seq) {
                                 tracing::warn!(error = %e, "buffer ack failed");
                             }
                         }
-                        S::Command(_cmd) => {
-                            // TODO: dispatch to commands::execute and send CommandAck.
-                            tracing::info!("command received (executor stub)");
+                        S::Command(cmd) => {
+                            let key = *verifying_key.lock().await;
+                            let tx = tx.clone();
+                            tokio::spawn(async move {
+                                handle_command(cmd, key, tx).await;
+                            });
                         }
                     }
                 }
@@ -113,6 +127,110 @@ pub async fn connect_and_run(cfg: &Config, buffer: Arc<Buffer>) -> anyhow::Resul
     Ok(())
 }
 
+async fn handle_command(
+    cmd: helm_proto::v1::Command,
+    key: Option<VerifyingKey>,
+    tx: mpsc::Sender<AgentMessage>,
+) {
+    let now = std::time::SystemTime::now();
+    let now_ts = prost_types::Timestamp::from(now);
+
+    // Verify signature first.
+    let Some(key) = key else {
+        send_ack(&tx, &cmd.id, CommandAckState::Rejected, now_ts.clone(),
+                 None, None, None, Some("no verifying key yet")).await;
+        return;
+    };
+    let timeout_at_s = cmd.timeout_at.as_ref().map(|t| t.seconds).unwrap_or(0);
+    let canonical = verify::canonical_bytes(
+        &cmd.id,
+        &kind_str(cmd.kind),
+        &cmd.payload_json,
+        timeout_at_s,
+    );
+    if !verify::verify(&key, &canonical, &cmd.signature) {
+        send_ack(&tx, &cmd.id, CommandAckState::Rejected, now_ts,
+                 None, None, None, Some("bad signature")).await;
+        return;
+    }
+
+    let Some(kind) = Kind::from_proto(cmd.kind) else {
+        send_ack(&tx, &cmd.id, CommandAckState::Rejected, now_ts,
+                 None, None, None, Some("unknown command kind")).await;
+        return;
+    };
+
+    // Announce running.
+    send_ack(&tx, &cmd.id, CommandAckState::Running, now_ts.clone(),
+             None, None, None, None).await;
+
+    let payload: serde_json::Value =
+        serde_json::from_slice(&cmd.payload_json).unwrap_or(serde_json::Value::Null);
+
+    let result = executor::execute(kind, &payload).await;
+    let final_state = if result.exit_code == 0 {
+        CommandAckState::Succeeded
+    } else {
+        CommandAckState::Failed
+    };
+    let completed_ts =
+        prost_types::Timestamp::from(std::time::SystemTime::now());
+    send_ack(
+        &tx,
+        &cmd.id,
+        final_state,
+        completed_ts,
+        Some(result.exit_code),
+        Some(result.stdout),
+        Some(result.stderr),
+        None,
+    )
+    .await;
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn send_ack(
+    tx: &mpsc::Sender<AgentMessage>,
+    command_id: &str,
+    state: CommandAckState,
+    at: prost_types::Timestamp,
+    exit_code: Option<i32>,
+    stdout: Option<String>,
+    stderr: Option<String>,
+    error: Option<&str>,
+) {
+    let ack = CommandAck {
+        command_id: command_id.to_string(),
+        state: state as i32,
+        at: Some(at),
+        exit_code,
+        stdout,
+        stderr,
+        error: error.map(|s| s.to_string()),
+    };
+    let _ = tx
+        .send(AgentMessage {
+            payload: Some(A::CommandAck(ack)),
+        })
+        .await;
+}
+
+fn kind_str(k: i32) -> String {
+    use helm_proto::v1::CommandKind as K;
+    let kind = match k {
+        x if x == K::Reboot as i32 => "reboot",
+        x if x == K::Shutdown as i32 => "shutdown",
+        x if x == K::RestartService as i32 => "restart_service",
+        x if x == K::ClearTmp as i32 => "clear_tmp",
+        x if x == K::UpdateAgent as i32 => "update_agent",
+        x if x == K::RotateCert as i32 => "rotate_cert",
+        x if x == K::RunScript as i32 => "run_script",
+        x if x == K::CollectDiagnostics as i32 => "collect_diagnostics",
+        _ => "unspecified",
+    };
+    kind.to_string()
+}
+
 async fn build_channel(cfg: &Config) -> anyhow::Result<Channel> {
     let endpoint = Endpoint::from_shared(cfg.server_url.clone())?
         .timeout(Duration::from_secs(30))
@@ -123,7 +241,6 @@ async fn build_channel(cfg: &Config) -> anyhow::Result<Channel> {
         return Ok(endpoint.connect().await?);
     }
 
-    // mTLS: load client cert + key, CA bundle.
     let cert = std::fs::read(&cfg.cert_path)?;
     let key = std::fs::read(&cfg.key_path)?;
     let ca = std::fs::read(&cfg.ca_bundle_path)?;

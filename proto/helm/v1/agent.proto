@@ -50,6 +50,8 @@ message HelloAck {
   // without waiting for individual acks.
   int32 max_inflight_metrics = 1;
   int64 server_time_unix_ms = 2;
+  // Ed25519 public key the agent uses to verify command signatures (32 bytes).
+  bytes command_verifying_key = 3;
 }
 
 message Heartbeat {
