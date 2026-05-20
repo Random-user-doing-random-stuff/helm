@@ -22,4 +22,4 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 This is the pre-1.0 scaffold. Public APIs may change between minor versions until 1.0.
 
-[Unreleased]: https://github.com/REPLACE-ME/helm/commits/main
+[Unreleased]: https://github.com/Random-user-doing-random-stuff/helm/commits/main

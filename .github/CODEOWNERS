@@ -5,22 +5,22 @@
 # Replace handles below with your team's actual GitHub usernames before the first push.
 
 # Default owner — applies to everything that doesn't match a more specific rule.
-*                                       @REPLACE-ME
+*                                       @Random-user-doing-random-stuff
 
 # Schema and protocol are the source of truth. Two reviewers strongly recommended.
-/db/migrations/                         @REPLACE-ME
-/proto/                                 @REPLACE-ME
+/db/migrations/                         @Random-user-doing-random-stuff
+/proto/                                 @Random-user-doing-random-stuff
 
 # Edge agent has tightest constraints (cross-compile, footprint, command allow-list).
-/crates/helm-agent/                     @REPLACE-ME
+/crates/helm-agent/                     @Random-user-doing-random-stuff
 
 # Server holds CA + signing keys + auth.
-/crates/helm-server/src/auth/           @REPLACE-ME
-/crates/helm-server/src/crypto/         @REPLACE-ME
+/crates/helm-server/src/auth/           @Random-user-doing-random-stuff
+/crates/helm-server/src/crypto/         @Random-user-doing-random-stuff
 
 # Deploy & infra.
-/deploy/                                @REPLACE-ME
-/.github/workflows/                     @REPLACE-ME
+/deploy/                                @Random-user-doing-random-stuff
+/.github/workflows/                     @Random-user-doing-random-stuff
 
 # Docs and ADRs — everyone can review, but at least one maintainer must approve ADRs.
-/docs/adr/                              @REPLACE-ME
+/docs/adr/                              @Random-user-doing-random-stuff

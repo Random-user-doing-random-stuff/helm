@@ -1,6 +1,6 @@
 # Helm — Fleet Management for Edge Devices
 
-[![CI](https://github.com/REPLACE-ME/helm/actions/workflows/ci.yml/badge.svg)](https://github.com/REPLACE-ME/helm/actions/workflows/ci.yml)
+[![CI](https://github.com/Random-user-doing-random-stuff/helm/actions/workflows/ci.yml/badge.svg)](https://github.com/Random-user-doing-random-stuff/helm/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.95%2B-orange.svg)](rust-toolchain.toml)
 [![Node](https://img.shields.io/badge/node-20%2B-green.svg)](.nvmrc)
