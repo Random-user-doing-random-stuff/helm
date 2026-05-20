@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/REPLACE-ME/helm/actions/workflows/ci.yml/badge.svg)](https://github.com/REPLACE-ME/helm/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](rust-toolchain.toml)
+[![Rust](https://img.shields.io/badge/rust-1.95%2B-orange.svg)](rust-toolchain.toml)
 [![Node](https://img.shields.io/badge/node-20%2B-green.svg)](.nvmrc)
 
 Monitor, manage, and command fleets of Raspberry Pi-class edge devices from a single web dashboard.
 
 ## Quick start (one command)
 
-**Prerequisites:** [Rust 1.85+](https://rustup.rs), [Node 20+](https://nodejs.org), Docker.
+**Prerequisites:** [Rust 1.95+](https://rustup.rs), [Node 20+](https://nodejs.org), Docker.
 That's it — no `protoc`, no `just`, no `sqlx-cli`, no `buf`.
 
 ```bash

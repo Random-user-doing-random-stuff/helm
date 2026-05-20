@@ -54,12 +54,14 @@ Then login `admin@helm.local` / `admin` and (optionally) `cargo run -p helm-cli 
 
 ## Tech stack pin
 
-- Rust 1.85+ (see `rust-toolchain.toml`)
+- Rust 1.95+ (see `rust-toolchain.toml`)
 - PostgreSQL 16 + TimescaleDB 2.15+
 - Node 20+ (`.nvmrc`)
 - pnpm via corepack (no global install needed)
 - `protoc` vendored via `protoc-bin-vendored` crate — **not a system dependency**
+- gRPC: tonic 0.14 + tonic-prost-build (build.rs in helm-proto)
 
 ## Recent changes
 
-- 2026-05-19: Eliminated `protoc`, `just`, `sqlx-cli`, `buf`, `cross` from required prerequisites. Added `helmctl bootstrap` + `bootstrap.{ps1,sh}` wrappers. Added `--insecure` mode for dev/CI (skips mTLS, identifies devices via gRPC metadata).
+- 2026-05-20: Bumped Rust toolchain to 1.95, tonic 0.12 → 0.14 (with tonic-prost-build), rcgen 0.13 → 0.14 (Issuer-based CSR signing), rand 0.8 → 0.10 (using getrandom directly for crypto bytes, RngExt for non-crypto), axum 0.7 → 0.8 (`{id}` path syntax, `Utf8Bytes` for Message::Text), jsonwebtoken 10, sha2 0.11, sysinfo 0.39.
+- 2026-05-19: Eliminated `protoc`, `just`, `sqlx-cli`, `buf`, `cross` from required prerequisites. Added `helmctl bootstrap` + `bootstrap.{ps1,sh}` wrappers. Added `--insecure` mode for dev/CI.

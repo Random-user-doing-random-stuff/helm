@@ -1,11 +1,11 @@
 // Builds Rust types + gRPC client/server from proto/helm/v1/*.proto.
-//
-// Uses a vendored protoc binary so users do not need to install one.
+// Uses tonic-prost-build (the prost backend for tonic 0.14+).
+// Vendored protoc so users don't need to install one.
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Vendored protoc — works on linux x86_64/aarch64, macOS, windows x86_64.
     let protoc = protoc_bin_vendored::protoc_bin_path()?;
-    std::env::set_var("PROTOC", protoc);
+    // SAFETY: build scripts run single-threaded before any user code.
+    unsafe { std::env::set_var("PROTOC", protoc) };
 
     let proto_root = "../../proto";
 
@@ -21,10 +21,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|p| format!("{proto_root}/{p}"))
         .collect();
 
-    tonic_build::configure()
+    tonic_prost_build::configure()
         .build_server(true)
         .build_client(true)
-        .compile_protos(&full_paths, &[proto_root])?;
+        .compile_protos(&full_paths, &[proto_root.to_string()])?;
 
     for p in &full_paths {
         println!("cargo:rerun-if-changed={p}");

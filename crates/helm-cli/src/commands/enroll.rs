@@ -1,6 +1,5 @@
 use base64::Engine;
 use clap::Parser;
-use rand::RngCore;
 use sha2::{Digest, Sha256};
 
 #[derive(Parser)]
@@ -22,7 +21,7 @@ pub struct Args {
 pub async fn run(args: Args) -> anyhow::Result<()> {
     // Generate a 256-bit token. Print to stdout; store SHA-256 in DB.
     let mut buf = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut buf);
+    getrandom::fill(&mut buf)?;
     let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(buf);
     let token_hash: [u8; 32] = Sha256::digest(token.as_bytes()).into();
 

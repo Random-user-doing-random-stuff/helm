@@ -81,8 +81,7 @@ impl Config {
 
 fn generate_dev_secret() -> String {
     use base64::Engine;
-    use rand::RngCore;
     let mut buf = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut buf);
+    getrandom::fill(&mut buf).expect("getrandom failed");
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(buf)
 }

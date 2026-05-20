@@ -17,8 +17,8 @@ use uuid::Uuid;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list))
-        .route("/:id", get(get_one))
-        .route("/:id/commands", post(issue_command))
+        .route("/{id}", get(get_one))
+        .route("/{id}/commands", post(issue_command))
 }
 
 #[derive(Serialize)]

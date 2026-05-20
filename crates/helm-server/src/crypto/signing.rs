@@ -5,7 +5,6 @@
 //! the server's public key (delivered in `HelloAck`) before executing.
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use rand::rngs::OsRng;
 use std::path::Path;
 
 pub struct CommandSigner {
@@ -25,7 +24,11 @@ impl CommandSigner {
             buf.copy_from_slice(&bytes);
             return Ok(Self { signing: SigningKey::from_bytes(&buf) });
         }
-        let signing = SigningKey::generate(&mut OsRng);
+        // Build an Ed25519 key directly from OS-derived entropy. Avoids
+        // depending on rand's RngCore trait, which changes between versions.
+        let mut seed = [0u8; 32];
+        getrandom::fill(&mut seed)?;
+        let signing = SigningKey::from_bytes(&seed);
         let bytes = signing.to_bytes();
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;

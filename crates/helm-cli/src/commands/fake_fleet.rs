@@ -155,7 +155,7 @@ async fn run_one(
 }
 
 fn jitter(scale: f32) -> f32 {
-    use rand::Rng;
-    let mut rng = rand::thread_rng();
-    (rng.gen::<f32>() - 0.5) * 2.0 * scale
+    use rand::RngExt;
+    let mut rng = rand::rng();
+    (rng.random::<f32>() - 0.5) * 2.0 * scale
 }

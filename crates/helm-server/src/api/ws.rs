@@ -8,7 +8,7 @@ use crate::bus::Event;
 use crate::AppState;
 use axum::{
     extract::{
-        ws::{Message, WebSocket, WebSocketUpgrade},
+        ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade},
         Query, State,
     },
     http::StatusCode,
@@ -79,7 +79,11 @@ async fn handle_socket(socket: WebSocket, state: AppState, tenant_id: uuid::Uuid
                     })
                 }
             };
-            if sender.send(Message::Text(payload.to_string())).await.is_err() {
+            if sender
+                .send(Message::Text(Utf8Bytes::from(payload.to_string())))
+                .await
+                .is_err()
+            {
                 break;
             }
         }

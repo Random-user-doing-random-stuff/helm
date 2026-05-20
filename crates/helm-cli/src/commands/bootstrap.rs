@@ -10,7 +10,6 @@
 
 use base64::Engine;
 use clap::Parser;
-use rand::RngCore;
 use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -154,7 +153,7 @@ fn ensure_signing_key(path: &std::path::Path) -> anyhow::Result<()> {
         return Ok(());
     }
     let mut bytes = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut bytes);
+    getrandom::fill(&mut bytes)?;
     std::fs::write(path, hex::encode(bytes))?;
     restrict_perms(path);
     Ok(())
@@ -168,7 +167,7 @@ fn ensure_random_secret(path: &std::path::Path) -> anyhow::Result<String> {
         }
     }
     let mut buf = [0u8; 32];
-    rand::thread_rng().fill_bytes(&mut buf);
+    getrandom::fill(&mut buf)?;
     let secret = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(buf);
     std::fs::write(path, &secret)?;
     restrict_perms(path);
