@@ -7,7 +7,6 @@ mod auth;
 mod bus;
 mod config;
 mod crypto;
-mod domain;
 mod ingestion;
 mod storage;
 

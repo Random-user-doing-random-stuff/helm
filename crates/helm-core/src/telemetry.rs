@@ -22,7 +22,10 @@ pub fn init(service_name: &str) {
 pub fn init_json(service_name: &str) {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
-    let fmt_layer = fmt::layer().json().with_current_span(true).with_span_list(false);
+    let fmt_layer = fmt::layer()
+        .json()
+        .with_current_span(true)
+        .with_span_list(false);
 
     tracing_subscriber::registry()
         .with(filter)

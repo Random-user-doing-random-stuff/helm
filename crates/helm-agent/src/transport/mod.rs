@@ -9,10 +9,8 @@ use crate::commands::{allowlist::Kind, executor, verify};
 use crate::config::Config;
 use ed25519_dalek::VerifyingKey;
 use helm_proto::v1::{
-    agent_message::Payload as A,
-    agent_service_client::AgentServiceClient,
-    server_message::Payload as S,
-    AgentMessage, CommandAck, CommandAckState, Hello, MetricSample,
+    agent_message::Payload as A, agent_service_client::AgentServiceClient,
+    server_message::Payload as S, AgentMessage, CommandAck, CommandAckState, Hello, MetricSample,
 };
 use std::sync::Arc;
 use std::time::Duration;
@@ -31,8 +29,7 @@ pub async fn connect_and_run(cfg: &Config, buffer: Arc<Buffer>) -> anyhow::Resul
     let mut req = Request::new(outbound);
     if cfg.insecure {
         let tenant = MetadataValue::try_from(cfg.tenant.as_str())?;
-        let hostname =
-            MetadataValue::try_from(cfg.hostname.as_deref().unwrap_or("unknown-host"))?;
+        let hostname = MetadataValue::try_from(cfg.hostname.as_deref().unwrap_or("unknown-host"))?;
         req.metadata_mut().insert("x-helm-tenant", tenant);
         req.metadata_mut().insert("x-helm-hostname", hostname);
     }
@@ -137,8 +134,17 @@ async fn handle_command(
 
     // Verify signature first.
     let Some(key) = key else {
-        send_ack(&tx, &cmd.id, CommandAckState::Rejected, now_ts.clone(),
-                 None, None, None, Some("no verifying key yet")).await;
+        send_ack(
+            &tx,
+            &cmd.id,
+            CommandAckState::Rejected,
+            now_ts,
+            None,
+            None,
+            None,
+            Some("no verifying key yet"),
+        )
+        .await;
         return;
     };
     let timeout_at_s = cmd.timeout_at.as_ref().map(|t| t.seconds).unwrap_or(0);
@@ -149,20 +155,47 @@ async fn handle_command(
         timeout_at_s,
     );
     if !verify::verify(&key, &canonical, &cmd.signature) {
-        send_ack(&tx, &cmd.id, CommandAckState::Rejected, now_ts,
-                 None, None, None, Some("bad signature")).await;
+        send_ack(
+            &tx,
+            &cmd.id,
+            CommandAckState::Rejected,
+            now_ts,
+            None,
+            None,
+            None,
+            Some("bad signature"),
+        )
+        .await;
         return;
     }
 
     let Some(kind) = Kind::from_proto(cmd.kind) else {
-        send_ack(&tx, &cmd.id, CommandAckState::Rejected, now_ts,
-                 None, None, None, Some("unknown command kind")).await;
+        send_ack(
+            &tx,
+            &cmd.id,
+            CommandAckState::Rejected,
+            now_ts,
+            None,
+            None,
+            None,
+            Some("unknown command kind"),
+        )
+        .await;
         return;
     };
 
     // Announce running.
-    send_ack(&tx, &cmd.id, CommandAckState::Running, now_ts.clone(),
-             None, None, None, None).await;
+    send_ack(
+        &tx,
+        &cmd.id,
+        CommandAckState::Running,
+        now_ts,
+        None,
+        None,
+        None,
+        None,
+    )
+    .await;
 
     let payload: serde_json::Value =
         serde_json::from_slice(&cmd.payload_json).unwrap_or(serde_json::Value::Null);
@@ -173,8 +206,7 @@ async fn handle_command(
     } else {
         CommandAckState::Failed
     };
-    let completed_ts =
-        prost_types::Timestamp::from(std::time::SystemTime::now());
+    let completed_ts = prost_types::Timestamp::from(std::time::SystemTime::now());
     send_ack(
         &tx,
         &cmd.id,
@@ -248,7 +280,9 @@ async fn build_channel(cfg: &Config) -> anyhow::Result<Channel> {
     let identity = Identity::from_pem(cert, key);
     let ca_cert = tonic::transport::Certificate::from_pem(ca);
 
-    let tls = ClientTlsConfig::new().identity(identity).ca_certificate(ca_cert);
+    let tls = ClientTlsConfig::new()
+        .identity(identity)
+        .ca_certificate(ca_cert);
 
     Ok(endpoint.tls_config(tls)?.connect().await?)
 }

@@ -41,7 +41,10 @@ pub async fn identify(
         .map_err(|e| tonic::Status::internal(format!("db: {e}")))?;
     let (device_id, tenant_id) =
         row.ok_or_else(|| tonic::Status::unauthenticated("unknown device certificate"))?;
-    Ok(Identity { device_id, tenant_id })
+    Ok(Identity {
+        device_id,
+        tenant_id,
+    })
 }
 
 async fn identify_insecure(state: &AppState, md: &MetadataMap) -> Result<Identity, tonic::Status> {
@@ -65,7 +68,10 @@ async fn identify_insecure(state: &AppState, md: &MetadataMap) -> Result<Identit
         .await
         .map_err(|e| tonic::Status::internal(format!("db: {e}")))?;
 
-    Ok(Identity { device_id, tenant_id })
+    Ok(Identity {
+        device_id,
+        tenant_id,
+    })
 }
 
 fn fingerprint_der(der: &[u8]) -> String {

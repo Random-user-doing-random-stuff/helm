@@ -22,7 +22,9 @@ impl CommandSigner {
             }
             let mut buf = [0u8; 32];
             buf.copy_from_slice(&bytes);
-            return Ok(Self { signing: SigningKey::from_bytes(&buf) });
+            return Ok(Self {
+                signing: SigningKey::from_bytes(&buf),
+            });
         }
         // Build an Ed25519 key directly from OS-derived entropy. Avoids
         // depending on rand's RngCore trait, which changes between versions.
@@ -63,6 +65,9 @@ impl CommandSigner {
     }
 }
 
+/// Counterpart of `CommandSigner::sign`. Exposed for tests and future server-side
+/// verification (e.g. when persisting acks).
+#[allow(dead_code)]
 pub fn verify(key: &VerifyingKey, payload: &[u8], sig: &Signature) -> bool {
     key.verify(payload, sig).is_ok()
 }

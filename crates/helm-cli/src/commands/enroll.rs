@@ -58,7 +58,10 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     .execute(&pool)
     .await?;
 
-    println!("Enrollment token (give to device, expires in {} h):", args.ttl_hours);
+    println!(
+        "Enrollment token (give to device, expires in {} h):",
+        args.ttl_hours
+    );
     println!("{token}");
     Ok(())
 }

@@ -53,8 +53,17 @@ pub async fn login(
     }
 
     let ttl = 3600;
-    let token = jwt::issue(&state.cfg.jwt_secret, user.id, user.tenant_id, &user.role, ttl)
-        .map_err(ApiError::Internal)?;
+    let token = jwt::issue(
+        &state.cfg.jwt_secret,
+        user.id,
+        user.tenant_id,
+        &user.role,
+        ttl,
+    )
+    .map_err(ApiError::Internal)?;
 
-    Ok(Json(LoginResp { access_token: token, expires_in: ttl }))
+    Ok(Json(LoginResp {
+        access_token: token,
+        expires_in: ttl,
+    }))
 }

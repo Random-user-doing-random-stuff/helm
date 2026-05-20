@@ -3,7 +3,9 @@ use sysinfo::Disks;
 /// Usage of the root partition. Returns (used_bytes, total_bytes, pct).
 pub fn root_usage() -> (u64, u64, f32) {
     let disks = Disks::new_with_refreshed_list();
-    let root = disks.iter().find(|d| d.mount_point() == std::path::Path::new("/"));
+    let root = disks
+        .iter()
+        .find(|d| d.mount_point() == std::path::Path::new("/"));
     match root {
         Some(d) => {
             let total = d.total_space();

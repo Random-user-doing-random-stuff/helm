@@ -11,7 +11,12 @@ pub fn read() -> (Option<f32>, Option<f32>) {
         };
         for e in entries.flatten() {
             let path = e.path();
-            if !path.file_name().and_then(|n| n.to_str()).map(|n| n.starts_with("thermal_zone")).unwrap_or(false) {
+            if !path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.starts_with("thermal_zone"))
+                .unwrap_or(false)
+            {
                 continue;
             }
             let temp_path = path.join("temp");

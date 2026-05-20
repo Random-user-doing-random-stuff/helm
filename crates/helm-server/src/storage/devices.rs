@@ -3,7 +3,10 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 /// Lookup a device by cert fingerprint (mTLS identification path).
-pub async fn find_by_cert_fingerprint(pool: &PgPool, fp: &str) -> sqlx::Result<Option<(Uuid, Uuid)>> {
+pub async fn find_by_cert_fingerprint(
+    pool: &PgPool,
+    fp: &str,
+) -> sqlx::Result<Option<(Uuid, Uuid)>> {
     let row: Option<(Uuid, Uuid)> = sqlx::query_as(
         r#"SELECT id, tenant_id FROM helm.devices
             WHERE cert_fingerprint = $1 AND decommissioned_at IS NULL"#,
@@ -15,7 +18,12 @@ pub async fn find_by_cert_fingerprint(pool: &PgPool, fp: &str) -> sqlx::Result<O
 }
 
 /// Lookup by hostname within a tenant (insecure-dev identification path).
-pub async fn find_by_hostname(pool: &PgPool, tenant_id: Uuid, hostname: &str) -> sqlx::Result<Option<Uuid>> {
+#[allow(dead_code)] // used by the future helmctl `device get` subcommand
+pub async fn find_by_hostname(
+    pool: &PgPool,
+    tenant_id: Uuid,
+    hostname: &str,
+) -> sqlx::Result<Option<Uuid>> {
     sqlx::query_scalar(
         r#"SELECT id FROM helm.devices
             WHERE tenant_id = $1 AND hostname = $2 AND decommissioned_at IS NULL"#,
@@ -92,10 +100,10 @@ pub async fn insert_enrolled(
     .await
 }
 
-
 #[derive(Debug, sqlx::FromRow)]
 pub struct DeviceRow {
     pub id: Uuid,
+    #[allow(dead_code)] // bound by sqlx; surfaced once we expose it via API
     pub tenant_id: Uuid,
     pub hostname: String,
     pub status: String,

@@ -32,7 +32,9 @@ impl Collector {
     pub fn new() -> Self {
         let mut sys = System::new();
         sys.refresh_all();
-        Self { sys: Mutex::new(sys) }
+        Self {
+            sys: Mutex::new(sys),
+        }
     }
 
     pub async fn sample(&self) -> Sample {

@@ -16,6 +16,7 @@ pub enum ApiError {
     #[error("not found")]
     NotFound,
     #[error("conflict: {0}")]
+    #[allow(dead_code)] // used by future write endpoints
     Conflict(String),
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),

@@ -13,7 +13,9 @@ pub fn hash(plain: &str) -> anyhow::Result<String> {
 }
 
 pub fn verify(plain: &str, stored: &str) -> bool {
-    let Ok(parsed) = PasswordHash::new(stored) else { return false };
+    let Ok(parsed) = PasswordHash::new(stored) else {
+        return false;
+    };
     Argon2::default()
         .verify_password(plain.as_bytes(), &parsed)
         .is_ok()

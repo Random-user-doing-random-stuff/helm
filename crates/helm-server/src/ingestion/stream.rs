@@ -5,9 +5,8 @@ use crate::ingestion::identify::Identity;
 use crate::storage;
 use crate::AppState;
 use helm_proto::v1::{
-    agent_message::Payload as AgentPayload,
-    server_message::Payload as ServerPayload,
-    AgentMessage, Command, HelloAck, MetricAck, ServerMessage,
+    agent_message::Payload as AgentPayload, server_message::Payload as ServerPayload, AgentMessage,
+    Command, HelloAck, MetricAck, ServerMessage,
 };
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -47,10 +46,14 @@ pub async fn handle(
                             let cmd = Command {
                                 id: r.command_id.to_string(),
                                 kind: kind_enum as i32,
-                                issued_at: Some(prost_types::Timestamp::from(std::time::SystemTime::now())),
+                                issued_at: Some(prost_types::Timestamp::from(
+                                    std::time::SystemTime::now(),
+                                )),
                                 timeout_at: Some(prost_types::Timestamp::from(
                                     std::time::SystemTime::UNIX_EPOCH
-                                        + std::time::Duration::from_secs(r.timeout_at.timestamp() as u64),
+                                        + std::time::Duration::from_secs(
+                                            r.timeout_at.timestamp() as u64
+                                        ),
                                 )),
                                 payload_json,
                                 signature: r.signature,
@@ -210,7 +213,9 @@ async fn flush_inserts(
     }
     pending.clear();
     let ack = ServerMessage {
-        payload: Some(ServerPayload::MetricAck(MetricAck { up_to_seq: last_seq })),
+        payload: Some(ServerPayload::MetricAck(MetricAck {
+            up_to_seq: last_seq,
+        })),
     };
     let _ = tx_out.send(Ok(ack)).await;
 }
@@ -224,7 +229,11 @@ fn ts_from_proto(t: Option<&prost_types::Timestamp>) -> chrono::DateTime<chrono:
 }
 
 fn opt_real(v: f32) -> Option<f32> {
-    if v.is_nan() || v == 0.0 { None } else { Some(v) }
+    if v.is_nan() || v == 0.0 {
+        None
+    } else {
+        Some(v)
+    }
 }
 
 fn command_kind_to_proto(kind: &str) -> helm_proto::v1::CommandKind {

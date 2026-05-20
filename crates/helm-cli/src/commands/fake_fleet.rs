@@ -68,8 +68,10 @@ async fn run_one(
     let mut req = Request::new(ReceiverStream::new(rx));
     req.metadata_mut()
         .insert("x-helm-tenant", MetadataValue::try_from(tenant.as_str())?);
-    req.metadata_mut()
-        .insert("x-helm-hostname", MetadataValue::try_from(hostname.as_str())?);
+    req.metadata_mut().insert(
+        "x-helm-hostname",
+        MetadataValue::try_from(hostname.as_str())?,
+    );
 
     let mut inbound = client.stream(req).await?.into_inner();
 

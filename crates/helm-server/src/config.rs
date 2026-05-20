@@ -34,13 +34,27 @@ pub struct Config {
     pub offline_threshold_seconds: u64,
 }
 
-fn default_http_bind() -> String { "0.0.0.0:8080".into() }
-fn default_grpc_bind() -> String { "0.0.0.0:50051".into() }
-fn default_cert_validity_days() -> u32 { 90 }
-fn default_offline_threshold() -> u64 { 60 }
-fn default_ca_key() -> PathBuf { "./secrets/ca.key".into() }
-fn default_ca_cert() -> PathBuf { "./secrets/ca.crt".into() }
-fn default_signing_key() -> PathBuf { "./secrets/command-signing.key".into() }
+fn default_http_bind() -> String {
+    "0.0.0.0:8080".into()
+}
+fn default_grpc_bind() -> String {
+    "0.0.0.0:50051".into()
+}
+fn default_cert_validity_days() -> u32 {
+    90
+}
+fn default_offline_threshold() -> u64 {
+    60
+}
+fn default_ca_key() -> PathBuf {
+    "./secrets/ca.key".into()
+}
+fn default_ca_cert() -> PathBuf {
+    "./secrets/ca.crt".into()
+}
+fn default_signing_key() -> PathBuf {
+    "./secrets/command-signing.key".into()
+}
 
 impl Config {
     pub fn load() -> anyhow::Result<Self> {

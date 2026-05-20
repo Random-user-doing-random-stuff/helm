@@ -13,12 +13,16 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
     // Routes that require authentication.
     let authed = Router::new()
         .nest("/devices", routes::devices::router())
-        .layer(axum_mw::from_fn_with_state(state.clone(), mw::auth::require_auth));
+        .layer(axum_mw::from_fn_with_state(
+            state.clone(),
+            mw::auth::require_auth,
+        ));
 
     // Public routes (no auth).
-    let public = Router::new()
-        .nest("/auth", routes::auth::router())
-        .route("/version", axum::routing::get(|| async { env!("CARGO_PKG_VERSION") }));
+    let public = Router::new().nest("/auth", routes::auth::router()).route(
+        "/version",
+        axum::routing::get(|| async { env!("CARGO_PKG_VERSION") }),
+    );
 
     let app = Router::new()
         .nest("/api/v1", public.merge(authed))

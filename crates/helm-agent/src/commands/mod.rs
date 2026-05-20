@@ -18,7 +18,11 @@ pub struct CommandResult {
 
 impl CommandResult {
     pub fn ok() -> Self {
-        Self { exit_code: 0, stdout: String::new(), stderr: String::new() }
+        Self {
+            exit_code: 0,
+            stdout: String::new(),
+            stderr: String::new(),
+        }
     }
 
     pub fn with_stdout(mut self, s: impl Into<String>) -> Self {

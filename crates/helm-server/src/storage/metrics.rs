@@ -12,6 +12,8 @@ pub struct InsertSample {
     pub disk_pct: Option<f32>,
     pub temp_cpu_c: Option<f32>,
     pub temp_max_c: Option<f32>,
+    /// Reserved for the future raw-JSON column; not yet persisted.
+    #[allow(dead_code)]
     pub raw: Option<serde_json::Value>,
 }
 

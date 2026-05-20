@@ -4,14 +4,20 @@ use uuid::Uuid;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {
-    pub sub: Uuid,         // user_id
-    pub tid: Uuid,         // tenant_id
+    pub sub: Uuid, // user_id
+    pub tid: Uuid, // tenant_id
     pub role: String,
     pub exp: i64,
     pub iat: i64,
 }
 
-pub fn issue(secret: &str, user_id: Uuid, tenant_id: Uuid, role: &str, ttl_seconds: i64) -> anyhow::Result<String> {
+pub fn issue(
+    secret: &str,
+    user_id: Uuid,
+    tenant_id: Uuid,
+    role: &str,
+    ttl_seconds: i64,
+) -> anyhow::Result<String> {
     let now = chrono::Utc::now().timestamp();
     let claims = Claims {
         sub: user_id,
@@ -20,7 +26,11 @@ pub fn issue(secret: &str, user_id: Uuid, tenant_id: Uuid, role: &str, ttl_secon
         iat: now,
         exp: now + ttl_seconds,
     };
-    Ok(encode(&Header::default(), &claims, &EncodingKey::from_secret(secret.as_bytes()))?)
+    Ok(encode(
+        &Header::default(),
+        &claims,
+        &EncodingKey::from_secret(secret.as_bytes()),
+    )?)
 }
 
 pub fn verify(secret: &str, token: &str) -> anyhow::Result<Claims> {

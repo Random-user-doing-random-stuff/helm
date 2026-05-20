@@ -35,7 +35,9 @@ pub async fn enroll(cfg: &Config) -> anyhow::Result<()> {
     }
 
     // Connect to server (no client cert on enrollment).
-    let channel = Channel::from_shared(cfg.server_url.clone())?.connect().await?;
+    let channel = Channel::from_shared(cfg.server_url.clone())?
+        .connect()
+        .await?;
     let mut client = AgentServiceClient::new(channel);
 
     let req = EnrollRequest {

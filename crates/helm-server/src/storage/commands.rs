@@ -14,7 +14,11 @@ pub struct OutboxRow {
 
 /// Atomically claim up to `limit` pending commands for a device, marking
 /// them as dispatched.
-pub async fn claim_pending(pool: &PgPool, device_id: Uuid, limit: i64) -> sqlx::Result<Vec<OutboxRow>> {
+pub async fn claim_pending(
+    pool: &PgPool,
+    device_id: Uuid,
+    limit: i64,
+) -> sqlx::Result<Vec<OutboxRow>> {
     let mut tx = pool.begin().await?;
 
     let rows = sqlx::query_as::<_, OutboxRow>(

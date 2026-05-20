@@ -16,10 +16,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "helm/v1/agent.proto",
     ];
 
-    let full_paths: Vec<String> = protos
-        .iter()
-        .map(|p| format!("{proto_root}/{p}"))
-        .collect();
+    let full_paths: Vec<String> = protos.iter().map(|p| format!("{proto_root}/{p}")).collect();
 
     tonic_prost_build::configure()
         .build_server(true)

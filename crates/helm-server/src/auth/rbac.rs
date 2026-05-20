@@ -21,10 +21,12 @@ impl Role {
         matches!(self, Self::Operator | Self::Admin | Self::Owner)
     }
 
+    #[allow(dead_code)] // wired up when user-management endpoints land
     pub fn can_manage_users(self) -> bool {
         matches!(self, Self::Admin | Self::Owner)
     }
 
+    #[allow(dead_code)] // wired up when device decommission endpoint lands
     pub fn can_decommission_device(self) -> bool {
         matches!(self, Self::Admin | Self::Owner)
     }

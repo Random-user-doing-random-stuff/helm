@@ -18,7 +18,11 @@ pub async fn make_tenant(pool: &PgPool, slug: &str) -> anyhow::Result<TenantId> 
 }
 
 /// Insert a test device for a tenant.
-pub async fn make_device(pool: &PgPool, tenant: TenantId, hostname: &str) -> anyhow::Result<DeviceId> {
+pub async fn make_device(
+    pool: &PgPool,
+    tenant: TenantId,
+    hostname: &str,
+) -> anyhow::Result<DeviceId> {
     let id: uuid::Uuid = sqlx::query_scalar(
         r#"INSERT INTO helm.devices (tenant_id, hostname, status)
               VALUES ($1, $2, 'online')

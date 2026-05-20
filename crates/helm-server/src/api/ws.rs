@@ -52,8 +52,16 @@ async fn handle_socket(socket: WebSocket, state: AppState, tenant_id: uuid::Uuid
                 Err(_) => break,
             };
             let payload = match &evt {
-                Event::MetricSample { tenant_id: t, device_id, cpu_pct, mem_pct, ts_unix_ms } => {
-                    if *t != tenant_id { continue; }
+                Event::MetricSample {
+                    tenant_id: t,
+                    device_id,
+                    cpu_pct,
+                    mem_pct,
+                    ts_unix_ms,
+                } => {
+                    if *t != tenant_id {
+                        continue;
+                    }
                     serde_json::json!({
                         "type": "metric",
                         "device_id": device_id,
@@ -62,16 +70,28 @@ async fn handle_socket(socket: WebSocket, state: AppState, tenant_id: uuid::Uuid
                         "ts": ts_unix_ms,
                     })
                 }
-                Event::StatusChanged { tenant_id: t, device_id, status } => {
-                    if *t != tenant_id { continue; }
+                Event::StatusChanged {
+                    tenant_id: t,
+                    device_id,
+                    status,
+                } => {
+                    if *t != tenant_id {
+                        continue;
+                    }
                     serde_json::json!({
                         "type": "status",
                         "device_id": device_id,
                         "status": status,
                     })
                 }
-                Event::AlertFired { tenant_id: t, alert_id, severity } => {
-                    if *t != tenant_id { continue; }
+                Event::AlertFired {
+                    tenant_id: t,
+                    alert_id,
+                    severity,
+                } => {
+                    if *t != tenant_id {
+                        continue;
+                    }
                     serde_json::json!({
                         "type": "alert",
                         "alert_id": alert_id,

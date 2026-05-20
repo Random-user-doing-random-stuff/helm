@@ -35,18 +35,36 @@ pub struct Config {
     #[serde(default = "default_sample_interval")]
     pub sample_interval_seconds: u64,
 
+    /// Reserved: will gate buffer growth in a future commit.
     #[serde(default = "default_buffer_cap")]
+    #[allow(dead_code)]
     pub buffer_cap_mb: u64,
 }
 
-fn default_server_url() -> String { "http://localhost:50051".into() }
-fn default_tenant() -> String { "dev".into() }
-fn default_buffer_path() -> PathBuf { "./agent-data/buffer.db".into() }
-fn default_cert_path() -> PathBuf { "./agent-data/agent.crt".into() }
-fn default_key_path() -> PathBuf { "./agent-data/agent.key".into() }
-fn default_ca_bundle_path() -> PathBuf { "./agent-data/ca.crt".into() }
-fn default_sample_interval() -> u64 { 5 }
-fn default_buffer_cap() -> u64 { 100 }
+fn default_server_url() -> String {
+    "http://localhost:50051".into()
+}
+fn default_tenant() -> String {
+    "dev".into()
+}
+fn default_buffer_path() -> PathBuf {
+    "./agent-data/buffer.db".into()
+}
+fn default_cert_path() -> PathBuf {
+    "./agent-data/agent.crt".into()
+}
+fn default_key_path() -> PathBuf {
+    "./agent-data/agent.key".into()
+}
+fn default_ca_bundle_path() -> PathBuf {
+    "./agent-data/ca.crt".into()
+}
+fn default_sample_interval() -> u64 {
+    5
+}
+fn default_buffer_cap() -> u64 {
+    100
+}
 
 pub fn load(path: Option<&std::path::Path>) -> anyhow::Result<Config> {
     let mut builder = ::config::Config::builder();
@@ -61,7 +79,9 @@ pub fn load(path: Option<&std::path::Path>) -> anyhow::Result<Config> {
     builder = builder.add_source(::config::Environment::with_prefix("HELM_AGENT").separator("__"));
 
     let cfg = builder.build()?;
-    let mut c: Config = cfg.try_deserialize().unwrap_or_else(|_| Config::dev_defaults());
+    let mut c: Config = cfg
+        .try_deserialize()
+        .unwrap_or_else(|_| Config::dev_defaults());
 
     if c.hostname.is_none() {
         c.hostname = Some(detect_hostname());

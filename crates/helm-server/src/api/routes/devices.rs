@@ -55,9 +55,13 @@ pub async fn get_one(
     Extension(ctx): Extension<AuthCtx>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<DeviceDto>> {
-    let row = devices::get(&state.db, TenantId::from_uuid(ctx.tenant_id), DeviceId::from_uuid(id))
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    let row = devices::get(
+        &state.db,
+        TenantId::from_uuid(ctx.tenant_id),
+        DeviceId::from_uuid(id),
+    )
+    .await?
+    .ok_or(ApiError::NotFound)?;
     Ok(Json(DeviceDto {
         id: row.id,
         hostname: row.hostname,
@@ -113,7 +117,10 @@ pub async fn issue_command(
     }
 
     if !ALLOWED_KINDS.contains(&req.kind.as_str()) {
-        return Err(ApiError::BadRequest(format!("unknown command kind: {}", req.kind)));
+        return Err(ApiError::BadRequest(format!(
+            "unknown command kind: {}",
+            req.kind
+        )));
     }
     if req.timeout_seconds < 1 || req.timeout_seconds > 3600 {
         return Err(ApiError::BadRequest(

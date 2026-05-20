@@ -33,6 +33,8 @@ pub fn canonical_bytes(
 }
 
 pub fn verify(key: &VerifyingKey, payload: &[u8], signature: &[u8]) -> bool {
-    let Ok(sig) = Signature::from_slice(signature) else { return false };
+    let Ok(sig) = Signature::from_slice(signature) else {
+        return false;
+    };
     key.verify(payload, &sig).is_ok()
 }

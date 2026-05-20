@@ -30,7 +30,9 @@ impl Buffer {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.execute_batch(SCHEMA)?;
-        Ok(Self { conn: Mutex::new(conn) })
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
     }
 
     pub fn append(&self, sample: &Sample) -> anyhow::Result<i64> {
@@ -85,10 +87,14 @@ impl Buffer {
 
     pub fn ack(&self, up_to_seq: i64) -> anyhow::Result<usize> {
         let conn = self.conn.lock().unwrap();
-        let n = conn.execute("DELETE FROM pending_metrics WHERE seq <= ?1", params![up_to_seq])?;
+        let n = conn.execute(
+            "DELETE FROM pending_metrics WHERE seq <= ?1",
+            params![up_to_seq],
+        )?;
         Ok(n)
     }
 
+    #[allow(dead_code)] // exposed for diagnostics and future cap enforcement
     pub fn pending_count(&self) -> anyhow::Result<i64> {
         let conn = self.conn.lock().unwrap();
         Ok(conn.query_row("SELECT COUNT(*) FROM pending_metrics", [], |r| r.get(0))?)

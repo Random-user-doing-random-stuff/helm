@@ -13,7 +13,9 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
     let addr = state.cfg.grpc_bind.parse()?;
     tracing::info!(bind = %addr, insecure = state.cfg.insecure, "grpc listening");
 
-    let svc = AgentSvc { state: state.clone() };
+    let svc = AgentSvc {
+        state: state.clone(),
+    };
 
     let mut builder = Server::builder();
 

@@ -58,7 +58,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
-        with: { version: 9 }
+        # Version is picked up from `packageManager` in package.json
+        # (per pnpm/action-setup v6 requirements).
       - uses: actions/setup-node@v6
         with: { node-version: 20, cache: pnpm }
       - run: pnpm install --frozen-lockfile || pnpm install
