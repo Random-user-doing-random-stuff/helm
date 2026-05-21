@@ -1,5 +1,7 @@
 //! Repository layer over PostgreSQL. Pure data access; no business logic.
 
+pub mod alerts;
+pub mod audit;
 pub mod commands;
 pub mod devices;
 pub mod metrics;

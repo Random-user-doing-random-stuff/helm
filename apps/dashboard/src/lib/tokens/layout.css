@@ -1,0 +1,37 @@
+/* Layout tokens — icon sizes, breakpoints, density.
+ * Tokens that aren't part of color, type or spacing live here. */
+
+:root {
+  /* Icon size scale — match the sm/md/lg button heights. */
+  --icon-xs: 12px;
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 20px;
+  --icon-xl: 24px;
+
+  /* Breakpoints. Use as min-width media queries:
+       @media (min-width: 640px) { … }      // sm
+       @media (min-width: 768px) { … }      // md
+       @media (min-width: 1024px) { … }     // lg
+       @media (min-width: 1280px) { … }     // xl
+       @media (min-width: 1536px) { … }     // 2xl
+     Tokens are also exposed as CSS vars for container-query / JS usage. */
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+  --bp-2xl: 1536px;
+
+  /* Density: data-density on <body> can flip these.
+       default — comfortable table rows (32px), default control height
+       compact — tighter rows (24px), suitable for >200 row grids */
+  --row-height: 32px;
+  --row-padding-y: var(--space-2);
+  --row-padding-x: var(--space-3);
+}
+
+[data-density='compact'] {
+  --row-height: 24px;
+  --row-padding-y: var(--space-1);
+  --row-padding-x: var(--space-2);
+}

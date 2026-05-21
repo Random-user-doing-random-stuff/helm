@@ -13,6 +13,8 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
     // Routes that require authentication.
     let authed = Router::new()
         .nest("/devices", routes::devices::router())
+        .nest("/alerts", routes::alerts::router())
+        .nest("/audit", routes::audit::router())
         .layer(axum_mw::from_fn_with_state(
             state.clone(),
             mw::auth::require_auth,

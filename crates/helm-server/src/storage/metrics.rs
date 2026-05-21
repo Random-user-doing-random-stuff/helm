@@ -17,6 +17,34 @@ pub struct InsertSample {
     pub raw: Option<serde_json::Value>,
 }
 
+#[derive(Debug, sqlx::FromRow)]
+pub struct MetricPoint {
+    pub ts: chrono::DateTime<chrono::Utc>,
+    pub cpu_pct: Option<f32>,
+    pub mem_pct: Option<f32>,
+    pub disk_pct: Option<f32>,
+    pub temp_cpu_c: Option<f32>,
+}
+
+/// Last `window_minutes` of samples for one device, ordered oldest-first.
+pub async fn recent_for_device(
+    pool: &PgPool,
+    device_id: Uuid,
+    window_minutes: i64,
+) -> sqlx::Result<Vec<MetricPoint>> {
+    sqlx::query_as::<_, MetricPoint>(
+        r#"SELECT ts, cpu_pct, mem_pct, disk_pct, temp_cpu_c
+             FROM helm_metrics.metrics
+            WHERE device_id = $1
+              AND ts >= now() - ($2 * interval '1 minute')
+            ORDER BY ts ASC"#,
+    )
+    .bind(device_id)
+    .bind(window_minutes)
+    .fetch_all(pool)
+    .await
+}
+
 pub async fn insert_batch(pool: &PgPool, samples: &[InsertSample]) -> sqlx::Result<u64> {
     if samples.is_empty() {
         return Ok(0);

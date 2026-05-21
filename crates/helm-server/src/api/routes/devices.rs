@@ -2,11 +2,11 @@ use crate::api::error::{ApiError, ApiResult};
 use crate::api::mw::auth::AuthCtx;
 use crate::auth::rbac::Role;
 use crate::crypto::signing;
-use crate::storage::devices;
+use crate::storage::{commands as commands_repo, devices, metrics as metrics_repo};
 use crate::AppState;
 use axum::{
-    extract::{Extension, Path, State},
-    routing::{get, post},
+    extract::{Extension, Path, Query, State},
+    routing::get,
     Json, Router,
 };
 use helm_core::{DeviceId, TenantId};
@@ -18,7 +18,8 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list))
         .route("/{id}", get(get_one))
-        .route("/{id}/commands", post(issue_command))
+        .route("/{id}/commands", get(list_commands).post(issue_command))
+        .route("/{id}/metrics", get(list_metrics))
 }
 
 #[derive(Serialize)]
@@ -205,5 +206,99 @@ pub async fn issue_command(
     Ok(Json(IssueCommandResp {
         command_id,
         status: "queued",
+    }))
+}
+
+// ── GET /devices/:id/commands ───────────────────────────────────────────────
+
+#[derive(Serialize)]
+pub struct CommandDto {
+    pub id: Uuid,
+    pub kind: String,
+    pub status: String,
+    pub exit_code: Option<i32>,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub completed_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+pub async fn list_commands(
+    State(state): State<AppState>,
+    Extension(ctx): Extension<AuthCtx>,
+    Path(device_id): Path<Uuid>,
+) -> ApiResult<Json<Vec<CommandDto>>> {
+    let rows = commands_repo::history_for_device(&state.db, ctx.tenant_id, device_id, 100).await?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|r| CommandDto {
+                id: r.id,
+                kind: r.kind,
+                status: r.status,
+                exit_code: r.exit_code,
+                created_at: r.created_at,
+                completed_at: r.completed_at,
+            })
+            .collect(),
+    ))
+}
+
+// ── GET /devices/:id/metrics ────────────────────────────────────────────────
+
+#[derive(Deserialize)]
+pub struct MetricsQuery {
+    /// Window in minutes; default 60, max 1440 (24h).
+    #[serde(default = "default_window")]
+    pub window_minutes: i64,
+}
+fn default_window() -> i64 {
+    60
+}
+
+#[derive(Serialize)]
+pub struct MetricsResp {
+    pub ts: Vec<i64>, // unix seconds
+    pub cpu_pct: Vec<Option<f32>>,
+    pub mem_pct: Vec<Option<f32>>,
+    pub disk_pct: Vec<Option<f32>>,
+    pub temp_cpu_c: Vec<Option<f32>>,
+}
+
+pub async fn list_metrics(
+    State(state): State<AppState>,
+    Extension(ctx): Extension<AuthCtx>,
+    Path(device_id): Path<Uuid>,
+    Query(q): Query<MetricsQuery>,
+) -> ApiResult<Json<MetricsResp>> {
+    // Ensure device belongs to tenant before returning data.
+    let _ = devices::get(
+        &state.db,
+        TenantId::from_uuid(ctx.tenant_id),
+        DeviceId::from_uuid(device_id),
+    )
+    .await?
+    .ok_or(ApiError::NotFound)?;
+
+    let window = q.window_minutes.clamp(1, 1440);
+    let rows = metrics_repo::recent_for_device(&state.db, device_id, window).await?;
+
+    let mut ts = Vec::with_capacity(rows.len());
+    let mut cpu = Vec::with_capacity(rows.len());
+    let mut mem = Vec::with_capacity(rows.len());
+    let mut disk = Vec::with_capacity(rows.len());
+    let mut temp = Vec::with_capacity(rows.len());
+
+    for r in rows {
+        ts.push(r.ts.timestamp());
+        cpu.push(r.cpu_pct);
+        mem.push(r.mem_pct);
+        disk.push(r.disk_pct);
+        temp.push(r.temp_cpu_c);
+    }
+
+    Ok(Json(MetricsResp {
+        ts,
+        cpu_pct: cpu,
+        mem_pct: mem,
+        disk_pct: disk,
+        temp_cpu_c: temp,
     }))
 }

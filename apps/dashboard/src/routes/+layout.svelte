@@ -4,87 +4,122 @@
   import { page } from '$app/stores';
   import { auth } from '$lib/stores/auth.svelte';
   import { live } from '$lib/stores/live.svelte';
+  import { theme } from '$lib/stores/theme.svelte';
+  import ToastContainer from '$lib/components/ToastContainer.svelte';
+  import Icon from '$lib/components/Icon.svelte';
+  import { LayoutGrid, Bell, ScrollText, Settings, Cpu } from '@lucide/svelte';
 
   let { children } = $props();
 
   onMount(() => {
+    // initialize theme apply (constructor runs once on import)
+    void theme.current;
     if (auth.isAuthenticated) live.start();
   });
   onDestroy(() => live.stop());
+
+  const nav = [
+    { href: '/', label: 'Fleet', icon: LayoutGrid, match: (p: string) => p === '/' || p.startsWith('/devices') },
+    { href: '/alerts', label: 'Alerts', icon: Bell, match: (p: string) => p.startsWith('/alerts') },
+    { href: '/audit', label: 'Audit', icon: ScrollText, match: (p: string) => p.startsWith('/audit') },
+    { href: '/settings', label: 'Settings', icon: Settings, match: (p: string) => p.startsWith('/settings') }
+  ];
+
+  const isLogin = $derived($page.url.pathname.startsWith('/login'));
 </script>
 
-<div class="app">
-  <header>
-    <div class="brand">
-      <span class="logo" aria-hidden="true">⎈</span>
-      <strong>Helm</strong>
-      <span class="conn" data-on={live.connected} title={live.connected ? 'Live' : 'Disconnected'}></span>
-    </div>
-    <nav>
-      <a href="/" aria-current={$page.url.pathname === '/' ? 'page' : undefined}>Fleet</a>
-      <a href="/alerts" aria-current={$page.url.pathname.startsWith('/alerts') ? 'page' : undefined}>Alerts</a>
-      <a href="/audit" aria-current={$page.url.pathname.startsWith('/audit') ? 'page' : undefined}>Audit</a>
-      <a href="/settings" aria-current={$page.url.pathname.startsWith('/settings') ? 'page' : undefined}>Settings</a>
-    </nav>
-  </header>
-  <main>
+{#if isLogin}
+  <main class="bare">
     {@render children()}
   </main>
-</div>
+{:else}
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <Icon icon={Cpu} size="lg" />
+        <strong>Helm</strong>
+        <span class="conn" data-on={live.connected} title={live.connected ? 'Live' : 'Disconnected'}></span>
+      </div>
+      <nav>
+        {#each nav as item (item.href)}
+          <a href={item.href} aria-current={item.match($page.url.pathname) ? 'page' : undefined}>
+            <Icon icon={item.icon} size="sm" />
+            <span>{item.label}</span>
+          </a>
+        {/each}
+      </nav>
+    </aside>
+    <main>
+      {@render children()}
+    </main>
+  </div>
+{/if}
+
+<ToastContainer />
 
 <style>
   .app {
     min-height: 100vh;
+    display: grid;
+    grid-template-columns: 220px 1fr;
+  }
+  @media (max-width: 768px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+
+  .sidebar {
+    background: var(--color-bg-surface);
+    border-right: var(--border-width) solid var(--color-border-default);
+    padding: var(--space-4);
     display: flex;
     flex-direction: column;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-8);
-    padding: var(--space-3) var(--space-6);
-    background: var(--color-bg-surface);
-    border-bottom: var(--border-width) solid var(--color-border-default);
+    gap: var(--space-6);
     position: sticky;
     top: 0;
-    z-index: var(--z-sticky);
+    height: 100vh;
   }
   .brand {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     font-size: var(--text-md);
-  }
-  .logo {
     color: var(--color-brand-600);
-    font-size: var(--text-lg);
   }
+  .brand strong { color: var(--color-text-primary); }
   .conn {
     width: 8px;
     height: 8px;
     border-radius: var(--radius-full);
     background: var(--color-status-offline);
-    margin-left: var(--space-2);
+    margin-left: auto;
+    transition: background var(--duration-base);
   }
-  .conn[data-on='true'] {
-    background: var(--color-status-online);
-  }
-  nav {
-    display: flex;
-    gap: var(--space-4);
-  }
+  .conn[data-on='true'] { background: var(--color-status-online); }
+
+  nav { display: flex; flex-direction: column; gap: 2px; }
   nav a {
-    color: var(--color-text-secondary);
-    font-size: var(--text-sm);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    transition: background var(--duration-fast), color var(--duration-fast);
   }
+  nav a:hover { background: var(--color-bg-subtle); color: var(--color-text-primary); }
   nav a[aria-current='page'] {
-    color: var(--color-text-primary);
-    background: var(--color-bg-subtle);
+    background: var(--color-brand-50);
+    color: var(--color-brand-700);
   }
+
   main {
-    flex: 1;
-    padding: var(--space-6);
+    padding: var(--space-6) var(--space-8);
+    min-width: 0;
+  }
+  main.bare {
+    padding: 0;
   }
 </style>
