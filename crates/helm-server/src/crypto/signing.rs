@@ -72,27 +72,82 @@ pub fn verify(key: &VerifyingKey, payload: &[u8], sig: &Signature) -> bool {
     key.verify(payload, sig).is_ok()
 }
 
-/// Canonical bytes signed over for a command. **Must** match exactly on
-/// agent and server, including field ordering. Bumping the version constant
-/// is a breaking change.
-/// Routing to a specific device is enforced server-side via the outbox;
-/// the signature here proves the *server* issued this command-id / kind /
-/// payload tuple, which is sufficient given that the agent's outbox is
-/// per-device.
-pub fn canonical_command_bytes(
-    command_id: &str,
-    kind: &str,
-    payload_json: &[u8],
-    timeout_at_unix_s: i64,
-) -> Vec<u8> {
-    let mut out = Vec::with_capacity(128 + payload_json.len());
-    out.extend_from_slice(b"helm.cmd.v1\n");
-    out.extend_from_slice(command_id.as_bytes());
-    out.push(b'\n');
-    out.extend_from_slice(kind.as_bytes());
-    out.push(b'\n');
-    out.extend_from_slice(&timeout_at_unix_s.to_be_bytes());
-    out.push(b'\n');
-    out.extend_from_slice(payload_json);
-    out
+/// Re-export from `helm_core::protocol` so server and agent cannot drift —
+/// there is exactly one byte-layout implementation.
+pub use helm_core::protocol::canonical_command_bytes;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::SigningKey;
+
+    fn fixed_signer() -> CommandSigner {
+        // Deterministic seed so test results are stable across machines.
+        CommandSigner {
+            signing: SigningKey::from_bytes(&[7u8; 32]),
+        }
+    }
+
+    #[test]
+    fn signature_roundtrips() {
+        let s = fixed_signer();
+        let bytes = b"hello";
+        let sig = s.sign(bytes);
+        assert!(verify(&s.verifying_key(), bytes, &sig));
+    }
+
+    #[test]
+    fn signature_rejects_tampered_payload() {
+        let s = fixed_signer();
+        let sig = s.sign(b"hello");
+        assert!(!verify(&s.verifying_key(), b"hellp", &sig));
+    }
+
+    #[test]
+    fn signature_rejects_other_key() {
+        let s = fixed_signer();
+        let other = CommandSigner {
+            signing: SigningKey::from_bytes(&[9u8; 32]),
+        };
+        let sig = s.sign(b"hello");
+        assert!(!verify(&other.verifying_key(), b"hello", &sig));
+    }
+
+    #[test]
+    fn canonical_bytes_are_deterministic() {
+        let a = canonical_command_bytes("cmd1", "reboot", b"{}", 1_700_000_000);
+        let b = canonical_command_bytes("cmd1", "reboot", b"{}", 1_700_000_000);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn canonical_bytes_change_if_any_field_changes() {
+        let base = canonical_command_bytes("cmd1", "reboot", b"{}", 1_700_000_000);
+        assert_ne!(base, canonical_command_bytes("cmd2", "reboot", b"{}", 1_700_000_000));
+        assert_ne!(base, canonical_command_bytes("cmd1", "shutdown", b"{}", 1_700_000_000));
+        assert_ne!(base, canonical_command_bytes("cmd1", "reboot", b"{\"x\":1}", 1_700_000_000));
+        assert_ne!(base, canonical_command_bytes("cmd1", "reboot", b"{}", 1_700_000_001));
+    }
+
+    #[test]
+    fn canonical_bytes_start_with_version_tag() {
+        // The version tag is the only thing in the canonical form that signals
+        // a breaking change. If we ever change it, every device must update.
+        let bytes = canonical_command_bytes("c", "k", b"p", 0);
+        assert!(bytes.starts_with(b"helm.cmd.v1\n"), "got {bytes:?}");
+    }
+
+    #[test]
+    fn load_or_generate_persists_and_reloads() {
+        let dir = std::env::temp_dir().join(format!("helm-signer-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("signer.key");
+
+        let first = CommandSigner::load_or_generate(&path).unwrap();
+        let key_first = first.verifying_key_bytes();
+        let second = CommandSigner::load_or_generate(&path).unwrap();
+        assert_eq!(key_first, second.verifying_key_bytes(), "key must survive reload");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

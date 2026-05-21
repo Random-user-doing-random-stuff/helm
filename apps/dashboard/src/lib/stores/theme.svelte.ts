@@ -3,7 +3,7 @@
 
 export type Theme = 'light' | 'dark' | 'system';
 
-class ThemeStore {
+export class ThemeStore {
   current = $state<Theme>('system');
 
   constructor() {

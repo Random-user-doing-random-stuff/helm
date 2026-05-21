@@ -100,3 +100,85 @@ impl Buffer {
         Ok(conn.query_row("SELECT COUNT(*) FROM pending_metrics", [], |r| r.get(0))?)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::collector::Sample;
+
+    fn fixture_sample() -> Sample {
+        Sample {
+            ts: chrono::Utc::now(),
+            cpu_pct: 42.5,
+            mem_used_bytes: 100,
+            mem_total_bytes: 1000,
+            mem_pct: 10.0,
+            disk_used_bytes: 500,
+            disk_total_bytes: 5000,
+            disk_pct: 10.0,
+            temp_cpu_c: Some(55.0),
+            temp_max_c: Some(60.0),
+            uptime_seconds: 3600,
+        }
+    }
+
+    fn tmp_db() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("helm-buf-test-{}.db", uuid::Uuid::new_v4()))
+    }
+
+    #[test]
+    fn append_increments_pending_count() {
+        let p = tmp_db();
+        let buf = Buffer::open(&p).unwrap();
+        assert_eq!(buf.pending_count().unwrap(), 0);
+        buf.append(&fixture_sample()).unwrap();
+        buf.append(&fixture_sample()).unwrap();
+        assert_eq!(buf.pending_count().unwrap(), 2);
+        std::fs::remove_file(&p).ok();
+    }
+
+    #[test]
+    fn drain_returns_ordered_rows() {
+        let p = tmp_db();
+        let buf = Buffer::open(&p).unwrap();
+        for _ in 0..5 {
+            buf.append(&fixture_sample()).unwrap();
+        }
+        let rows = buf.drain(3).unwrap();
+        assert_eq!(rows.len(), 3);
+        // seq is monotonic-ascending.
+        assert!(rows[0].seq < rows[1].seq);
+        assert!(rows[1].seq < rows[2].seq);
+        // Drain does NOT delete — count is still 5.
+        assert_eq!(buf.pending_count().unwrap(), 5);
+        std::fs::remove_file(&p).ok();
+    }
+
+    #[test]
+    fn ack_removes_only_up_to_seq() {
+        let p = tmp_db();
+        let buf = Buffer::open(&p).unwrap();
+        for _ in 0..5 {
+            buf.append(&fixture_sample()).unwrap();
+        }
+        let rows = buf.drain(10).unwrap();
+        let ack_to = rows[2].seq; // ack the first three
+        let removed = buf.ack(ack_to).unwrap();
+        assert_eq!(removed, 3);
+        assert_eq!(buf.pending_count().unwrap(), 2);
+        std::fs::remove_file(&p).ok();
+    }
+
+    #[test]
+    fn persists_across_reopen() {
+        let p = tmp_db();
+        {
+            let buf = Buffer::open(&p).unwrap();
+            buf.append(&fixture_sample()).unwrap();
+            buf.append(&fixture_sample()).unwrap();
+        }
+        let buf = Buffer::open(&p).unwrap();
+        assert_eq!(buf.pending_count().unwrap(), 2);
+        std::fs::remove_file(&p).ok();
+    }
+}

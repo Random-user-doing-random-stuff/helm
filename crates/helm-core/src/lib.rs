@@ -2,6 +2,7 @@
 
 pub mod error;
 pub mod ids;
+pub mod protocol;
 pub mod telemetry;
 
 pub use error::{Error, Result};

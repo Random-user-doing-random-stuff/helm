@@ -41,3 +41,52 @@ pub fn verify(secret: &str, token: &str) -> anyhow::Result<Claims> {
     )?;
     Ok(data.claims)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn token() -> (Uuid, Uuid, String) {
+        let user = Uuid::new_v4();
+        let tenant = Uuid::new_v4();
+        let t = issue("test-secret", user, tenant, "owner", 3600).unwrap();
+        (user, tenant, t)
+    }
+
+    #[test]
+    fn issue_roundtrips_through_verify() {
+        let (user, tenant, t) = token();
+        let claims = verify("test-secret", &t).unwrap();
+        assert_eq!(claims.sub, user);
+        assert_eq!(claims.tid, tenant);
+        assert_eq!(claims.role, "owner");
+        assert!(claims.exp > claims.iat);
+    }
+
+    #[test]
+    fn wrong_secret_is_rejected() {
+        let (_, _, t) = token();
+        assert!(verify("other-secret", &t).is_err());
+    }
+
+    #[test]
+    fn tampered_token_is_rejected() {
+        let (_, _, t) = token();
+        let parts: Vec<&str> = t.split('.').collect();
+        assert_eq!(parts.len(), 3);
+        // Flip the payload section; signature won't match anymore.
+        let mid_flipped: String = parts[1].chars().rev().collect();
+        let tampered = format!("{}.{}.{}", parts[0], mid_flipped, parts[2]);
+        assert!(verify("test-secret", &tampered).is_err());
+    }
+
+    #[test]
+    fn expired_token_is_rejected() {
+        // jsonwebtoken's default Validation includes a 60s leeway for clock skew,
+        // so the TTL has to be comfortably past that for the test to pass.
+        let user = Uuid::new_v4();
+        let tenant = Uuid::new_v4();
+        let t = issue("test-secret", user, tenant, "viewer", -3600).unwrap();
+        assert!(verify("test-secret", &t).is_err());
+    }
+}

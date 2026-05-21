@@ -83,3 +83,62 @@ fn make_ca_params() -> Result<CertificateParams, rcgen::Error> {
     params.not_after = OffsetDateTime::now_utc() + Duration::days(3650);
     Ok(params)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rcgen::{CertificateParams, KeyPair};
+
+    fn tmp_dir() -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("helm-ca-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn generate_persists_cert_and_key() {
+        let d = tmp_dir();
+        let cert = d.join("ca.crt");
+        let key = d.join("ca.key");
+        let _ = Ca::load_or_generate(&cert, &key).unwrap();
+        assert!(cert.exists() && key.exists());
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn reload_yields_same_cert_pem() {
+        let d = tmp_dir();
+        let cert = d.join("ca.crt");
+        let key = d.join("ca.key");
+        let first = Ca::load_or_generate(&cert, &key).unwrap();
+        let pem_before = first.cert_pem.clone();
+        drop(first);
+        let second = Ca::load_or_generate(&cert, &key).unwrap();
+        assert_eq!(pem_before, second.cert_pem);
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn signs_a_csr_into_a_valid_pem() {
+        let d = tmp_dir();
+        let ca = Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap();
+
+        // Build a CSR for "agent-1".
+        let kp = KeyPair::generate().unwrap();
+        let params = CertificateParams::new(vec!["agent-1".into()]).unwrap();
+        let csr_pem = params.serialize_request(&kp).unwrap().pem().unwrap();
+
+        let signed = ca.sign_csr(&csr_pem, 90).unwrap();
+        assert!(signed.contains("BEGIN CERTIFICATE"));
+        assert!(signed.contains("END CERTIFICATE"));
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn rejects_garbage_csr() {
+        let d = tmp_dir();
+        let ca = Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap();
+        assert!(ca.sign_csr("not a csr", 90).is_err());
+        std::fs::remove_dir_all(&d).ok();
+    }
+}
