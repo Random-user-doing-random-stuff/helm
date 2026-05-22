@@ -13,7 +13,11 @@
     panel: Snippet<[string]>;
   } = $props();
 
-  if (!active && tabs.length > 0) active = tabs[0].id;
+  // Default-select the first tab via $effect so the reactive value of `tabs`
+  // is observed (Svelte 5 warns about reading a prop outside of a closure).
+  $effect(() => {
+    if (!active && tabs.length > 0) active = tabs[0].id;
+  });
 
   function activate(id: string) {
     active = id;

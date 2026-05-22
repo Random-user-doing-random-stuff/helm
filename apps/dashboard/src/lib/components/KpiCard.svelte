@@ -28,6 +28,7 @@
   class="kpi"
   data-tone={tone}
   data-interactive={!!(href || onclick)}
+  role={onclick && !href ? 'button' : undefined}
   href={href}
   type={Tag === 'button' ? 'button' : undefined}
   onclick={onclick}

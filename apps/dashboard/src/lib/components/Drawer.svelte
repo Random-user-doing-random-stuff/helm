@@ -38,7 +38,7 @@
 
 {#if open}
   <div class="backdrop" data-side={side} onclick={onBackdrop} role="presentation">
-    <aside class="drawer" data-side={side} aria-modal="true" role="dialog">
+    <div class="drawer" data-side={side} aria-modal="true" role="dialog">
       {#if title}
         <header>
           <h2>{title}</h2>
@@ -47,7 +47,7 @@
       {/if}
       <div class="body">{@render body()}</div>
       {#if footer}<footer>{@render footer()}</footer>{/if}
-    </aside>
+    </div>
   </div>
 {/if}
 
