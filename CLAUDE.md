@@ -2,6 +2,10 @@
 
 Fleet management platform for edge devices (Raspberry Pi-class). Monorepo: Rust workspace (agent/server/cli) + SvelteKit dashboard + PostgreSQL/TimescaleDB.
 
+## 🛑 New to this conversation? Read [`docs/handoff.md`](docs/handoff.md) first.
+
+It has: project state, user profile (Portuguese, Windows, has `act`+docker), known pitfalls already discovered, file map, recent commits, and a prioritized backlog. Skim it before starting work — it will save you re-deriving things from `git log`.
+
 ## Layout
 
 - `crates/` — Rust workspace
