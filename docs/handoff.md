@@ -48,7 +48,7 @@ If you read **two**, also read [`docs/testing.md`](testing.md).
 Conventional Commits. Subject ≤ 70 chars. Body explains the **why**, not
 just the **what** (the diff already shows the what).
 
-```
+```text
 feat(server): add bulk command dispatch endpoint
 fix(dashboard): unbreak Vite 8 build (CSS + lockfile)
 test(integration): repo round-trips + audit chain + RLS, on pg16/17
@@ -118,7 +118,7 @@ dc016d1 test(ds): contract tests for every primitive + dev gallery
   for now.
 - **Cert rotation.** No automatic rotation 7 days before expiry yet.
 - **TOTP setup flow.** TOTP verification works (`auth::password::verify`
-  + login flow checks `totp_enabled`), but there's no UI to enroll a new
+  - login flow checks `totp_enabled`), but there's no UI to enroll a new
   TOTP device.
 - **Map view.** Deferred.
 - **Storybook.** `/dev/gallery` was chosen as the lighter alternative.
@@ -169,10 +169,12 @@ dc016d1 test(ds): contract tests for every primitive + dev gallery
 2. **`lightningcss` rejects technically-invalid CSS** that older Vite
    tolerated. Specifically, you can't combine a selector and an at-rule
    in a selector list:
+
    ```css
    /* BAD — lightningcss says "Invalid empty selector" */
    [data-theme='dark'], @media (prefers-color-scheme: dark) { … }
    ```
+
    Use two separate blocks. Vite 8 also tightens this.
 
 3. **`jsdom`'s `fireEvent.click` bypasses the disabled state.** The
@@ -288,34 +290,34 @@ ship it as its own PR.
 
 ### Medium
 
-5. **Cert rotation.** Agent should rotate proactively 7 days before
+1. **Cert rotation.** Agent should rotate proactively 7 days before
    `cert_expires_at`. Add a background task in `helm-agent::supervisor`.
    Server side: a `RotateCert` RPC method that takes a new CSR and
    returns a fresh cert, reusing the existing CA::sign_csr.
 
-6. **TOTP enrollment UI** in `/settings/security`. QR code via
+2. **TOTP enrollment UI** in `/settings/security`. QR code via
    `totp-rs::TOTP::get_qr_base64()`, verify the first code before
    flipping `totp_enabled`.
 
-7. **`update_agent` command.** This is non-trivial: A/B partition layout,
+3. **`update_agent` command.** This is non-trivial: A/B partition layout,
    download a signed binary, verify signature, swap symlink, mark "tried"
    on first boot, rollback if next contact fails. Probably an ADR first.
 
 ### Low-priority / nice-to-have
 
-8. **Storybook (proper)**, replacing `/dev/gallery`. Only if a designer
+1. **Storybook (proper)**, replacing `/dev/gallery`. Only if a designer
    joins or component count > 50.
 
-9. **Map view** for geo-located devices (`location_lat`, `location_lng`
+2. **Map view** for geo-located devices (`location_lat`, `location_lng`
    already in schema). MapLibre + clustering.
 
-10. **Mutation testing in CI** as a weekly run (not gating). Use
+3. **Mutation testing in CI** as a weekly run (not gating). Use
     `mutants.out/outcomes.json` parsing to post a comment on missed
     mutants.
 
-11. **Postgres 18 + pg17 latest in CI matrix.** Currently 16 + 17.
+4. **Postgres 18 + pg17 latest in CI matrix.** Currently 16 + 17.
 
-12. **`run_script` proper implementation.** Pre-provisioned scripts by
+5. **`run_script` proper implementation.** Pre-provisioned scripts by
     SHA-256. Need to define the `/etc/fleet/scripts/` provisioning story.
 
 ---
@@ -342,7 +344,7 @@ ship it as its own PR.
 
 ## File map (where the important stuff lives)
 
-```
+```text
 helm/
 ├── crates/
 │   ├── helm-core/src/

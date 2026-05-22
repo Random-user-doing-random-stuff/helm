@@ -27,7 +27,7 @@ gh pr create     # or open in browser
 
 Branch naming convention:
 
-```
+```text
 <type>/<short-description>
 
 feat/device-search
@@ -40,7 +40,7 @@ docs/threat-model-update
 
 The squash commit follows [Conventional Commits](https://www.conventionalcommits.org/):
 
-```
+```text
 <type>(<scope>): <subject>
 
 [body]
@@ -51,7 +51,7 @@ The squash commit follows [Conventional Commits](https://www.conventionalcommits
 **Types:**
 
 | Type | When |
-|---|---|
+| --- | --- |
 | `feat` | New user-facing functionality |
 | `fix` | Bug fix |
 | `docs` | Documentation only |
@@ -67,7 +67,7 @@ The squash commit follows [Conventional Commits](https://www.conventionalcommits
 
 **Examples:**
 
-```
+```text
 feat(server): add bulk command dispatch endpoint
 fix(agent): handle stream reconnect with stale seq
 db: add helm.device_groups (ADR-0007)

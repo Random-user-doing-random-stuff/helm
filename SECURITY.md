@@ -7,7 +7,7 @@ Helm runs privileged code on edge devices. A vulnerability here can mean someone
 While the project is pre-1.0, only the latest release on `main` is supported. After 1.0 we will publish a support matrix here.
 
 | Version | Supported |
-|---|---|
+| --- | --- |
 | `main` (HEAD) | ✅ |
 | Tagged releases < latest | ❌ |
 
@@ -30,7 +30,7 @@ Please include:
 ## Response timeline
 
 | Stage | Target |
-|---|---|
+| --- | --- |
 | Acknowledge receipt | within 48 hours |
 | Initial assessment | within 7 days |
 | Patch or mitigation plan | within 30 days for High/Critical; 90 days for Low/Medium |

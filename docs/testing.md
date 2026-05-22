@@ -9,7 +9,7 @@ We follow the classic test pyramid: lots of fast unit tests, a layer of
 integration tests against real dependencies, and a small number of end-to-end
 flows.
 
-```
+```text
        ┌──────────────────────────────┐
        │      e2e (Playwright)        │   ← seconds-each; few
        │  login + fleet + device + cmd│
@@ -28,7 +28,7 @@ flows.
 ## What gets tested where
 
 | Layer | Where | What it proves |
-|---|---|---|
+| --- | --- | --- |
 | **Rust unit** | `#[cfg(test)] mod tests` next to the code | Pure functions, parsers, signers, encoders/decoders. No I/O. |
 | **Rust integration** | `crates/<crate>/tests/*.rs` | Storage repos round-trip against a real Postgres. Gated by `HELM_TEST_DATABASE_URL` env var; tests are `#[ignore]`'d by default and run via `cargo test -- --ignored`. |
 | **Cross-crate** | `crates/helm-server/tests/cross.rs` | Server ↔ agent contracts that *must* match byte-for-byte (canonical signing bytes, gRPC enum mappings). Failure here = silent breakage in production. |
