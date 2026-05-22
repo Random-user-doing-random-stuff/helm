@@ -7,7 +7,7 @@
 ## Milestones
 
 | Tag | Definition of done |
-|---|---|
+| --- | --- |
 | **EA** | 3 friends each enrol a real Pi, see metrics live, dispatch commands, create alert rules via UI. No SQL hand-edits. (~2–3 weeks focused.) |
 | **1.0** | Deployable for a small org (≤ 500 devices). On-call runbook, DR drilled, threat model reviewed externally. (~6–10 weeks past EA.) |
 | **1.5** | 10k devices / tenant, HA database, anomaly detection. |
@@ -41,16 +41,18 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 ## Design system — componentes
 
-- [ ] **EA · S** — `Combobox`: search-and-select (tags, devices)
-- [ ] **EA · S** — `MultiSelect`: chips com selecção múltipla
-- [ ] **1.0 · M** — `DataTable`: sortable headers, pagination, virtualização (>1k rows)
-- [ ] **1.0 · S** — `DatePicker` / `TimeRange`: agora só temos presets via `Select`
-- [ ] **EA · S** — `Stepper`: para TOTP enrollment + install wizard
-- [ ] **1.0 · S** — `ProgressBar`: rollouts de `update_agent`
-- [ ] **1.0 · S** — `Avatar`: para users no audit log
-- [ ] **EA · S** — `Banner`: alerta inline page-level (≠ Toast)
-- [ ] **1.0 · S** — `FileUpload`: script content
-- [ ] **EA · S** — `Form`: scaffold com validação multi-campo (necessário para alert rules)
+Todos shipped 2026-05-22 — disponíveis no `/dev/gallery` para visualizar.
+
+- [x] **EA · S** — `Combobox`: search-and-select (tags, devices)
+- [x] **EA · S** — `MultiSelect`: chips com selecção múltipla
+- [x] **1.0 · M** — `DataTable`: sortable headers + pagination (virtualização adiada: server-side pagination é a melhor solução para >1k rows)
+- [x] **1.0 · S** — `TimeRange`: presets (5m → 30d) + custom from/to
+- [x] **EA · S** — `Stepper`: para TOTP enrollment + install wizard
+- [x] **1.0 · S** — `ProgressBar`: rollouts de `update_agent` (determinate + indeterminate)
+- [x] **1.0 · S** — `Avatar`: initials + tone deterministica
+- [x] **EA · S** — `Banner`: alerta inline page-level (≠ Toast)
+- [x] **1.0 · S** — `FileUpload`: drag-drop + click-to-select
+- [x] **EA · S** — `Form` + `FormField`: scaffold com validação multi-campo
 
 ## Server (`helm-server`)
 
@@ -125,7 +127,7 @@ See [`docs/handoff.md`](handoff.md). Short version:
 ## Ordem prática (próximas ~8 semanas até EA)
 
 | Semana | Foco |
-|---|---|
+| --- | --- |
 | 1 | Alert rules CRUD UI (frontend + backend) + componente `Form` |
 | 2 | TOTP enrollment UI + login redirect + 404 page |
 | 3 | Enrollment e2e test (bloqueia EA — load-bearing) |

@@ -72,6 +72,17 @@ All in `src/lib/components/`. Each exports a single Svelte 5 component.
 | `ToastContainer` | Mount once at app root; consumes `toast` store. |
 | `ConfirmDialog` | Modal preset for destructive confirmations. Optional `typeToConfirm` gate. |
 | `FilterBar` | Search input + select chips + Clear. Used by list pages. |
+| `Avatar` | Circular user image / deterministic initials with hash-derived tone. |
+| `ProgressBar` | Determinate or indeterminate progress (rollouts, uploads). |
+| `Banner` | Inline page-level alert. Distinct from `Toast` (transient) and `Modal` (blocking). |
+| `Stepper` | Multi-step flow indicator (TOTP enrollment, install wizard). |
+| `FileUpload` | Drag-and-drop or click-to-select. Returns picked `File[]`. |
+| `TimeRange` | Preset chips (5m → 30d) + custom from/to picker. |
+| `MultiSelect` | Chip-style multi-value picker with filter. |
+| `Combobox` | Single-value search-and-select. Keyboard navigable. |
+| `DataTable` | Sortable columns + pagination. Cell content via snippet. |
+| `Form` | Submit + validation harness. Pair with `FormField` for layout. |
+| `FormField` | Label + control + helper/error wrapper. Use inside `<Form>`. |
 
 ## Stores
 

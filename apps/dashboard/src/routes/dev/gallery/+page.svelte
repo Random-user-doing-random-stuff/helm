@@ -23,6 +23,17 @@
   import ThemeSwitch from '$lib/components/ThemeSwitch.svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import FilterBar from '$lib/components/FilterBar.svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
+  import ProgressBar from '$lib/components/ProgressBar.svelte';
+  import Banner from '$lib/components/Banner.svelte';
+  import Stepper from '$lib/components/Stepper.svelte';
+  import FileUpload from '$lib/components/FileUpload.svelte';
+  import TimeRange from '$lib/components/TimeRange.svelte';
+  import MultiSelect from '$lib/components/MultiSelect.svelte';
+  import Combobox from '$lib/components/Combobox.svelte';
+  import DataTable from '$lib/components/DataTable.svelte';
+  import Form from '$lib/components/Form.svelte';
+  import FormField from '$lib/components/FormField.svelte';
   import { toast } from '$lib/stores/toast.svelte';
   import { Server, AlertTriangle, CircleCheck, Cpu, Trash2, RefreshCw } from '@lucide/svelte';
 
@@ -35,6 +46,42 @@
   let selectValue = $state('online');
   let query = $state('');
   let statusFilter = $state('');
+
+  // State for new components below.
+  let bannerDismissed = $state(false);
+  let stepperStep = $state('verify');
+  let uploaded = $state<File[]>([]);
+  let multiTags = $state<string[]>(['prod']);
+  let comboValue = $state<string>('a');
+  const tagOptions = [
+    { value: 'prod', label: 'Production' },
+    { value: 'stage', label: 'Staging' },
+    { value: 'dev', label: 'Development' },
+    { value: 'eu-west', label: 'EU West' },
+    { value: 'us-east', label: 'US East' }
+  ];
+  const tableRows = Array.from({ length: 23 }, (_, i) => ({
+    id: `dev-${i.toString().padStart(3, '0')}`,
+    hostname: `pi-${i.toString().padStart(3, '0')}`,
+    cpu: Math.round(20 + Math.random() * 60),
+    uptimeDays: Math.round(Math.random() * 90)
+  }));
+  const tableColumns = [
+    { id: 'hostname', header: 'Hostname', sortable: true },
+    { id: 'cpu', header: 'CPU %', sortable: true, align: 'right' as const },
+    { id: 'uptimeDays', header: 'Up (days)', sortable: true, align: 'right' as const }
+  ];
+
+  // Demo form state
+  let formValues = $state({ email: '', password: '' });
+  const validateForm = (v: typeof formValues) => {
+    const errs: { email?: string; password?: string } = {};
+    if (!v.email) errs.email = 'Required';
+    else if (!/.+@.+/.test(v.email)) errs.email = 'Looks invalid';
+    if (!v.password) errs.password = 'Required';
+    else if (v.password.length < 8) errs.password = 'At least 8 characters';
+    return errs;
+  };
 
   const now = Math.floor(Date.now() / 1000);
   const sparkData = [10, 12, 9, 14, 18, 16, 22, 19, 25, 23, 28, 26, 30];
@@ -231,6 +278,139 @@
       description="Try a different filter, or generate some fake devices."
     />
   </Card>
+</section>
+
+<section>
+  <h2>Avatar</h2>
+  <div class="row">
+    {#each ['Sergio Pereira', 'Ana Silva', 'João Costa', 'Maria Santos', 'admin', 'k'] as n}
+      <Avatar name={n} />
+    {/each}
+    <Avatar name="Big Test" size="lg" />
+    <Avatar name="Extra Large" size="xl" />
+  </div>
+</section>
+
+<section>
+  <h2>ProgressBar</h2>
+  <div class="col" style="max-width:360px">
+    <ProgressBar value={15} label="Uploading" />
+    <ProgressBar value={62} label="Rollout in progress" tone="brand" />
+    <ProgressBar value={95} label="Almost done" tone="success" />
+    <ProgressBar value={40} label="Indeterminate (no value)" indeterminate />
+  </div>
+</section>
+
+<section>
+  <h2>Banner</h2>
+  <div class="col">
+    <Banner title="Heads up" kind="info">Disk usage trending higher than usual on 3 devices.</Banner>
+    <Banner title="Deployed" kind="success">Agent v0.4.2 rolled out to 100% of the fleet.</Banner>
+    <Banner title="Cert expiring" kind="warn">12 devices have certs that expire in &lt; 7 days.</Banner>
+    {#if !bannerDismissed}
+      <Banner
+        title="Database backup overdue"
+        kind="error"
+        dismissible
+        ondismiss={() => (bannerDismissed = true)}
+      >Last successful backup was 6 days ago.</Banner>
+    {/if}
+  </div>
+</section>
+
+<section>
+  <h2>Stepper</h2>
+  <Stepper
+    current={stepperStep}
+    steps={[
+      { id: 'account', label: 'Account' },
+      { id: 'verify', label: 'Verify TOTP' },
+      { id: 'done', label: 'Done' }
+    ]}
+  />
+  <div class="row" style="margin-top: var(--space-2)">
+    {#each ['account', 'verify', 'done'] as s}
+      <Button size="sm" variant={stepperStep === s ? 'primary' : 'ghost'} onclick={() => (stepperStep = s)}>
+        → {s}
+      </Button>
+    {/each}
+  </div>
+</section>
+
+<section>
+  <h2>FileUpload</h2>
+  <div style="max-width:480px">
+    <FileUpload bind:files={uploaded} accept=".sh,.py" maxSizeBytes={64 * 1024} />
+  </div>
+</section>
+
+<section>
+  <h2>TimeRange</h2>
+  <TimeRange />
+</section>
+
+<section>
+  <h2>MultiSelect</h2>
+  <div style="max-width:360px">
+    <MultiSelect bind:selected={multiTags} options={tagOptions} placeholder="Pick tags…" />
+  </div>
+</section>
+
+<section>
+  <h2>Combobox</h2>
+  <div style="max-width:280px">
+    <Combobox
+      bind:value={comboValue}
+      options={[
+        { value: 'a', label: 'pi-001 · eu-west · prod' },
+        { value: 'b', label: 'pi-002 · eu-west · prod' },
+        { value: 'c', label: 'pi-100 · us-east · staging' },
+        { value: 'd', label: 'pi-201 · us-east · dev' }
+      ]}
+      placeholder="Search devices…"
+    />
+  </div>
+</section>
+
+<section>
+  <h2>DataTable</h2>
+  <DataTable
+    columns={tableColumns}
+    rows={tableRows}
+    pageSize={10}
+    rowKey={(r) => r.id}
+  >
+    {#snippet cell(row, col)}
+      {#if col.id === 'hostname'}
+        <span class="mono">{row.hostname}</span>
+      {:else}
+        {row[col.id]}
+      {/if}
+    {/snippet}
+  </DataTable>
+</section>
+
+<section>
+  <h2>Form + FormField</h2>
+  <div style="max-width:360px">
+    <Form
+      values={formValues}
+      validate={validateForm}
+      onsubmit={(v) => toast.success('Form submitted', v.email)}
+    >
+      {#snippet body({ errors, submitting })}
+        <div class="col" style="gap: var(--space-3)">
+          <FormField label="Email" required error={errors.email}>
+            <Input bind:value={formValues.email} type="email" invalid={!!errors.email} />
+          </FormField>
+          <FormField label="Password" required hint="At least 8 characters" error={errors.password}>
+            <Input bind:value={formValues.password} type="password" invalid={!!errors.password} />
+          </FormField>
+          <Button type="submit" loading={submitting}>Sign in</Button>
+        </div>
+      {/snippet}
+    </Form>
+  </div>
 </section>
 
 <Modal bind:open={modalOpen} title="Modal example">
