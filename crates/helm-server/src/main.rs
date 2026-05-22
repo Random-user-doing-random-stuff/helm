@@ -1,23 +1,6 @@
 use helm_core::telemetry;
+use helm_server::{alerts, api, bus, config, crypto, ingestion, storage, AppState};
 use std::sync::Arc;
-
-mod alerts;
-mod api;
-mod auth;
-mod bus;
-mod config;
-mod crypto;
-mod ingestion;
-mod storage;
-
-#[derive(Clone)]
-pub struct AppState {
-    pub cfg: Arc<config::Config>,
-    pub db: sqlx::PgPool,
-    pub bus: Arc<bus::Bus>,
-    pub ca: Arc<crypto::ca::Ca>,
-    pub signer: Arc<crypto::signing::CommandSigner>,
-}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -61,12 +44,12 @@ async fn main() -> anyhow::Result<()> {
 
     let http = tokio::spawn(api::serve(state.clone()));
     let grpc = tokio::spawn(ingestion::serve(state.clone()));
-    let alerts = tokio::spawn(alerts::run(state.clone()));
+    let alerts_task = tokio::spawn(alerts::run(state.clone()));
 
     tokio::select! {
-        r = http   => r??,
-        r = grpc   => r??,
-        r = alerts => r??,
+        r = http        => r??,
+        r = grpc        => r??,
+        r = alerts_task => r??,
     }
     Ok(())
 }

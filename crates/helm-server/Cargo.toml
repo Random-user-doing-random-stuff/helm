@@ -9,6 +9,16 @@ license.workspace = true
 name = "helm-server"
 path = "src/main.rs"
 
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = []
+# Integration tests that require a real Postgres + Timescale instance.
+# Set HELM_TEST_DATABASE_URL to a database with the helm migrations
+# already applied, then run `cargo test --features integration -- --ignored`.
+integration = []
+
 [dependencies]
 helm-core = { workspace = true }
 helm-proto = { workspace = true }
