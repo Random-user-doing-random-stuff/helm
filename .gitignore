@@ -47,6 +47,11 @@ storybook-static/
 coverage/
 *.lcov
 
+# Playwright
+playwright-report/
+test-results/
+.last-run.json
+
 # cargo-mutants artefacts (large, regeneratable)
 mutants.out/
 mutants.out.old/
