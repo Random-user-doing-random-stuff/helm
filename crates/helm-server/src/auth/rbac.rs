@@ -48,7 +48,11 @@ mod tests {
     fn rejects_unknown_role() {
         assert_eq!(Role::parse("root"), None);
         assert_eq!(Role::parse(""), None);
-        assert_eq!(Role::parse("Admin"), None, "must be case sensitive — DB enum is lowercase");
+        assert_eq!(
+            Role::parse("Admin"),
+            None,
+            "must be case sensitive — DB enum is lowercase"
+        );
     }
 
     #[test]

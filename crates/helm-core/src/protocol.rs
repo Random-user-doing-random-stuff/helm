@@ -61,7 +61,10 @@ mod tests {
         let base = canonical_command_bytes("c1", "reboot", b"{}", 0);
         assert_ne!(base, canonical_command_bytes("c2", "reboot", b"{}", 0));
         assert_ne!(base, canonical_command_bytes("c1", "shutdown", b"{}", 0));
-        assert_ne!(base, canonical_command_bytes("c1", "reboot", b"{\"a\":1}", 0));
+        assert_ne!(
+            base,
+            canonical_command_bytes("c1", "reboot", b"{\"a\":1}", 0)
+        );
         assert_ne!(base, canonical_command_bytes("c1", "reboot", b"{}", 1));
     }
 

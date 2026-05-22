@@ -108,6 +108,23 @@ cargo run -p helm-cli -- migrate            # apply the new one
 
 The `helm.audit_log` table is **append-only** — never write `UPDATE` or `DELETE` against it. Triggers will reject the operation; ensure your code paths don't try.
 
+## Adding REST endpoints
+
+Every endpoint under `/api/v1` must show up in `/docs`. The Swagger UI
+is generated from `utoipa` annotations on the handler — there is no
+separate spec file. When you add an endpoint:
+
+1. Put `#[utoipa::path(...)]` on the handler with `tag`, `path`, `params`,
+   `request_body`, `responses`, and `security(("bearer" = []))` for authed
+   routes.
+2. Derive `ToSchema` on any new response/request DTOs (and `IntoParams`
+   on query structs).
+3. Register the handler in `paths(...)` and the DTOs in
+   `components(schemas(...))` in `crates/helm-server/src/api/openapi.rs`.
+
+Step 3 is the only common gotcha — the route works at runtime but is
+invisible in `/docs` unless it's registered.
+
 ## Adding gRPC fields
 
 The gRPC schema (`proto/helm/v1/*.proto`) is the source of truth. Both Rust and TS clients regenerate from it.

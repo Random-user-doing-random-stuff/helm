@@ -11,6 +11,7 @@ use axum::{
 };
 use helm_core::{DeviceId, TenantId};
 use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 // Auth middleware is applied at the parent router (see api/mod.rs).
@@ -22,16 +23,32 @@ pub fn router() -> Router<AppState> {
         .route("/{id}/metrics", get(list_metrics))
 }
 
-#[derive(Serialize)]
+/// A device known to the fleet.
+#[derive(Serialize, ToSchema)]
 pub struct DeviceDto {
+    /// Stable UUID. Used in URLs.
     pub id: Uuid,
     pub hostname: String,
+    /// One of `pending | online | degraded | critical | offline | decommissioned`.
     pub status: String,
     pub last_seen_at: Option<chrono::DateTime<chrono::Utc>>,
     pub agent_version: Option<String>,
+    /// Free-form key/value labels for selection rules.
+    #[schema(value_type = Object)]
     pub tags: serde_json::Value,
 }
 
+/// List all devices for the current tenant.
+#[utoipa::path(
+    get,
+    path = "/api/v1/devices",
+    tag = "devices",
+    responses(
+        (status = 200, description = "Tenant's devices", body = Vec<DeviceDto>),
+        (status = 401, description = "Missing or invalid bearer token")
+    ),
+    security(("bearer" = []))
+)]
 pub async fn list(
     State(state): State<AppState>,
     Extension(ctx): Extension<AuthCtx>,
@@ -51,6 +68,18 @@ pub async fn list(
     ))
 }
 
+/// Fetch one device by id.
+#[utoipa::path(
+    get,
+    path = "/api/v1/devices/{id}",
+    tag = "devices",
+    params(("id" = Uuid, Path, description = "Device id")),
+    responses(
+        (status = 200, body = DeviceDto),
+        (status = 404, description = "No device with that id in your tenant")
+    ),
+    security(("bearer" = []))
+)]
 pub async fn get_one(
     State(state): State<AppState>,
     Extension(ctx): Extension<AuthCtx>,
@@ -75,13 +104,22 @@ pub async fn get_one(
 
 // ── POST /devices/:id/commands ──────────────────────────────────────────────
 
-#[derive(Deserialize)]
+/// Body of a command-issue request.
+#[derive(Deserialize, ToSchema)]
 pub struct IssueCommandReq {
+    /// One of: `reboot`, `shutdown`, `restart_service`, `clear_tmp`,
+    /// `update_agent`, `rotate_cert`, `run_script`, `collect_diagnostics`.
     pub kind: String,
+    /// Kind-specific JSON payload. E.g. `{"service": "nginx"}` for
+    /// `restart_service`. Defaults to `{}`.
     #[serde(default)]
+    #[schema(value_type = Object)]
     pub payload: serde_json::Value,
+    /// Soft timeout in seconds. Clamped to [1, 3600]. Default 60.
     #[serde(default = "default_timeout")]
     pub timeout_seconds: i64,
+    /// Optional idempotency key — repeated requests with the same key
+    /// per tenant won't duplicate the command.
     pub idempotency_key: Option<String>,
 }
 
@@ -89,7 +127,7 @@ fn default_timeout() -> i64 {
     60
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct IssueCommandResp {
     pub command_id: Uuid,
     pub status: &'static str,
@@ -106,6 +144,21 @@ const ALLOWED_KINDS: &[&str] = &[
     "collect_diagnostics",
 ];
 
+/// Queue a command for delivery to a device. Requires role `operator` or higher.
+#[utoipa::path(
+    post,
+    path = "/api/v1/devices/{id}/commands",
+    tag = "commands",
+    params(("id" = Uuid, Path, description = "Device id")),
+    request_body = IssueCommandReq,
+    responses(
+        (status = 200, body = IssueCommandResp),
+        (status = 400, description = "Unknown command kind or out-of-range timeout"),
+        (status = 403, description = "Caller is not operator/admin/owner"),
+        (status = 404, description = "Device not in tenant")
+    ),
+    security(("bearer" = []))
+)]
 pub async fn issue_command(
     State(state): State<AppState>,
     Extension(ctx): Extension<AuthCtx>,
@@ -211,7 +264,7 @@ pub async fn issue_command(
 
 // ── GET /devices/:id/commands ───────────────────────────────────────────────
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct CommandDto {
     pub id: Uuid,
     pub kind: String,
@@ -221,6 +274,15 @@ pub struct CommandDto {
     pub completed_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
+/// Recent command history (most-recent first, capped at 100).
+#[utoipa::path(
+    get,
+    path = "/api/v1/devices/{id}/commands",
+    tag = "commands",
+    params(("id" = Uuid, Path, description = "Device id")),
+    responses((status = 200, body = Vec<CommandDto>)),
+    security(("bearer" = []))
+)]
 pub async fn list_commands(
     State(state): State<AppState>,
     Extension(ctx): Extension<AuthCtx>,
@@ -243,7 +305,7 @@ pub async fn list_commands(
 
 // ── GET /devices/:id/metrics ────────────────────────────────────────────────
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
 pub struct MetricsQuery {
     /// Window in minutes; default 60, max 1440 (24h).
     #[serde(default = "default_window")]
@@ -253,15 +315,29 @@ fn default_window() -> i64 {
     60
 }
 
-#[derive(Serialize)]
+/// Series of recent samples. Parallel arrays indexed by `ts`.
+#[derive(Serialize, ToSchema)]
 pub struct MetricsResp {
-    pub ts: Vec<i64>, // unix seconds
+    /// Unix timestamps in seconds.
+    pub ts: Vec<i64>,
     pub cpu_pct: Vec<Option<f32>>,
     pub mem_pct: Vec<Option<f32>>,
     pub disk_pct: Vec<Option<f32>>,
     pub temp_cpu_c: Vec<Option<f32>>,
 }
 
+/// Time-series metrics for a device within the requested window.
+#[utoipa::path(
+    get,
+    path = "/api/v1/devices/{id}/metrics",
+    tag = "metrics",
+    params(
+        ("id" = Uuid, Path, description = "Device id"),
+        MetricsQuery
+    ),
+    responses((status = 200, body = MetricsResp)),
+    security(("bearer" = []))
+)]
 pub async fn list_metrics(
     State(state): State<AppState>,
     Extension(ctx): Extension<AuthCtx>,

@@ -83,6 +83,19 @@ cargo run -p helm-cli -- enroll --tenant dev --hostname my-pi
 docker compose -f deploy/compose/docker-compose.yml --profile full up
 ```
 
+## API docs
+
+Once the server is running, browse the interactive API spec at
+[`http://localhost:8080/docs`](http://localhost:8080/docs). Raw OpenAPI JSON
+lives at `/api-doc/openapi.json`. The spec is generated from `utoipa`
+annotations on the handlers — there's no separate spec file to drift.
+
+To try an endpoint:
+
+1. Hit `POST /api/v1/auth/login` with `{"email":"admin@helm.local","password":"admin"}` to grab a JWT.
+2. Click **Authorize** at the top of `/docs` and paste `Bearer <token>`.
+3. Every other endpoint is now callable from the UI.
+
 ## Contributing
 
 PRs welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for branch strategy, commit conventions, and the pre-PR checklist. Be kind — we follow the [Contributor Covenant](CODE_OF_CONDUCT.md).

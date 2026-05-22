@@ -123,10 +123,22 @@ mod tests {
     #[test]
     fn canonical_bytes_change_if_any_field_changes() {
         let base = canonical_command_bytes("cmd1", "reboot", b"{}", 1_700_000_000);
-        assert_ne!(base, canonical_command_bytes("cmd2", "reboot", b"{}", 1_700_000_000));
-        assert_ne!(base, canonical_command_bytes("cmd1", "shutdown", b"{}", 1_700_000_000));
-        assert_ne!(base, canonical_command_bytes("cmd1", "reboot", b"{\"x\":1}", 1_700_000_000));
-        assert_ne!(base, canonical_command_bytes("cmd1", "reboot", b"{}", 1_700_000_001));
+        assert_ne!(
+            base,
+            canonical_command_bytes("cmd2", "reboot", b"{}", 1_700_000_000)
+        );
+        assert_ne!(
+            base,
+            canonical_command_bytes("cmd1", "shutdown", b"{}", 1_700_000_000)
+        );
+        assert_ne!(
+            base,
+            canonical_command_bytes("cmd1", "reboot", b"{\"x\":1}", 1_700_000_000)
+        );
+        assert_ne!(
+            base,
+            canonical_command_bytes("cmd1", "reboot", b"{}", 1_700_000_001)
+        );
     }
 
     #[test]
@@ -146,7 +158,11 @@ mod tests {
         let first = CommandSigner::load_or_generate(&path).unwrap();
         let key_first = first.verifying_key_bytes();
         let second = CommandSigner::load_or_generate(&path).unwrap();
-        assert_eq!(key_first, second.verifying_key_bytes(), "key must survive reload");
+        assert_eq!(
+            key_first,
+            second.verifying_key_bytes(),
+            "key must survive reload"
+        );
 
         std::fs::remove_dir_all(&dir).ok();
     }

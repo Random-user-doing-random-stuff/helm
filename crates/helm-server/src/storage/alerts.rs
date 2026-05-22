@@ -13,7 +13,11 @@ pub struct AlertRow {
     pub resolved_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-pub async fn list_recent(pool: &PgPool, tenant_id: Uuid, limit: i64) -> sqlx::Result<Vec<AlertRow>> {
+pub async fn list_recent(
+    pool: &PgPool,
+    tenant_id: Uuid,
+    limit: i64,
+) -> sqlx::Result<Vec<AlertRow>> {
     sqlx::query_as::<_, AlertRow>(
         r#"SELECT id, device_id, severity::text AS severity, state::text AS state,
                   title, trigger_value, fired_at, resolved_at

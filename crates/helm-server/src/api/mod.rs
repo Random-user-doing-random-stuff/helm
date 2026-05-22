@@ -2,12 +2,15 @@
 
 mod error;
 mod mw;
+mod openapi;
 mod routes;
 mod ws;
 
 use crate::AppState;
 use axum::{middleware as axum_mw, Router};
 use tower_http::{compression::CompressionLayer, cors::CorsLayer, trace::TraceLayer};
+use utoipa::OpenApi;
+use utoipa_swagger_ui::SwaggerUi;
 
 pub async fn serve(state: AppState) -> anyhow::Result<()> {
     // Routes that require authentication.
@@ -26,8 +29,12 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         axum::routing::get(|| async { env!("CARGO_PKG_VERSION") }),
     );
 
+    // Swagger UI at /docs, raw OpenAPI JSON at /api-doc/openapi.json.
+    let docs = SwaggerUi::new("/docs").url("/api-doc/openapi.json", openapi::ApiDoc::openapi());
+
     let app = Router::new()
         .nest("/api/v1", public.merge(authed))
+        .merge(docs)
         .route("/ws", axum::routing::get(ws::handler))
         .route("/healthz", axum::routing::get(routes::health::live))
         .route("/readyz", axum::routing::get(routes::health::ready))
@@ -37,7 +44,12 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         .with_state(state.clone());
 
     let listener = tokio::net::TcpListener::bind(&state.cfg.http_bind).await?;
-    tracing::info!(bind = %state.cfg.http_bind, "http listening");
+    tracing::info!(
+        bind = %state.cfg.http_bind,
+        docs = "/docs",
+        spec = "/api-doc/openapi.json",
+        "http listening"
+    );
     axum::serve(listener, app).await?;
     Ok(())
 }

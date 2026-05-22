@@ -3,21 +3,25 @@ use crate::auth::{jwt, password};
 use crate::AppState;
 use axum::{extract::State, routing::post, Json, Router};
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/login", post(login))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct LoginReq {
     pub email: String,
     pub password: String,
+    /// Required when the user has TOTP enabled. 6-digit numeric.
     pub totp_code: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct LoginResp {
+    /// Bearer this in `Authorization: Bearer <token>` on subsequent requests.
     pub access_token: String,
+    /// Seconds until the token expires.
     pub expires_in: i64,
 }
 
@@ -30,6 +34,18 @@ struct UserRow {
     totp_enabled: bool,
 }
 
+/// Exchange email + password (+ optional TOTP) for a short-lived JWT.
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/login",
+    tag = "auth",
+    request_body = LoginReq,
+    responses(
+        (status = 200, body = LoginResp),
+        (status = 400, description = "TOTP code required but missing"),
+        (status = 401, description = "Unknown user or wrong password")
+    )
+)]
 pub async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginReq>,

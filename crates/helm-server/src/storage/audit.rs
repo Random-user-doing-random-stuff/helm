@@ -12,7 +12,11 @@ pub struct AuditRow {
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
 
-pub async fn list_recent(pool: &PgPool, tenant_id: Uuid, limit: i64) -> sqlx::Result<Vec<AuditRow>> {
+pub async fn list_recent(
+    pool: &PgPool,
+    tenant_id: Uuid,
+    limit: i64,
+) -> sqlx::Result<Vec<AuditRow>> {
     sqlx::query_as::<_, AuditRow>(
         r#"SELECT id, actor_user_id, action::text AS action,
                   target_type, target_id, payload, created_at

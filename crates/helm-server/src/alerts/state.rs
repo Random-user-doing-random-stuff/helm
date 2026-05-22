@@ -73,7 +73,7 @@ mod tests {
         w.push(50.0, 0);
         w.push(95.0, 5_000);
         w.push(96.0, 11_000); // <- pushes the 50.0 out (cutoff = 11_000 - 10_000 = 1_000)
-        // Now only samples with ts >= 1000 remain: 5000, 11000.
+                              // Now only samples with ts >= 1000 remain: 5000, 11000.
         assert!(w.all_satisfy(|v| v > 90.0));
     }
 
