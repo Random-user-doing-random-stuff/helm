@@ -46,3 +46,11 @@ storybook-static/
 # Coverage
 coverage/
 *.lcov
+
+# cargo-mutants artefacts (large, regeneratable)
+mutants.out/
+mutants.out.old/
+
+# proptest persistent regression seeds — keep these, they're per-property bug
+# repros and very small. (Listed here only to remind you NOT to ignore them.)
+!**/proptest-regressions/

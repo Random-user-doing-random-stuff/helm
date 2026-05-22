@@ -73,4 +73,78 @@ mod tests {
         let bytes = canonical_command_bytes("x", "y", b"z", 0);
         assert!(bytes.starts_with(b"helm.cmd.v1\n"));
     }
+
+    // ── Property-based tests ────────────────────────────────────────────────
+    //
+    // The hand-written examples above cover the obvious cases. The proptest
+    // generators below explore the long tail — multi-byte UTF-8, embedded
+    // newlines, empty kinds, extreme timestamps. The signing roundtrip in
+    // particular: for any (id, kind, payload, ts), a key that signed the
+    // canonical bytes verifies them; any field tweak breaks the signature.
+
+    use ed25519_dalek::{Signer, SigningKey, Verifier};
+    use proptest::prelude::*;
+
+    fn arb_kind() -> impl Strategy<Value = String> {
+        // Mix the real allow-listed kinds with arbitrary short strings so we
+        // don't only test the happy path.
+        prop_oneof![
+            Just("reboot".into()),
+            Just("shutdown".into()),
+            Just("restart_service".into()),
+            Just("clear_tmp".into()),
+            "[a-z_]{1,20}".prop_map(String::from)
+        ]
+    }
+
+    proptest! {
+        #[test]
+        fn canonical_is_deterministic(
+            id in "[A-Za-z0-9-]{1,40}",
+            kind in arb_kind(),
+            payload in proptest::collection::vec(any::<u8>(), 0..256),
+            ts in any::<i64>()
+        ) {
+            let a = canonical_command_bytes(&id, &kind, &payload, ts);
+            let b = canonical_command_bytes(&id, &kind, &payload, ts);
+            prop_assert_eq!(a, b);
+        }
+
+        #[test]
+        fn canonical_always_begins_with_version_tag(
+            id in "[A-Za-z0-9-]{1,40}",
+            kind in arb_kind(),
+            payload in proptest::collection::vec(any::<u8>(), 0..256),
+            ts in any::<i64>()
+        ) {
+            let bytes = canonical_command_bytes(&id, &kind, &payload, ts);
+            prop_assert!(bytes.starts_with(b"helm.cmd.v1\n"));
+        }
+
+        #[test]
+        fn signature_verifies_iff_canonical_unchanged(
+            id in "[A-Za-z0-9-]{1,40}",
+            kind in arb_kind(),
+            payload in proptest::collection::vec(any::<u8>(), 0..128),
+            ts in any::<i64>(),
+            seed in any::<[u8; 32]>(),
+        ) {
+            let sk = SigningKey::from_bytes(&seed);
+            let bytes = canonical_command_bytes(&id, &kind, &payload, ts);
+            let sig = sk.sign(&bytes);
+            // Same canonical → must verify.
+            prop_assert!(sk.verifying_key().verify(&bytes, &sig).is_ok());
+
+            // Any change in the timestamp must break the signature. We use ts
+            // because it's the easiest field to perturb deterministically — and
+            // because a wall-clock off-by-one would otherwise sneak past us.
+            let tweaked_ts = ts.wrapping_add(1);
+            // (extremely unlikely: same canonical for two consecutive ts. Skip
+            //  if that ever happens, rather than asserting.)
+            let bytes2 = canonical_command_bytes(&id, &kind, &payload, tweaked_ts);
+            if bytes != bytes2 {
+                prop_assert!(sk.verifying_key().verify(&bytes2, &sig).is_err());
+            }
+        }
+    }
 }

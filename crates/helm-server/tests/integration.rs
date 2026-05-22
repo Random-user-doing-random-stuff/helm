@@ -70,18 +70,17 @@ async fn upsert_by_hostname_roundtrips() {
     let p = pool().await;
     let tenant = make_tenant(&p).await;
 
-    let id1 =
-        storage::devices::upsert_by_hostname(&p, tenant, "pi-001", Some("0.1.0")).await.unwrap();
-    let id2 =
-        storage::devices::upsert_by_hostname(&p, tenant, "pi-001", Some("0.2.0")).await.unwrap();
+    let id1 = storage::devices::upsert_by_hostname(&p, tenant, "pi-001", Some("0.1.0"))
+        .await
+        .unwrap();
+    let id2 = storage::devices::upsert_by_hostname(&p, tenant, "pi-001", Some("0.2.0"))
+        .await
+        .unwrap();
     assert_eq!(id1, id2, "second upsert returns the same row");
 
-    let rows = storage::devices::list_for_tenant(
-        &p,
-        helm_core::TenantId::from_uuid(tenant),
-    )
-    .await
-    .unwrap();
+    let rows = storage::devices::list_for_tenant(&p, helm_core::TenantId::from_uuid(tenant))
+        .await
+        .unwrap();
     let row = rows.iter().find(|r| r.id == id1).unwrap();
     assert_eq!(row.hostname, "pi-001");
     assert_eq!(row.agent_version.as_deref(), Some("0.2.0"));
@@ -94,8 +93,12 @@ async fn list_for_tenant_is_filtered_by_tenant() {
     let t1 = make_tenant(&p).await;
     let t2 = make_tenant(&p).await;
 
-    storage::devices::upsert_by_hostname(&p, t1, "in-t1", None).await.unwrap();
-    storage::devices::upsert_by_hostname(&p, t2, "in-t2", None).await.unwrap();
+    storage::devices::upsert_by_hostname(&p, t1, "in-t1", None)
+        .await
+        .unwrap();
+    storage::devices::upsert_by_hostname(&p, t2, "in-t2", None)
+        .await
+        .unwrap();
 
     let rows = storage::devices::list_for_tenant(&p, helm_core::TenantId::from_uuid(t1))
         .await
@@ -112,8 +115,9 @@ async fn metrics_insert_then_read_in_window() {
     use storage::metrics::InsertSample;
     let p = pool().await;
     let tenant = make_tenant(&p).await;
-    let device =
-        storage::devices::upsert_by_hostname(&p, tenant, "metric-host", None).await.unwrap();
+    let device = storage::devices::upsert_by_hostname(&p, tenant, "metric-host", None)
+        .await
+        .unwrap();
 
     let now = chrono::Utc::now();
     let samples: Vec<InsertSample> = (0..5)
@@ -134,8 +138,14 @@ async fn metrics_insert_then_read_in_window() {
     let inserted = storage::metrics::insert_batch(&p, &samples).await.unwrap();
     assert_eq!(inserted, 5);
 
-    let series = storage::metrics::recent_for_device(&p, device, 5).await.unwrap();
-    assert_eq!(series.len(), 5, "all 5 samples are within a 5-minute window");
+    let series = storage::metrics::recent_for_device(&p, device, 5)
+        .await
+        .unwrap();
+    assert_eq!(
+        series.len(),
+        5,
+        "all 5 samples are within a 5-minute window"
+    );
 
     // Ordered oldest-first.
     let ts0 = series[0].ts;
@@ -232,10 +242,18 @@ async fn alerts_list_recent_is_tenant_scoped_and_ordered() {
     let p = pool().await;
     let t1 = make_tenant(&p).await;
     let t2 = make_tenant(&p).await;
-    let d_in_t1 = storage::devices::upsert_by_hostname(&p, t1, "a", None).await.unwrap();
-    let d_in_t2 = storage::devices::upsert_by_hostname(&p, t2, "b", None).await.unwrap();
+    let d_in_t1 = storage::devices::upsert_by_hostname(&p, t1, "a", None)
+        .await
+        .unwrap();
+    let d_in_t2 = storage::devices::upsert_by_hostname(&p, t2, "b", None)
+        .await
+        .unwrap();
 
-    for (tenant, device, key) in [(t1, d_in_t1, "k1"), (t1, d_in_t1, "k2"), (t2, d_in_t2, "k3")] {
+    for (tenant, device, key) in [
+        (t1, d_in_t1, "k1"),
+        (t1, d_in_t1, "k2"),
+        (t2, d_in_t2, "k3"),
+    ] {
         sqlx::query(
             r#"INSERT INTO helm.alerts
                 (tenant_id, device_id, severity, state, title, dedup_key)

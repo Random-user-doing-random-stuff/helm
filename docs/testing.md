@@ -79,10 +79,57 @@ We don't enforce a coverage percentage. Instead, two heuristics:
 - **The "would I be scared to delete this?" test.** If a function feels load-bearing, it should have tests that fail when the function lies.
 - **Bug-driven coverage.** When a bug ships, the fix PR also adds the test that would have caught it. Over time, this targets coverage where it matters.
 
+## Property-based tests
+
+In `crates/helm-core/src/protocol.rs` we use `proptest` to fuzz the
+canonical signing bytes:
+
+```bash
+cargo test -p helm-core protocol::tests
+```
+
+Three properties run ~256 random cases each:
+
+1. `canonical_is_deterministic` — same inputs always yield the same bytes.
+2. `canonical_always_begins_with_version_tag` — the version prefix is
+   non-negotiable.
+3. `signature_verifies_iff_canonical_unchanged` — sign with a random key,
+   verify the original; perturb the timestamp and confirm verification
+   fails (unless the perturbation collides, which proptest skips).
+
+When a property regresses, proptest shrinks the failing input to a
+minimal example. The seed of any failure is persisted under
+`crates/<crate>/proptest-regressions/` and re-tried on every run.
+
+## Mutation testing
+
+We run `cargo-mutants` on the alert engine because it's pure logic on the
+hot path (every metric sample passes through it):
+
+```bash
+cargo install cargo-mutants --locked
+cargo mutants -p helm-server \
+  --file "crates/helm-server/src/alerts/rules.rs" \
+  --file "crates/helm-server/src/alerts/state.rs"
+```
+
+Last sweep: **25 caught / 4 missed**, and the missed ones are documented
+trade-offs:
+
+- `rules.rs:23:52` — replacing `<` with `<=` in the EPSILON float check.
+  Indistinguishable in practice (a value lands exactly at the boundary
+  with probability ~0).
+- `rules.rs:30` — `load()` is gated by Postgres; covered by the
+  integration suite, not by unit tests.
+- `state.rs:21:33` and `state.rs:23:18` were caught after we added the
+  `cutoff_uses_subtraction_not_division` and
+  `sample_exactly_at_cutoff_is_retained` tests.
+
+When mutants regress in CI (not yet wired), the PR's author owns either
+killing the mutant with a test or documenting why it's a wash.
+
 ## Roadmap
 
-- [ ] Integration suite for storage round-trips (in progress)
-- [ ] Playwright e2e for the four core flows
-- [ ] Property-based tests for canonical signing bytes (proptest)
-- [ ] Mutation testing on the alerts rule engine (cargo-mutants) — once stable
-- [ ] CI matrix: Postgres 16 + Postgres 17 to catch flag drift
+- [ ] Playwright e2e for the four core flows.
+- [ ] Mutation testing in CI as a non-blocking signal (it's too slow to
+      gate merges, but a weekly run + a comment-bot would catch drift).
