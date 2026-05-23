@@ -234,14 +234,43 @@
 </section>
 
 <section>
-  <h2>Misc</h2>
-  <div class="col">
-    <div><Spinner size="sm" /> <Spinner size="md" /> <Spinner size="lg" /></div>
-    <div><Tooltip label="A hint"><Button size="sm">hover me</Button></Tooltip></div>
-    <div><Kbd keys={['Ctrl', 'K']} /></div>
-    <div><Sparkline values={sparkData} width={160} height={32} /></div>
-    <div><ThemeSwitch /></div>
+  <h2>Spinner</h2>
+  <div class="row">
+    <Spinner size="sm" />
+    <Spinner size="md" />
+    <Spinner size="lg" />
   </div>
+</section>
+
+<section>
+  <h2>Tooltip</h2>
+  <div class="row">
+    <Tooltip label="Top placement (default)"><Button size="sm">top</Button></Tooltip>
+    <Tooltip label="Bottom placement" placement="bottom"><Button size="sm">bottom</Button></Tooltip>
+    <Tooltip label="Right placement" placement="right"><Button size="sm">right</Button></Tooltip>
+  </div>
+</section>
+
+<section>
+  <h2>Kbd</h2>
+  <div class="row">
+    <Kbd keys={['Esc']} />
+    <Kbd keys={['Ctrl', 'K']} />
+    <Kbd keys={['Cmd', 'Shift', 'P']} />
+  </div>
+</section>
+
+<section>
+  <h2>Sparkline</h2>
+  <div class="col">
+    <div><Sparkline values={sparkData} width={160} height={32} /></div>
+    <div><Sparkline values={sparkData.slice().reverse()} width={240} height={24} /></div>
+  </div>
+</section>
+
+<section>
+  <h2>ThemeSwitch</h2>
+  <ThemeSwitch />
 </section>
 
 <section>
@@ -413,6 +442,134 @@
   </div>
 </section>
 
+<!-- ─────────────────────────────────────────────────────────────────────
+     Patterns. Composed examples, not single primitives. The point is to
+     show how the primitives fit together for recurring page-level needs
+     (auth, settings, bulk select, entity header). When a new page needs
+     one of these layouts, copy from here rather than reinventing.
+     ───────────────────────────────────────────────────────────────────── -->
+
+<h1 class="patterns-header">Patterns</h1>
+
+<section>
+  <h2>Auth card</h2>
+  <div style="max-width:380px">
+    <Card padding="lg" title="Sign in" subtitle="Welcome back.">
+      <div class="col" style="gap: var(--space-3)">
+        <Banner kind="info">First time here? Ask your admin for an enrolment token.</Banner>
+        <FormField label="Email">
+          <Input value="admin@helm.local" type="email" />
+        </FormField>
+        <FormField label="Password" hint="Forgot it? Ask an admin to reset.">
+          <Input value="" type="password" />
+        </FormField>
+        <Button>Sign in</Button>
+      </div>
+    </Card>
+  </div>
+</section>
+
+<section>
+  <h2>Settings card</h2>
+  <div style="max-width:480px">
+    <Card title="Notifications" subtitle="Per-user; persisted in your profile.">
+      <div class="col" style="gap: var(--space-3)">
+        <div class="settings-row">
+          <div><strong>Email on critical alerts</strong>
+            <p class="muted">Sent immediately when any device enters the critical state.</p>
+          </div>
+          <Checkbox checked label="" />
+        </div>
+        <div class="settings-row">
+          <div><strong>Weekly digest</strong>
+            <p class="muted">Summary every Monday at 09:00 in your timezone.</p>
+          </div>
+          <Checkbox label="" />
+        </div>
+        <div class="settings-row">
+          <div><strong>Theme</strong>
+            <p class="muted">Match the OS or pick a fixed appearance.</p>
+          </div>
+          <ThemeSwitch />
+        </div>
+      </div>
+    </Card>
+  </div>
+</section>
+
+<section>
+  <h2>Entity header</h2>
+  <Card padding="md">
+    <div class="entity-header">
+      <Avatar name="pi-042" size="lg" />
+      <div class="entity-text">
+        <div class="entity-title-row">
+          <h3 class="mono">pi-042</h3>
+          <StatusDot status="degraded" label />
+        </div>
+        <div class="entity-meta">
+          <Badge tone="brand">env:prod</Badge>
+          <Badge tone="brand">region:eu-west</Badge>
+          <Badge tone="neutral" mono>v0.4.2</Badge>
+        </div>
+      </div>
+      <div class="entity-actions">
+        <Button variant="secondary" size="sm">Diagnostics</Button>
+        <Button variant="destructive" size="sm">Reboot</Button>
+      </div>
+    </div>
+  </Card>
+</section>
+
+<section>
+  <h2>Bulk action footer</h2>
+  <p class="muted">
+    Floating bar that appears when one or more rows are selected. Anchored bottom; on top of the page.
+  </p>
+  <div class="bulk-demo">
+    <div class="bulk-bar">
+      <span class="bulk-count">
+        <strong>3</strong> devices selected
+      </span>
+      <div class="bulk-actions">
+        <Button variant="secondary" size="sm">Clear</Button>
+        <Button variant="secondary" size="sm">Update agent</Button>
+        <Button variant="destructive" size="sm">Reboot</Button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Status legend</h2>
+  <p class="muted">
+    Compact row used in KPI summary or table footers. Co-encodes status with dot + label + count.
+  </p>
+  <Card padding="sm">
+    <div class="row" style="gap: var(--space-4)">
+      <span class="legend"><StatusDot status="online" /><span>982 online</span></span>
+      <span class="legend"><StatusDot status="degraded" /><span>12 degraded</span></span>
+      <span class="legend"><StatusDot status="critical" /><span>3 critical</span></span>
+      <span class="legend"><StatusDot status="offline" /><span>5 offline</span></span>
+    </div>
+  </Card>
+</section>
+
+<section>
+  <h2>Confirm + ProgressBar (rollout)</h2>
+  <Card title="Agent v0.4.3 → v0.5.0" subtitle="In progress · started 12 min ago">
+    <div class="col" style="gap: var(--space-3)">
+      <ProgressBar value={62} label="Devices updated" tone="brand" />
+      <div class="row" style="gap: var(--space-4); font-size: var(--text-xs); color: var(--color-text-secondary)">
+        <span><StatusDot status="online" /> 621 done</span>
+        <span><StatusDot status="degraded" /> 12 retrying</span>
+        <span><StatusDot status="critical" /> 1 failed</span>
+        <span><StatusDot status="offline" /> 366 pending</span>
+      </div>
+    </div>
+  </Card>
+</section>
+
 <Modal bind:open={modalOpen} title="Modal example">
   {#snippet body()}
     <p>Press ESC or click the backdrop to close. The body is a snippet slot.</p>
@@ -477,5 +634,112 @@
     font-size: var(--text-xs);
     color: var(--color-text-tertiary);
     margin-bottom: var(--space-1);
+  }
+
+  /* Patterns section divider — separates primitives from compositions. */
+  .patterns-header {
+    margin-top: var(--space-12);
+    padding-top: var(--space-6);
+    border-top: var(--border-width) solid var(--color-border-default);
+    font-size: var(--text-2xl);
+  }
+  .muted {
+    color: var(--color-text-tertiary);
+    font-size: var(--text-sm);
+    margin: 0 0 var(--space-2);
+  }
+  .muted p { margin: 0; }
+
+  .settings-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-bottom: var(--space-3);
+    border-bottom: var(--border-width) solid var(--color-border-default);
+  }
+  .settings-row:last-child { padding-bottom: 0; border-bottom: none; }
+  .settings-row strong {
+    display: block;
+    color: var(--color-text-primary);
+    font-size: var(--text-sm);
+    margin-bottom: 2px;
+  }
+  .settings-row .muted {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+  }
+
+  .entity-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .entity-text { flex: 1; min-width: 0; }
+  .entity-title-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-1);
+  }
+  .entity-title-row h3 {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+  }
+  .entity-meta {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .entity-actions {
+    display: flex;
+    gap: var(--space-2);
+    flex-shrink: 0;
+  }
+
+  .bulk-demo {
+    position: relative;
+    height: 96px;
+    background: var(--color-bg-subtle);
+    border-radius: var(--radius-lg);
+    border: var(--border-width) dashed var(--color-border-default);
+    overflow: hidden;
+  }
+  .bulk-bar {
+    position: absolute;
+    bottom: var(--space-3);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-bg-surface);
+    border: var(--border-width) solid var(--color-border-default);
+    border-radius: var(--radius-full);
+    box-shadow: var(--shadow-md);
+  }
+  .bulk-count {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .bulk-count strong {
+    color: var(--color-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .bulk-actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .legend {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
+    font-variant-numeric: tabular-nums;
   }
 </style>

@@ -1,6 +1,8 @@
 /* Helm DS — color tokens. Do not hardcode hex in components; use these vars. */
 
 :root {
+  color-scheme: light;
+
   /* Neutrals — light */
   --color-bg-base: #fafafa;
   --color-bg-surface: #ffffff;
@@ -44,12 +46,14 @@
   --color-metric-crit: #ef4444;
 }
 
-/* Dark tokens, applied two ways: explicit opt-in via [data-theme='dark']
-   anywhere in the tree, OR via the OS preference when the user left the
-   theme on 'system'. Defined in a custom property so the actual values
-   only live in one place. */
+/* Dark-mode overrides. Two paths so the user can choose explicitly via
+   <html data-theme='dark'> OR delegate to the OS via 'system'. We keep
+   the tokens DRY by defining them once in a custom property block, then
+   apply the same overrides in both selectors. */
 
 [data-theme='dark'] {
+  color-scheme: dark;
+
   --color-bg-base: #09090b;
   --color-bg-surface: #18181b;
   --color-bg-subtle: #27272a;
@@ -59,8 +63,17 @@
   --color-text-primary: #fafafa;
   --color-text-secondary: #d4d4d8;
   --color-text-tertiary: #a1a1aa;
+  /* Critical: text-inverse must invert when the theme inverts, or
+     anything using it (Tooltip, Toast critical, buttons primary text)
+     becomes invisible. */
+  --color-text-inverse: #18181b;
 
   --color-brand-600: #3b82f6;
+  /* In light mode --color-brand-50 is a pale tint (#eff6ff) used as a
+     soft background. In dark mode it must become a *dark* tint so text
+     drawn on top (in --color-text-primary, now light) stays readable. */
+  --color-brand-50: #0c1e3a;
+
   --color-status-online-bg: #022c22;
   --color-status-degraded-bg: #451a03;
   --color-status-critical-bg: #450a0a;
@@ -69,6 +82,8 @@
 
 @media (prefers-color-scheme: dark) {
   [data-theme='system'] {
+    color-scheme: dark;
+
     --color-bg-base: #09090b;
     --color-bg-surface: #18181b;
     --color-bg-subtle: #27272a;
@@ -78,8 +93,11 @@
     --color-text-primary: #fafafa;
     --color-text-secondary: #d4d4d8;
     --color-text-tertiary: #a1a1aa;
+    --color-text-inverse: #18181b;
 
     --color-brand-600: #3b82f6;
+    --color-brand-50: #0c1e3a;
+
     --color-status-online-bg: #022c22;
     --color-status-degraded-bg: #451a03;
     --color-status-critical-bg: #450a0a;
