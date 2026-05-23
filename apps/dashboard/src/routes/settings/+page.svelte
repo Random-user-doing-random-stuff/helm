@@ -29,11 +29,11 @@
 <div class="grid">
   <Card title="Appearance" subtitle="Visual preferences, per-browser.">
     <div class="row">
-      <label>Theme</label>
+      <span class="label">Theme</span>
       <ThemeSwitch />
     </div>
     <div class="row">
-      <label>Density</label>
+      <span class="label">Density</span>
       <div class="seg" role="radiogroup" aria-label="Density">
         <button
           type="button"

@@ -48,7 +48,7 @@
     <Select
       value={s.value}
       options={[{ value: '', label: s.label }, ...s.options]}
-      onchange={(e) => onselect?.(s.id, (e.target as HTMLSelectElement).value)}
+      onchange={(v) => onselect?.(s.id, v)}
     />
   {/each}
   {#if hasFilters}

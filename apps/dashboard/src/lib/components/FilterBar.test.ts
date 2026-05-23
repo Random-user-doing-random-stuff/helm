@@ -17,8 +17,9 @@ describe('<FilterBar>', () => {
     expect(input.value).toBe('pi');
   });
 
-  it('renders a select per provided filter', () => {
-    const { container } = render(FilterBar, {
+  it('renders a Select combobox per provided filter', () => {
+    // <Select> is now a custom dropdown (combobox role), not a native <select>.
+    const { getAllByRole } = render(FilterBar, {
       props: {
         selects: [
           {
@@ -33,7 +34,7 @@ describe('<FilterBar>', () => {
         ]
       }
     });
-    expect(container.querySelectorAll('select')).toHaveLength(1);
+    expect(getAllByRole('combobox')).toHaveLength(1);
   });
 
   it('Clear button appears only when there are active filters', async () => {
@@ -44,9 +45,9 @@ describe('<FilterBar>', () => {
     expect(queryByText('Clear')).toBeInTheDocument();
   });
 
-  it('changing a select calls onselect with id and new value', async () => {
+  it('picking an option calls onselect with id and new value', async () => {
     const onselect = vi.fn();
-    const { container } = render(FilterBar, {
+    const { getByRole, getByText } = render(FilterBar, {
       props: {
         selects: [
           {
@@ -62,8 +63,8 @@ describe('<FilterBar>', () => {
         onselect
       }
     });
-    const sel = container.querySelector('select') as HTMLSelectElement;
-    await fireEvent.change(sel, { target: { value: 'online' } });
+    await fireEvent.click(getByRole('combobox'));
+    await fireEvent.click(getByText('Online'));
     expect(onselect).toHaveBeenCalledWith('status', 'online');
   });
 });

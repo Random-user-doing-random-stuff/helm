@@ -48,7 +48,7 @@
   let statusFilter = $state('');
 
   // State for new components below.
-  let bannerDismissed = $state(false);
+  let bannerDismissed = $state({ info: false, success: false, warn: false, error: false });
   let stepperStep = $state('verify');
   let uploaded = $state<File[]>([]);
   let multiTags = $state<string[]>(['prod']);
@@ -164,19 +164,21 @@
 <section>
   <h2>Input / Select / Checkbox</h2>
   <div class="grid">
-    <div><label>Default</label><Input bind:value={inputValue} /></div>
-    <div><label>Mono + leading</label>
-      <Input value="192.168.1.1" mono />
-    </div>
-    <div><label>Invalid</label><Input invalid value="bad@" /></div>
-    <div><label>Disabled</label><Input disabled value="locked" /></div>
-    <div><label>Select</label>
+    <FormField label="Default"><Input bind:value={inputValue} /></FormField>
+    <FormField label="Mono"><Input value="192.168.1.1" mono /></FormField>
+    <FormField label="Invalid" error="Looks malformed">
+      <Input invalid value="bad@" />
+    </FormField>
+    <FormField label="Disabled"><Input disabled value="locked" /></FormField>
+    <FormField label="Select">
       <Select bind:value={selectValue} options={[
         { value: 'online', label: 'Online' },
         { value: 'offline', label: 'Offline' }
       ]} />
-    </div>
-    <div><label>Checkbox</label><Checkbox bind:checked label="Notify by email" /></div>
+    </FormField>
+    <FormField label="Checkbox">
+      <Checkbox bind:checked label="Notify by email" />
+    </FormField>
   </div>
 </section>
 
@@ -332,17 +334,39 @@
 
 <section>
   <h2>Banner</h2>
+  <p class="muted">
+    All four kinds are dismissible here for demo. In production it's case-by-case — info/warn
+    usually stay until the underlying state resolves; errors get an explicit ack.
+  </p>
   <div class="col">
-    <Banner title="Heads up" kind="info">Disk usage trending higher than usual on 3 devices.</Banner>
-    <Banner title="Deployed" kind="success">Agent v0.4.2 rolled out to 100% of the fleet.</Banner>
-    <Banner title="Cert expiring" kind="warn">12 devices have certs that expire in &lt; 7 days.</Banner>
-    {#if !bannerDismissed}
-      <Banner
-        title="Database backup overdue"
-        kind="error"
-        dismissible
-        ondismiss={() => (bannerDismissed = true)}
+    {#if !bannerDismissed.info}
+      <Banner title="Heads up" kind="info" dismissible
+        ondismiss={() => (bannerDismissed.info = true)}
+      >Disk usage trending higher than usual on 3 devices.</Banner>
+    {/if}
+    {#if !bannerDismissed.success}
+      <Banner title="Deployed" kind="success" dismissible
+        ondismiss={() => (bannerDismissed.success = true)}
+      >Agent v0.4.2 rolled out to 100% of the fleet.</Banner>
+    {/if}
+    {#if !bannerDismissed.warn}
+      <Banner title="Cert expiring" kind="warn" dismissible
+        ondismiss={() => (bannerDismissed.warn = true)}
+      >12 devices have certs that expire in &lt; 7 days.</Banner>
+    {/if}
+    {#if !bannerDismissed.error}
+      <Banner title="Database backup overdue" kind="error" dismissible
+        ondismiss={() => (bannerDismissed.error = true)}
       >Last successful backup was 6 days ago.</Banner>
+    {/if}
+    {#if bannerDismissed.info && bannerDismissed.success && bannerDismissed.warn && bannerDismissed.error}
+      <Button
+        variant="ghost"
+        size="sm"
+        onclick={() => {
+          bannerDismissed = { info: false, success: false, warn: false, error: false };
+        }}
+      >Restore banners</Button>
     {/if}
   </div>
 </section>
@@ -629,13 +653,6 @@
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: var(--space-3);
   }
-  label {
-    display: block;
-    font-size: var(--text-xs);
-    color: var(--color-text-tertiary);
-    margin-bottom: var(--space-1);
-  }
-
   /* Patterns section divider — separates primitives from compositions. */
   .patterns-header {
     margin-top: var(--space-12);
@@ -648,7 +665,6 @@
     font-size: var(--text-sm);
     margin: 0 0 var(--space-2);
   }
-  .muted p { margin: 0; }
 
   .settings-row {
     display: flex;
