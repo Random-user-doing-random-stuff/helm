@@ -39,8 +39,10 @@
 
   let open = $state(false);
   let highlighted = $state<number>(-1);
-  let wrap: HTMLDivElement | undefined;
-  let dropdownEl: HTMLUListElement | undefined;
+  // Refs assigned via bind:this must be $state so dependent reads
+  // (clickOutside, scrollHighlightedIntoView) see the latest binding.
+  let wrap = $state<HTMLDivElement | undefined>(undefined);
+  let dropdownEl = $state<HTMLUListElement | undefined>(undefined);
   const listboxId = $derived(`select-listbox-${Math.random().toString(36).slice(2, 8)}`);
 
   const selectedLabel = $derived(

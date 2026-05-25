@@ -24,7 +24,9 @@
   let open = $state(false);
   let query = $state('');
   let highlighted = $state(0);
-  let wrap: HTMLDivElement;
+  // bind:this ref must be $state in Svelte 5 so reads after binding
+  // see the latest value.
+  let wrap = $state<HTMLDivElement | undefined>(undefined);
 
   const selectedLabel = $derived(options.find((o) => o.value === value)?.label ?? '');
 
