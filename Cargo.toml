@@ -34,7 +34,7 @@ protoc-bin-vendored = "3"
 # TLS introspection (peer cert parsing on the server)
 x509-parser = "0.18"
 tokio-rustls = "0.26"
-webpki-roots = "0.26"
+webpki-roots = "1.0"
 axum = { version = "0.8", features = ["ws", "macros"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip"] }
