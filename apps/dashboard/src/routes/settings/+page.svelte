@@ -53,6 +53,16 @@
     </div>
   </Card>
 
+  <Card title="Alerting" subtitle="Rules evaluated against device metrics.">
+    <p class="card-text">Create rules to fire alerts when CPU, memory, disk or temperature cross thresholds for a sustained window.</p>
+    <a href="/settings/alerts" class="card-link">Manage alert rules →</a>
+  </Card>
+
+  <Card title="Security" subtitle="Two-factor authentication and session security.">
+    <p class="card-text">Enable TOTP to require a code from your authenticator app at every login.</p>
+    <a href="/settings/security" class="card-link">Manage TOTP →</a>
+  </Card>
+
   <Card title="Session" subtitle="Sign out clears your local token; it does not revoke server-side.">
     <Button variant="destructive" onclick={signOut}>Sign out</Button>
   </Card>
@@ -103,4 +113,17 @@
   dl { display: grid; grid-template-columns: 140px 1fr; gap: var(--space-2); margin: 0; font-size: var(--text-sm); }
   dt { color: var(--color-text-tertiary); }
   dd { margin: 0; }
+  .card-text {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    line-height: var(--leading-base);
+  }
+  .card-link {
+    color: var(--color-brand-600);
+    font-size: var(--text-sm);
+    text-decoration: none;
+    font-weight: var(--weight-medium);
+  }
+  .card-link:hover { text-decoration: underline; }
 </style>

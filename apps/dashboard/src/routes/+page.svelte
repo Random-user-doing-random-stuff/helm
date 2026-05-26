@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
+  import { page } from '$app/stores';
   import { helm, type Device } from '$lib/api/client';
   import { live } from '$lib/stores/live.svelte';
   import { auth } from '$lib/stores/auth.svelte';
@@ -10,7 +11,7 @@
   import KpiCard from '$lib/components/KpiCard.svelte';
   import FilterBar from '$lib/components/FilterBar.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
-  import Spinner from '$lib/components/Spinner.svelte';
+  import Skeleton from '$lib/components/Skeleton.svelte';
   import { CircleCheck, AlertTriangle, CircleAlert, CircleDashed, Server } from '@lucide/svelte';
 
   let devices = $state<Device[]>([]);
@@ -21,7 +22,8 @@
 
   onMount(async () => {
     if (!auth.isAuthenticated) {
-      goto('/login');
+      const next = encodeURIComponent($page.url.pathname + $page.url.search);
+      goto(`/login?next=${next}`);
       return;
     }
     try {
@@ -102,7 +104,32 @@
 />
 
 {#if loading}
-  <div class="loading"><Spinner size="lg" /></div>
+  <div class="table-wrap" aria-busy="true" aria-live="polite">
+    <table>
+      <thead>
+        <tr>
+          <th class="hostname">Hostname</th>
+          <th>Status</th>
+          <th>CPU</th>
+          <th>Memory</th>
+          <th>Last seen</th>
+          <th>Agent</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each Array(6) as _, i (i)}
+          <tr class="skeleton-row">
+            <td><Skeleton width="160px" /></td>
+            <td><Skeleton width="72px" /></td>
+            <td><Skeleton width="100%" height="14px" variant="block" /></td>
+            <td><Skeleton width="100%" height="14px" variant="block" /></td>
+            <td><Skeleton width="80px" /></td>
+            <td><Skeleton width="48px" /></td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
 {:else if error}
   <p class="error">Error: {error}</p>
 {:else if devices.length === 0}
@@ -204,7 +231,8 @@
   }
   tbody tr:hover td { background: var(--color-bg-subtle); }
   tbody tr:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: -2px; }
-  .loading { display: flex; justify-content: center; padding: var(--space-12); color: var(--color-text-tertiary); }
+  tbody tr.skeleton-row { cursor: default; }
+  tbody tr.skeleton-row:hover td { background: transparent; }
   .error { color: var(--color-status-critical); }
   .cmd {
     padding: var(--space-2) var(--space-3);

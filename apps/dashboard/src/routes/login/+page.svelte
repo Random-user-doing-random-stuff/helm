@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import { page } from '$app/stores';
   import { helm } from '$lib/api/client';
   import { auth } from '$lib/stores/auth.svelte';
   import Button from '$lib/components/Button.svelte';
@@ -10,6 +11,15 @@
   let error = $state<string | null>(null);
   let submitting = $state(false);
 
+  // Where to send the user after successful login. Defaults to "/", but if
+  // they were bounced here from a protected route we restore that URL.
+  // Restricted to in-app paths (must start with "/") to avoid open-redirect.
+  const nextUrl = $derived.by(() => {
+    const raw = $page.url.searchParams.get('next');
+    if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/';
+    return raw;
+  });
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     submitting = true;
@@ -17,7 +27,7 @@
     try {
       const r = await helm.login(email, password, totp || undefined);
       auth.setToken(r.access_token);
-      goto('/');
+      goto(nextUrl);
     } catch (err) {
       error = (err as Error).message;
     } finally {

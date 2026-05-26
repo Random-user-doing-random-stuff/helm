@@ -1,6 +1,7 @@
 <script lang="ts">
   import '$lib/../app.css';
   import { onMount, onDestroy } from 'svelte';
+  import { goto } from '$app/navigation';
   import { page } from '$app/stores';
   import { auth } from '$lib/stores/auth.svelte';
   import { live } from '$lib/stores/live.svelte';
@@ -17,6 +18,18 @@
     if (auth.isAuthenticated) live.start();
   });
   onDestroy(() => live.stop());
+
+  // Global auth gate. Any page outside `/login` requires a token; if missing
+  // we bounce to login with `?next=` so we can restore the URL after sign-in.
+  // Open-redirect protection lives in /login itself (must start with `/`,
+  // not `//`).
+  $effect(() => {
+    const path = $page.url.pathname;
+    if (path.startsWith('/login')) return;
+    if (auth.isAuthenticated) return;
+    const next = encodeURIComponent(path + $page.url.search);
+    goto(`/login?next=${next}`, { replaceState: true });
+  });
 
   const nav = [
     { href: '/', label: 'Fleet', icon: LayoutGrid, match: (p: string) => p === '/' || p.startsWith('/devices') },

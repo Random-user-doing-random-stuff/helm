@@ -15,6 +15,7 @@
   import Tabs from '$lib/components/Tabs.svelte';
   import Tooltip from '$lib/components/Tooltip.svelte';
   import Spinner from '$lib/components/Spinner.svelte';
+  import Skeleton from '$lib/components/Skeleton.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
   import Kbd from '$lib/components/Kbd.svelte';
   import KpiCard from '$lib/components/KpiCard.svelte';
@@ -241,6 +242,27 @@
     <Spinner size="sm" />
     <Spinner size="md" />
     <Spinner size="lg" />
+  </div>
+</section>
+
+<section>
+  <h2>Skeleton</h2>
+  <p class="muted">Layout-preserving loading placeholders. Use instead of a centered spinner for list/table loads.</p>
+  <div class="col">
+    <Skeleton width="60%" />
+    <Skeleton width="80%" />
+    <Skeleton width="40%" />
+  </div>
+  <div class="row" style="margin-top: var(--space-3); align-items: center;">
+    <Skeleton variant="circle" width="32px" />
+    <div style="flex: 1;">
+      <Skeleton width="40%" />
+      <div style="height: var(--space-1);"></div>
+      <Skeleton width="70%" />
+    </div>
+  </div>
+  <div style="margin-top: var(--space-3);">
+    <Skeleton variant="block" width="100%" height="120px" />
   </div>
 </section>
 
