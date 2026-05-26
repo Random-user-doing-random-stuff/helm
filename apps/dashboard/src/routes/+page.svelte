@@ -2,9 +2,10 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
-  import { helm, type Device } from '$lib/api/client';
+  import { helm, type Device, type CommandKind } from '$lib/api/client';
   import { live } from '$lib/stores/live.svelte';
   import { auth } from '$lib/stores/auth.svelte';
+  import { toast } from '$lib/stores/toast.svelte';
   import StatusDot from '$lib/components/StatusDot.svelte';
   import MetricGauge from '$lib/components/MetricGauge.svelte';
   import Badge from '$lib/components/Badge.svelte';
@@ -12,13 +13,27 @@
   import FilterBar from '$lib/components/FilterBar.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
   import Skeleton from '$lib/components/Skeleton.svelte';
-  import { CircleCheck, AlertTriangle, CircleAlert, CircleDashed, Server } from '@lucide/svelte';
+  import Checkbox from '$lib/components/Checkbox.svelte';
+  import Button from '$lib/components/Button.svelte';
+  import Select from '$lib/components/Select.svelte';
+  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+  import Icon from '$lib/components/Icon.svelte';
+  import { CircleCheck, AlertTriangle, CircleAlert, CircleDashed, Server, X } from '@lucide/svelte';
 
   let devices = $state<Device[]>([]);
   let loading = $state(true);
   let error = $state<string | null>(null);
   let query = $state('');
   let statusFilter = $state('');
+
+  // Multi-select state. Plain Record so reactivity tracks it; ids are
+  // device.id strings.
+  let selected = $state<Record<string, boolean>>({});
+
+  // Bulk command UI state.
+  let bulkKind = $state<CommandKind>('collect_diagnostics');
+  let bulkBusy = $state(false);
+  let bulkConfirm = $state(false);
 
   onMount(async () => {
     if (!auth.isAuthenticated) {
@@ -65,6 +80,71 @@
       return true;
     });
   });
+
+  const selectedIds = $derived(
+    Object.entries(selected).filter(([, v]) => v).map(([k]) => k)
+  );
+  const selectedCount = $derived(selectedIds.length);
+
+  // Header checkbox state derives from the currently-filtered view.
+  const allVisibleSelected = $derived(
+    filtered.length > 0 && filtered.every((d) => selected[d.id])
+  );
+  const someVisibleSelected = $derived(
+    filtered.some((d) => selected[d.id]) && !allVisibleSelected
+  );
+
+  function toggleAllVisible(checked: boolean) {
+    const next = { ...selected };
+    for (const d of filtered) {
+      if (checked) next[d.id] = true;
+      else delete next[d.id];
+    }
+    selected = next;
+  }
+
+  function clearSelection() {
+    selected = {};
+  }
+
+  const BULK_COMMANDS: { kind: CommandKind; label: string; destructive: boolean }[] = [
+    { kind: 'collect_diagnostics', label: 'Collect diagnostics', destructive: false },
+    { kind: 'clear_tmp', label: 'Clear /tmp', destructive: false },
+    { kind: 'restart_service', label: 'Restart service', destructive: false },
+    { kind: 'reboot', label: 'Reboot', destructive: true },
+    { kind: 'shutdown', label: 'Shutdown', destructive: true }
+  ];
+
+  const bulkChoice = $derived(BULK_COMMANDS.find((c) => c.kind === bulkKind));
+
+  function requestBulk() {
+    if (selectedCount === 0 || !bulkChoice) return;
+    bulkConfirm = true;
+  }
+
+  async function executeBulk() {
+    if (selectedCount === 0 || !bulkChoice) return;
+    bulkBusy = true;
+    try {
+      const r = await helm.bulkCommand(selectedIds, bulkChoice.kind);
+      if (r.failed === 0) {
+        toast.success(
+          `${bulkChoice.label} queued`,
+          `${r.queued} of ${selectedCount} device${selectedCount === 1 ? '' : 's'}`
+        );
+      } else {
+        toast.error(
+          `${r.failed} of ${selectedCount} failed`,
+          `Queued ${r.queued}. See the device commands tab for details.`
+        );
+      }
+      clearSelection();
+    } catch (e) {
+      toast.error('Bulk dispatch failed', (e as Error).message);
+    } finally {
+      bulkBusy = false;
+    }
+  }
 </script>
 
 <header class="title-row">
@@ -108,6 +188,7 @@
     <table>
       <thead>
         <tr>
+          <th class="select-col"></th>
           <th class="hostname">Hostname</th>
           <th>Status</th>
           <th>CPU</th>
@@ -119,6 +200,7 @@
       <tbody>
         {#each Array(6) as _, i (i)}
           <tr class="skeleton-row">
+            <td><Skeleton width="16px" height="16px" variant="block" /></td>
             <td><Skeleton width="160px" /></td>
             <td><Skeleton width="72px" /></td>
             <td><Skeleton width="100%" height="14px" variant="block" /></td>
@@ -149,6 +231,15 @@
     <table>
       <thead>
         <tr>
+          <th class="select-col">
+            <Checkbox
+              checked={allVisibleSelected}
+              indeterminate={someVisibleSelected}
+              label="Select all visible"
+              hideLabel
+              onchange={(c) => toggleAllVisible(c)}
+            />
+          </th>
           <th class="hostname">Hostname</th>
           <th>Status</th>
           <th>CPU</th>
@@ -163,7 +254,25 @@
           {@const cpu = m?.cpu ?? 0}
           {@const mem = m?.mem ?? 0}
           {@const s = effectiveStatus(d)}
-          <tr onclick={() => goto(`/devices/${d.id}`)} tabindex="0">
+          {@const isSelected = !!selected[d.id]}
+          <tr
+            onclick={() => goto(`/devices/${d.id}`)}
+            tabindex="0"
+            data-selected={isSelected}
+          >
+            <td class="select-col" onclick={(e) => e.stopPropagation()}>
+              <Checkbox
+                checked={isSelected}
+                label={`Select ${d.hostname}`}
+                hideLabel
+                onchange={(c) => {
+                  const next = { ...selected };
+                  if (c) next[d.id] = true;
+                  else delete next[d.id];
+                  selected = next;
+                }}
+              />
+            </td>
             <td class="hostname mono">{d.hostname}</td>
             <td><StatusDot status={dotStatus(s)} label /></td>
             <td><MetricGauge value={cpu} kind="cpu" /></td>
@@ -176,6 +285,42 @@
     </table>
   </div>
 {/if}
+
+{#if selectedCount > 0}
+  <div class="bulk-bar" role="region" aria-label="Bulk actions">
+    <div class="bulk-count">
+      <strong>{selectedCount}</strong> device{selectedCount === 1 ? '' : 's'} selected
+    </div>
+    <div class="bulk-actions">
+      <Select
+        bind:value={bulkKind}
+        options={BULK_COMMANDS.map((c) => ({ value: c.kind, label: c.label }))}
+      />
+      <Button
+        variant={bulkChoice?.destructive ? 'destructive' : 'primary'}
+        loading={bulkBusy}
+        onclick={requestBulk}
+      >
+        Dispatch
+      </Button>
+      <button type="button" class="bulk-clear" aria-label="Clear selection" onclick={clearSelection}>
+        <Icon icon={X} size="sm" />
+      </button>
+    </div>
+  </div>
+{/if}
+
+<ConfirmDialog
+  bind:open={bulkConfirm}
+  title={`${bulkChoice?.label ?? 'Dispatch'} on ${selectedCount} device${selectedCount === 1 ? '' : 's'}?`}
+  body={bulkChoice?.destructive
+    ? `This is a DESTRUCTIVE command. It will run ${bulkChoice.label} on ${selectedCount} device${selectedCount === 1 ? '' : 's'} simultaneously.`
+    : `Queue ${bulkChoice?.label} on the ${selectedCount} selected device${selectedCount === 1 ? '' : 's'}.`}
+  destructive={!!bulkChoice?.destructive}
+  typeToConfirm={bulkChoice?.destructive ? String(selectedCount) : undefined}
+  confirmLabel={bulkChoice?.label ?? 'Dispatch'}
+  onconfirm={executeBulk}
+/>
 
 <style>
   .title-row {
@@ -223,6 +368,7 @@
     top: 0;
     z-index: var(--z-sticky);
   }
+  .select-col { width: 36px; padding-right: 0; }
   td.hostname { font-weight: var(--weight-medium); color: var(--color-text-primary); }
   tr:last-child td { border-bottom: none; }
   tbody tr {
@@ -231,6 +377,8 @@
   }
   tbody tr:hover td { background: var(--color-bg-subtle); }
   tbody tr:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: -2px; }
+  tbody tr[data-selected='true'] td { background: var(--color-brand-50); }
+  tbody tr[data-selected='true']:hover td { background: var(--color-brand-100); }
   tbody tr.skeleton-row { cursor: default; }
   tbody tr.skeleton-row:hover td { background: transparent; }
   .error { color: var(--color-status-critical); }
@@ -240,4 +388,36 @@
     border-radius: var(--radius-md);
     font-size: var(--text-xs);
   }
+
+  .bulk-bar {
+    position: fixed;
+    bottom: var(--space-5);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-bg-surface);
+    border: var(--border-width) solid var(--color-border-default);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    z-index: var(--z-modal);
+  }
+  .bulk-count { font-size: var(--text-sm); color: var(--color-text-primary); }
+  .bulk-count strong { color: var(--color-brand-600); font-size: var(--text-md); }
+  .bulk-actions { display: flex; align-items: center; gap: var(--space-2); }
+  .bulk-clear {
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+  }
+  .bulk-clear:hover { background: var(--color-bg-subtle); color: var(--color-text-primary); }
 </style>

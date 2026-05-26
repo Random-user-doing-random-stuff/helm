@@ -117,6 +117,23 @@ export class HelmClient {
     });
   }
 
+  bulkCommand(
+    deviceIds: string[],
+    kind: CommandKind,
+    payload: Record<string, unknown> = {},
+    timeoutSeconds = 60
+  ) {
+    return this.req<BulkCommandResp>('/commands/bulk', {
+      method: 'POST',
+      body: JSON.stringify({
+        device_ids: deviceIds,
+        kind,
+        payload,
+        timeout_seconds: timeoutSeconds
+      })
+    });
+  }
+
   listAlerts(limit = 100) {
     return this.req<Alert[]>(`/alerts?limit=${limit}`);
   }
@@ -178,6 +195,61 @@ export class HelmClient {
       body: JSON.stringify({ password, code })
     });
   }
+
+  // ── Tenants ──
+
+  currentTenant() {
+    return this.req<Tenant>('/tenants/me');
+  }
+
+  // ── Users ──
+
+  listUsers() {
+    return this.req<User[]>('/users');
+  }
+  inviteUser(input: InviteUserInput) {
+    return this.req<User>('/users', { method: 'POST', body: JSON.stringify(input) });
+  }
+  setUserRole(id: string, role: User['role']) {
+    return this.req<User>(`/users/${id}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role })
+    });
+  }
+  deactivateUser(id: string) {
+    return this.req<void>(`/users/${id}`, { method: 'DELETE' });
+  }
+  reactivateUser(id: string) {
+    return this.req<User>(`/users/${id}/reactivate`, { method: 'POST' });
+  }
+  resetUserPassword(id: string, password: string) {
+    return this.req<void>(`/users/${id}/password`, {
+      method: 'POST',
+      body: JSON.stringify({ password })
+    });
+  }
+
+  // ── Scripts ──
+
+  listScripts(includeArchived = false) {
+    const q = includeArchived ? '?include_archived=true' : '';
+    return this.req<Script[]>(`/scripts${q}`);
+  }
+  getScript(id: string) {
+    return this.req<Script>(`/scripts/${id}`);
+  }
+  createScript(input: ScriptInput) {
+    return this.req<Script>('/scripts', { method: 'POST', body: JSON.stringify(input) });
+  }
+  updateScript(id: string, input: ScriptInput) {
+    return this.req<Script>(`/scripts/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(input)
+    });
+  }
+  archiveScript(id: string) {
+    return this.req<void>(`/scripts/${id}`, { method: 'DELETE' });
+  }
 }
 
 export type AlertRule = {
@@ -196,5 +268,64 @@ export type AlertRule = {
 };
 
 export type AlertRuleInput = Omit<AlertRule, 'id' | 'created_at' | 'updated_at'>;
+
+export type BulkCommandResp = {
+  queued: number;
+  failed: number;
+  results: { device_id: string; command_id?: string; error?: string }[];
+};
+
+export type Tenant = {
+  id: string;
+  slug: string;
+  name: string;
+  plan: string;
+  max_devices: number;
+  device_count: number;
+  created_at: string;
+};
+
+export type UserRole = 'viewer' | 'operator' | 'admin' | 'owner';
+
+export type User = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: UserRole;
+  totp_enabled: boolean;
+  last_login_at: string | null;
+  failed_logins: number;
+  locked_until: string | null;
+  created_at: string;
+  deactivated_at: string | null;
+};
+
+export type InviteUserInput = {
+  email: string;
+  full_name?: string | null;
+  role: UserRole;
+  password: string;
+};
+
+export type Script = {
+  id: string;
+  name: string;
+  description: string | null;
+  /** Hex-encoded SHA-256 of `content`. */
+  content_hash: string;
+  content: string;
+  interpreter: string;
+  timeout_seconds: number;
+  created_at: string;
+  archived_at: string | null;
+};
+
+export type ScriptInput = {
+  name: string;
+  description?: string | null;
+  content: string;
+  interpreter: string;
+  timeout_seconds: number;
+};
 
 export const helm = new HelmClient();

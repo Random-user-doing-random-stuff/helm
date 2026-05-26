@@ -63,6 +63,21 @@
     <a href="/settings/security" class="card-link">Manage TOTP →</a>
   </Card>
 
+  <Card title="Users" subtitle="Invite teammates, change roles, deactivate accounts.">
+    <p class="card-text">Admins and owners can manage who has access to this tenant.</p>
+    <a href="/settings/users" class="card-link">Manage users →</a>
+  </Card>
+
+  <Card title="Scripts" subtitle="Pre-approved scripts shipped to agents via run_script.">
+    <p class="card-text">Author the scripts the fleet is allowed to run. Each version is pinned by SHA-256.</p>
+    <a href="/settings/scripts" class="card-link">Manage scripts →</a>
+  </Card>
+
+  <Card title="Tenant" subtitle="Workspace info — plan, device usage, slug.">
+    <p class="card-text">View the active tenant's details and quota. Multi-tenant switching is on the roadmap.</p>
+    <a href="/settings/tenants" class="card-link">View tenant →</a>
+  </Card>
+
   <Card title="Session" subtitle="Sign out clears your local token; it does not revoke server-side.">
     <Button variant="destructive" onclick={signOut}>Sign out</Button>
   </Card>

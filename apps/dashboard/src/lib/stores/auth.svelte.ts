@@ -26,6 +26,33 @@ class AuthStore {
   get isAuthenticated() {
     return this.token !== null;
   }
+
+  /** Decoded JWT subject (user id). `null` if the token is missing or malformed. */
+  get userId(): string | null {
+    if (!this.token) return null;
+    try {
+      const [, payload] = this.token.split('.');
+      // Browser-safe base64url → base64.
+      const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const json = JSON.parse(atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=')));
+      return (json.sub as string) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Role claim from the JWT (lowercase: viewer/operator/admin/owner). */
+  get role(): string | null {
+    if (!this.token) return null;
+    try {
+      const [, payload] = this.token.split('.');
+      const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const json = JSON.parse(atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=')));
+      return (json.role as string) ?? null;
+    } catch {
+      return null;
+    }
+  }
 }
 
 export const auth = new AuthStore();
