@@ -28,15 +28,17 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 ## Frontend / pages
 
-- [ ] **EA · M** — `/settings/alerts`: CRUD para regras (list, form, edit, enable/disable)
-- [ ] **EA · M** — `/settings/security`: TOTP enrollment (QR + verify do primeiro código)
-- [ ] **1.0 · M** — `/settings/scripts`: CRUD de scripts pré-aprovados (para `run_script`)
-- [ ] **1.0 · M** — `/settings/users`: convidar, mudar role, desactivar
-- [ ] **1.0 · S** — `/settings/tenants`: switch entre tenants
-- [ ] **EA · S** — `+error.svelte`: páginas 404 / 500 com `<EmptyState>`
-- [ ] **EA · S** — Login redirect: voltar à URL original em vez de `/`
-- [ ] **EA · S** — Loading skeletons nas listas (substituem `<Spinner>` em fleet/device)
-- [ ] **EA · S** — Command timeline na device-detail: filtrar por status, expandir stdout/stderr
+- [x] **EA · M** — `/settings/alerts`: CRUD para regras (list, form, edit, enable/disable)
+- [x] **EA · M** — `/settings/security`: TOTP enrollment (QR + verify do primeiro código)
+- [x] **1.0 · M** — `/settings/scripts`: CRUD de scripts pré-aprovados (para `run_script`)
+- [x] **1.0 · M** — `/settings/users`: convidar, mudar role, desactivar
+- [x] **1.0 · S** — `/settings/tenants`: read-only do tenant actual (device usage, plan)
+       — switcher real precisa de `user_tenants` (ver Server abaixo)
+- [x] **EA · S** — `+error.svelte`: páginas 404 / 500 com `<EmptyState>`
+- [x] **EA · S** — Login redirect: voltar à URL original em vez de `/`
+- [x] **EA · S** — Loading skeletons nas listas (substituem `<Spinner>` em fleet/device)
+- [x] **EA · S** — Command timeline na device-detail: filtrar por status, expandir stdout/stderr
+- [x] **EA · S** — Bulk command dispatch: multi-select fleet + floating action bar
 - [ ] **1.5 · M** — `/map`: vista geográfica (lat/lng já existem em `helm.devices`)
 
 ## Design system — componentes
@@ -56,9 +58,10 @@ Todos shipped 2026-05-22 — disponíveis no `/dev/gallery` para visualizar.
 
 ## Server (`helm-server`)
 
-- [ ] **EA · M** — REST CRUD para `alert_rules` (POST/PUT/DELETE/list)
-- [ ] **1.0 · M** — REST CRUD para `scripts`, `users`, `tenants`
-- [ ] **EA · S** — Bulk command dispatch endpoint (transacção ou loop sobre o single)
+- [x] **EA · M** — REST CRUD para `alert_rules` (POST/PUT/DELETE/list)
+- [x] **1.0 · M** — REST CRUD para `scripts`, `users`, `tenants` (tenants é read-only por agora)
+- [x] **EA · S** — Bulk command dispatch endpoint (`POST /commands/bulk`, per-device tx)
+- [ ] **1.0 · M** — `helm.user_tenants` join table + JWT re-issue p/ tenant switching
 - [ ] **1.0 · M** — gRPC `RotateCert` RPC + handler
 - [ ] **1.0 · L** — `update_agent` backend: binary store + URLs assinados + signature manifest
 - [ ] **1.0 · M** — `/metrics` Prometheus export (`helm_devices_online`, `helm_metrics_ingested_total`, latency buckets)
