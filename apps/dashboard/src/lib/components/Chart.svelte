@@ -76,9 +76,13 @@
     if (!container) return;
     plot?.destroy();
 
-    const strokeColor = stroke ?? cssVar('--color-brand-600', '#2563eb');
-    const axisColor = cssVar('--color-text-tertiary', '#71717a');
-    const gridColor = cssVar('--color-border-default', '#e4e4e7');
+    // Fallbacks here only matter if a CSS var fails to resolve (e.g. the
+    // component renders before the stylesheet is in. Keep them aligned with
+    // the current token defaults so the chart never looks "off-brand"
+    // momentarily.
+    const strokeColor = stroke ?? cssVar('--color-brand-600', '#3b48e0');
+    const axisColor = cssVar('--color-text-tertiary', '#6e7280');
+    const gridColor = cssVar('--color-border-default', '#e4e4e9');
 
     const opts: uPlot.Options = {
       width: container.clientWidth,

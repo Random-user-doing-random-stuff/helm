@@ -1,106 +1,170 @@
-/* Helm DS — color tokens. Do not hardcode hex in components; use these vars. */
+/* Helm DS — color tokens. Never hardcode hex in .svelte; reference these.
+ *
+ * Brand: "Helm Cobalt" — distinct from default Tailwind blue/indigo. Full
+ * 50→950 ladder so hover/active/focus/disabled states have somewhere to draw.
+ * Status colours expand the same way (each gets a 100 mid-tint for badge /
+ * banner backgrounds that still readable in both themes).
+ *
+ * The light/dark split keeps tokens DRY: each block redefines only what
+ * actually changes between themes. */
 
 :root {
   color-scheme: light;
 
   /* Neutrals — light */
-  --color-bg-base: #fafafa;
+  --color-bg-base: #f7f7f9;
   --color-bg-surface: #ffffff;
-  --color-bg-subtle: #f4f4f5;
-  --color-bg-muted: #e4e4e7;
-  --color-border-default: #e4e4e7;
+  --color-bg-subtle: #f1f2f5;
+  --color-bg-muted: #e3e5eb;
+  --color-bg-inverse: #18181b;
+  --color-border-default: #e4e4e9;
   --color-border-strong: #a1a1aa;
-  --color-text-primary: #18181b;
-  --color-text-secondary: #52525b;
-  --color-text-tertiary: #71717a;
+  --color-text-primary: #121317;
+  --color-text-secondary: #4a4d57;
+  --color-text-tertiary: #6e7280;
   --color-text-inverse: #fafafa;
 
-  /* Brand — Helm Blue */
-  --color-brand-50: #eff6ff;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
+  /* Brand — Helm Cobalt. Used for primary actions, focus rings, active nav. */
+  --color-brand-50:  #f0f2ff;
+  --color-brand-100: #e1e5ff;
+  --color-brand-200: #c8cfff;
+  --color-brand-300: #a5b0ff;
+  --color-brand-400: #7e87f7;
+  --color-brand-500: #5a5fee;
+  --color-brand-600: #3b48e0; /* primary surface */
+  --color-brand-700: #2e36c4;
+  --color-brand-800: #2a309e;
+  --color-brand-900: #272d7e;
+  --color-brand-950: #181a4d;
 
-  /* Semantic — device states */
-  --color-status-online: #10b981;
-  --color-status-online-bg: #ecfdf5;
-  --color-status-degraded: #f59e0b;
-  --color-status-degraded-bg: #fffbeb;
-  --color-status-critical: #ef4444;
-  --color-status-critical-bg: #fef2f2;
-  --color-status-offline: #71717a;
-  --color-status-offline-bg: #f4f4f5;
-  --color-status-unknown: #a855f7;
+  /* Semantic — device states. Each gets a 100 (badge/banner bg) on top of
+     the base + bg pair. */
+  --color-status-online:        #0a9d6f;
+  --color-status-online-100:    #d1fae5;
+  --color-status-online-bg:     #ecfdf5;
+  --color-status-degraded:      #d97706;
+  --color-status-degraded-100:  #fef3c7;
+  --color-status-degraded-bg:   #fffbeb;
+  --color-status-critical:      #dc2626;
+  --color-status-critical-100:  #fee2e2;
+  --color-status-critical-bg:   #fef2f2;
+  --color-status-offline:       #6e7280;
+  --color-status-offline-100:   #e3e5eb;
+  --color-status-offline-bg:    #f4f4f5;
+  --color-status-unknown:       #a855f7;
+  --color-status-unknown-100:   #f3e8ff;
 
-  /* Data viz — qualitative */
-  --color-viz-1: #2563eb;
-  --color-viz-2: #16a34a;
-  --color-viz-3: #dc2626;
-  --color-viz-4: #ca8a04;
-  --color-viz-5: #9333ea;
-  --color-viz-6: #0891b2;
+  /* Data viz — tuned palette (not raw named hues). Order matters: pairs
+     near each other should be visually distinct. */
+  --color-viz-1: #3b48e0; /* brand cobalt */
+  --color-viz-2: #0a9d6f; /* online green */
+  --color-viz-3: #dc2626; /* critical red */
+  --color-viz-4: #d97706; /* degraded amber */
+  --color-viz-5: #7c3aed; /* violet */
+  --color-viz-6: #0891b2; /* cyan */
+  --color-viz-7: #db2777; /* magenta */
+  --color-viz-8: #4d7c0f; /* moss */
 
-  /* Metric thresholds */
-  --color-metric-ok: #10b981;
-  --color-metric-warn: #f59e0b;
-  --color-metric-crit: #ef4444;
+  /* Metric thresholds (separate from device-status so they can evolve
+     independently — e.g., orange might shift to amber-100 for low-vis). */
+  --color-metric-ok:   #0a9d6f;
+  --color-metric-warn: #d97706;
+  --color-metric-crit: #dc2626;
+
+  /* Tinted shadows — only useful in light theme; dark theme defines its own. */
+  --color-brand-shadow: rgba(59, 72, 224, 0.28);
+  --color-critical-shadow: rgba(220, 38, 38, 0.28);
 }
 
-/* Dark-mode overrides. Two paths so the user can choose explicitly via
-   <html data-theme='dark'> OR delegate to the OS via 'system'. We keep
-   the tokens DRY by defining them once in a custom property block, then
-   apply the same overrides in both selectors. */
+/* Dark-mode overrides. Two selectors so the user can pick explicitly via
+   <html data-theme='dark'> OR delegate to the OS via 'system'.
+   The token list inside both selectors must stay in sync. */
 
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --color-bg-base: #09090b;
-  --color-bg-surface: #18181b;
-  --color-bg-subtle: #27272a;
-  --color-bg-muted: #3f3f46;
-  --color-border-default: #27272a;
+  --color-bg-base: #0a0a0c;
+  --color-bg-surface: #141417;
+  --color-bg-subtle: #1d1d22;
+  --color-bg-muted: #2a2a31;
+  --color-bg-inverse: #fafafa;
+  --color-border-default: #26262d;
   --color-border-strong: #52525b;
   --color-text-primary: #fafafa;
-  --color-text-secondary: #d4d4d8;
-  --color-text-tertiary: #a1a1aa;
-  /* Critical: text-inverse must invert when the theme inverts, or
-     anything using it (Tooltip, Toast critical, buttons primary text)
-     becomes invisible. */
-  --color-text-inverse: #18181b;
+  --color-text-secondary: #c5c7d0;
+  --color-text-tertiary: #8a8d97;
+  /* text-inverse must invert when the theme inverts, or Tooltip/Toast/
+     primary button text becomes invisible. */
+  --color-text-inverse: #141417;
 
-  --color-brand-600: #3b82f6;
-  /* In light mode --color-brand-50 is a pale tint (#eff6ff) used as a
-     soft background. In dark mode it must become a *dark* tint so text
-     drawn on top (in --color-text-primary, now light) stays readable. */
-  --color-brand-50: #0c1e3a;
+  /* Brand: lift one stop so the primary surface still pops against the
+     darker bg. brand-50 becomes a *dark* tint (text on top is now light). */
+  --color-brand-50:  #161a4d;
+  --color-brand-100: #1e2570;
+  --color-brand-200: #2a3299;
+  --color-brand-300: #4046c0;
+  --color-brand-400: #5a5fee;
+  --color-brand-500: #7079ff;
+  --color-brand-600: #5a5fee; /* primary surface — was 600 in light */
+  --color-brand-700: #4046c0;
+  --color-brand-800: #2a3299;
+  --color-brand-900: #1e2570;
+  --color-brand-950: #161a4d;
 
-  --color-status-online-bg: #022c22;
-  --color-status-degraded-bg: #451a03;
-  --color-status-critical-bg: #450a0a;
-  --color-status-offline-bg: #18181b;
+  --color-status-online-100:    #052e1f;
+  --color-status-online-bg:     #022c22;
+  --color-status-degraded-100:  #3a1d04;
+  --color-status-degraded-bg:   #451a03;
+  --color-status-critical-100:  #3f0a0a;
+  --color-status-critical-bg:   #450a0a;
+  --color-status-offline-100:   #2a2a31;
+  --color-status-offline-bg:    #1d1d22;
+  --color-status-unknown-100:   #2e1147;
+
+  /* Dark-mode shadows: high alpha against near-black, otherwise invisible. */
+  --color-brand-shadow: rgba(90, 95, 238, 0.40);
+  --color-critical-shadow: rgba(220, 38, 38, 0.40);
 }
 
 @media (prefers-color-scheme: dark) {
   [data-theme='system'] {
     color-scheme: dark;
 
-    --color-bg-base: #09090b;
-    --color-bg-surface: #18181b;
-    --color-bg-subtle: #27272a;
-    --color-bg-muted: #3f3f46;
-    --color-border-default: #27272a;
+    --color-bg-base: #0a0a0c;
+    --color-bg-surface: #141417;
+    --color-bg-subtle: #1d1d22;
+    --color-bg-muted: #2a2a31;
+    --color-bg-inverse: #fafafa;
+    --color-border-default: #26262d;
     --color-border-strong: #52525b;
     --color-text-primary: #fafafa;
-    --color-text-secondary: #d4d4d8;
-    --color-text-tertiary: #a1a1aa;
-    --color-text-inverse: #18181b;
+    --color-text-secondary: #c5c7d0;
+    --color-text-tertiary: #8a8d97;
+    --color-text-inverse: #141417;
 
-    --color-brand-600: #3b82f6;
-    --color-brand-50: #0c1e3a;
+    --color-brand-50:  #161a4d;
+    --color-brand-100: #1e2570;
+    --color-brand-200: #2a3299;
+    --color-brand-300: #4046c0;
+    --color-brand-400: #5a5fee;
+    --color-brand-500: #7079ff;
+    --color-brand-600: #5a5fee;
+    --color-brand-700: #4046c0;
+    --color-brand-800: #2a3299;
+    --color-brand-900: #1e2570;
+    --color-brand-950: #161a4d;
 
-    --color-status-online-bg: #022c22;
-    --color-status-degraded-bg: #451a03;
-    --color-status-critical-bg: #450a0a;
-    --color-status-offline-bg: #18181b;
+    --color-status-online-100:    #052e1f;
+    --color-status-online-bg:     #022c22;
+    --color-status-degraded-100:  #3a1d04;
+    --color-status-degraded-bg:   #451a03;
+    --color-status-critical-100:  #3f0a0a;
+    --color-status-critical-bg:   #450a0a;
+    --color-status-offline-100:   #2a2a31;
+    --color-status-offline-bg:    #1d1d22;
+    --color-status-unknown-100:   #2e1147;
+
+    --color-brand-shadow: rgba(90, 95, 238, 0.40);
+    --color-critical-shadow: rgba(220, 38, 38, 0.40);
   }
 }
