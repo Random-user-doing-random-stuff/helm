@@ -7,7 +7,9 @@ use utoipa::{
     Modify, OpenApi,
 };
 
-use crate::api::routes::{alert_rules, alerts, audit, auth, devices, security};
+use crate::api::routes::{
+    alert_rules, alerts, audit, auth, commands, devices, scripts, security, tenants, users,
+};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -26,6 +28,7 @@ use crate::api::routes::{alert_rules, alerts, audit, auth, devices, security};
         devices::issue_command,
         devices::list_commands,
         devices::list_metrics,
+        commands::bulk,
         alerts::list,
         alert_rules::list,
         alert_rules::get_one,
@@ -34,10 +37,23 @@ use crate::api::routes::{alert_rules, alerts, audit, auth, devices, security};
         alert_rules::delete_one,
         alert_rules::set_enabled,
         audit::list,
+        scripts::list,
+        scripts::get_one,
+        scripts::create,
+        scripts::update,
+        scripts::archive,
         security::totp_status,
         security::totp_setup,
         security::totp_enable,
         security::totp_disable,
+        tenants::me,
+        users::list,
+        users::get_one,
+        users::invite,
+        users::set_role,
+        users::deactivate,
+        users::reactivate,
+        users::reset_password,
     ),
     components(schemas(
         auth::LoginReq,
@@ -47,15 +63,25 @@ use crate::api::routes::{alert_rules, alerts, audit, auth, devices, security};
         devices::IssueCommandResp,
         devices::CommandDto,
         devices::MetricsResp,
+        commands::BulkCommandReq,
+        commands::BulkCommandResp,
+        commands::BulkResult,
         alerts::AlertDto,
         alert_rules::AlertRuleDto,
         alert_rules::AlertRuleInput,
         alert_rules::EnabledPatch,
         audit::AuditDto,
+        scripts::ScriptDto,
+        scripts::ScriptInput,
         security::TotpStatus,
         security::TotpSetupResp,
         security::TotpEnableReq,
         security::TotpDisableReq,
+        tenants::TenantDto,
+        users::UserDto,
+        users::InviteReq,
+        users::RolePatch,
+        users::PasswordResetReq,
     )),
     modifiers(&SecurityAddon),
     tags(
@@ -65,6 +91,9 @@ use crate::api::routes::{alert_rules, alerts, audit, auth, devices, security};
         (name = "metrics", description = "Device time-series metrics"),
         (name = "alerts", description = "Firing / resolved alerts"),
         (name = "audit", description = "Append-only audit log"),
+        (name = "scripts", description = "Pre-approved scripts for run_script"),
+        (name = "tenants", description = "Tenant info"),
+        (name = "users", description = "User management within a tenant"),
     )
 )]
 pub struct ApiDoc;

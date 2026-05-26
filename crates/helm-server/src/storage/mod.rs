@@ -6,6 +6,9 @@ pub mod audit;
 pub mod commands;
 pub mod devices;
 pub mod metrics;
+pub mod scripts;
+pub mod tenants;
+pub mod users;
 
 use crate::auth::password;
 use sqlx::postgres::PgPoolOptions;
