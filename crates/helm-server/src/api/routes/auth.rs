@@ -1,5 +1,5 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::auth::{jwt, password};
+use crate::auth::{jwt, password, totp};
 use crate::AppState;
 use axum::{extract::State, routing::post, Json, Router};
 use serde::{Deserialize, Serialize};
@@ -32,6 +32,7 @@ struct UserRow {
     password_hash: String,
     role: String,
     totp_enabled: bool,
+    totp_secret: Option<Vec<u8>>,
 }
 
 /// Exchange email + password (+ optional TOTP) for a short-lived JWT.
@@ -51,7 +52,8 @@ pub async fn login(
     Json(req): Json<LoginReq>,
 ) -> ApiResult<Json<LoginResp>> {
     let user = sqlx::query_as::<_, UserRow>(
-        r#"SELECT id, tenant_id, password_hash, role::text AS role, totp_enabled
+        r#"SELECT id, tenant_id, password_hash, role::text AS role,
+                  totp_enabled, totp_secret
              FROM helm.users
             WHERE email = $1 AND deleted_at IS NULL"#,
     )
@@ -64,8 +66,18 @@ pub async fn login(
         return Err(ApiError::Unauthorized);
     }
 
-    if user.totp_enabled && req.totp_code.is_none() {
-        return Err(ApiError::BadRequest("totp_code required".into()));
+    if user.totp_enabled {
+        let code = req.totp_code.as_deref().ok_or_else(|| {
+            ApiError::BadRequest("totp_code required".into())
+        })?;
+        let secret = user.totp_secret.as_deref().ok_or_else(|| {
+            ApiError::Internal(anyhow::anyhow!(
+                "user has totp_enabled but no secret stored"
+            ))
+        })?;
+        if !totp::verify(secret, code) {
+            return Err(ApiError::Unauthorized);
+        }
     }
 
     let ttl = 3600;

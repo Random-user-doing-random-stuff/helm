@@ -11,6 +11,9 @@ pub struct CommandHistoryRow {
     pub exit_code: Option<i32>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub completed_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub stdout: Option<String>,
+    pub stderr: Option<String>,
+    pub error_message: Option<String>,
 }
 
 pub async fn history_for_device(
@@ -21,7 +24,8 @@ pub async fn history_for_device(
 ) -> sqlx::Result<Vec<CommandHistoryRow>> {
     sqlx::query_as::<_, CommandHistoryRow>(
         r#"SELECT id, kind::text AS kind, status::text AS status,
-                  exit_code, created_at, completed_at
+                  exit_code, created_at, completed_at,
+                  stdout, stderr, error_message
              FROM helm.commands
             WHERE tenant_id = $1 AND device_id = $2
             ORDER BY created_at DESC

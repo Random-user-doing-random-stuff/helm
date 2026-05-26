@@ -7,7 +7,7 @@ use utoipa::{
     Modify, OpenApi,
 };
 
-use crate::api::routes::{alerts, audit, auth, devices};
+use crate::api::routes::{alert_rules, alerts, audit, auth, devices, security};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -27,7 +27,17 @@ use crate::api::routes::{alerts, audit, auth, devices};
         devices::list_commands,
         devices::list_metrics,
         alerts::list,
+        alert_rules::list,
+        alert_rules::get_one,
+        alert_rules::create,
+        alert_rules::update,
+        alert_rules::delete_one,
+        alert_rules::set_enabled,
         audit::list,
+        security::totp_status,
+        security::totp_setup,
+        security::totp_enable,
+        security::totp_disable,
     ),
     components(schemas(
         auth::LoginReq,
@@ -38,7 +48,14 @@ use crate::api::routes::{alerts, audit, auth, devices};
         devices::CommandDto,
         devices::MetricsResp,
         alerts::AlertDto,
+        alert_rules::AlertRuleDto,
+        alert_rules::AlertRuleInput,
+        alert_rules::EnabledPatch,
         audit::AuditDto,
+        security::TotpStatus,
+        security::TotpSetupResp,
+        security::TotpEnableReq,
+        security::TotpDisableReq,
     )),
     modifiers(&SecurityAddon),
     tags(

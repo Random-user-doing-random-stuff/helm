@@ -272,6 +272,13 @@ pub struct CommandDto {
     pub exit_code: Option<i32>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub completed_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// Captured stdout (terminal state only). May be `null` while the
+    /// command is still pending/running, or if the agent produced no output.
+    pub stdout: Option<String>,
+    /// Captured stderr (terminal state only).
+    pub stderr: Option<String>,
+    /// Failure reason populated by the agent / server for `failed` commands.
+    pub error_message: Option<String>,
 }
 
 /// Recent command history (most-recent first, capped at 100).
@@ -298,6 +305,9 @@ pub async fn list_commands(
                 exit_code: r.exit_code,
                 created_at: r.created_at,
                 completed_at: r.completed_at,
+                stdout: r.stdout,
+                stderr: r.stderr,
+                error_message: r.error_message,
             })
             .collect(),
     ))
