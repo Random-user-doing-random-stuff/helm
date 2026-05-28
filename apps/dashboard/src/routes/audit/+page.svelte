@@ -15,19 +15,43 @@
   let loading = $state(true);
   let error = $state<string | null>(null);
   let query = $state('');
+  /** Current page-size cap. Bumps by `PAGE_STEP` each time the user clicks
+   *  "Load more". Smaller chunks = faster first paint on a busy tenant. */
+  let pageSize = $state(100);
+  const PAGE_STEP = 100;
+  let loadingMore = $state(false);
 
   type Tab = 'all' | 'mut' | 'auth';
   let tab = $state<Tab>('all');
 
-  onMount(async () => {
+  async function refresh(targetSize: number) {
     try {
-      entries = await helm.listAudit();
+      entries = await helm.listAudit(targetSize);
+      pageSize = targetSize;
     } catch (e) {
       error = (e as Error).message;
-    } finally {
-      loading = false;
     }
+  }
+
+  onMount(async () => {
+    await refresh(pageSize);
+    loading = false;
   });
+
+  async function loadMore() {
+    if (loadingMore) return;
+    loadingMore = true;
+    try {
+      await refresh(pageSize + PAGE_STEP);
+    } finally {
+      loadingMore = false;
+    }
+  }
+
+  /** The server returns at most `pageSize` rows. If it returned exactly
+   *  that many, there might be more — show the load-more button. If it
+   *  returned fewer, we've hit the end. */
+  const maybeMore = $derived(entries.length === pageSize);
 
   // Derive a cartography "verb" from the server's `action` string. Verbs
   // are 3–4 char mono codes — EXEC / AUTH / MUT / VIEW / ALERT — that
@@ -122,7 +146,10 @@
 </script>
 
 <!-- ── [03.A] Vitals ─────────────────────────────────────────────── -->
-<Divider stamp="[03.A]" label="APPEND-ONLY · LAST 24H" />
+<Divider
+  stamp="[03.A]"
+  label={entries.length === 0 ? 'APPEND-ONLY · AWAITING…' : `APPEND-ONLY · LATEST N=${entries.length}`}
+/>
 <div class="vitals stagger">
   <Vital label="ENTRIES"  value={entries.length} sub="last 24h"  tone="ok"   index="01" />
   <Vital label="DISTINCT" value={stats.distinct} sub="actors"    tone="ok"   index="02" />
@@ -184,28 +211,45 @@
       : 'Loosen the filter or pick a different tab.'}
   />
 {:else}
-  <div class="frame">
-    <div class="thead">
-      <span class="th">Time</span>
-      <span class="th">Actor</span>
-      <span class="th">Verb</span>
-      <span class="th">Target</span>
-      <span class="th">Operation</span>
-      <span class="th th-r">Result</span>
+  <!-- ARIA grid — see fleet table for the same pattern. SR users hear
+       "row 14, column 3 (Verb), DISP" instead of an isolated value. -->
+  <div
+    class="frame"
+    role="grid"
+    aria-label="Audit log"
+    aria-rowcount={filtered.length + 1}
+    aria-colcount={6}
+  >
+    <div class="thead" role="row" aria-rowindex={1}>
+      <span class="th" role="columnheader" aria-colindex={1}>Time</span>
+      <span class="th" role="columnheader" aria-colindex={2}>Actor</span>
+      <span class="th" role="columnheader" aria-colindex={3}>Verb</span>
+      <span class="th" role="columnheader" aria-colindex={4}>Target</span>
+      <span class="th" role="columnheader" aria-colindex={5}>Operation</span>
+      <span class="th th-r" role="columnheader" aria-colindex={6}>Result</span>
     </div>
     {#each filtered as e, i (e.id)}
       {@const v = verbOf(e.action)}
       {@const isLast = i === filtered.length - 1}
-      <div class="row mono" data-last={isLast}>
-        <span class="td-time">{fmtTime(e.created_at)}</span>
-        <span class="td-actor">{e.actor_user_id?.slice(0, 8) ?? 'system'}</span>
-        <span class="td-verb" style:color={verbColor(v)}>{v}</span>
-        <span class="td-target">{targetCell(e)}</span>
-        <span class="td-op">{opCell(e)}</span>
-        <span class="td-r">ok</span>
+      <div class="row mono" role="row" aria-rowindex={i + 2} data-last={isLast}>
+        <span class="td-time"   role="gridcell" aria-colindex={1}>{fmtTime(e.created_at)}</span>
+        <span class="td-actor"  role="gridcell" aria-colindex={2}>{e.actor_user_id?.slice(0, 8) ?? 'system'}</span>
+        <span class="td-verb"   role="gridcell" aria-colindex={3} style:color={verbColor(v)}>{v}</span>
+        <span class="td-target" role="gridcell" aria-colindex={4}>{targetCell(e)}</span>
+        <span class="td-op"     role="gridcell" aria-colindex={5}>{opCell(e)}</span>
+        <span class="td-r"      role="gridcell" aria-colindex={6}>ok</span>
       </div>
     {/each}
   </div>
+  {#if maybeMore}
+    <!-- Server returned exactly `pageSize` rows, so there might be more.
+         Bumps the request limit by PAGE_STEP and refetches. -->
+    <div class="loadmore">
+      <Button variant="secondary" size="sm" loading={loadingMore} onclick={loadMore}>
+        Load {PAGE_STEP} more
+      </Button>
+    </div>
+  {/if}
 {/if}
 
 <style>
@@ -265,6 +309,12 @@
   .td-target { color: var(--fg); }
   .td-op     { color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .td-r      { text-align: right; color: var(--ok); }
+
+  .loadmore {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--s-5);
+  }
 
   .error-banner {
     padding: var(--s-6);

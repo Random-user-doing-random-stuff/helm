@@ -42,12 +42,18 @@
 
   // Density: per-browser. Mirrors body[data-density] and persists in
   // localStorage so the next reload preserves the choice.
-  let density = $state<'default' | 'compact'>(
+  let density = $state<'regular' | 'compact'>(
     typeof document !== 'undefined'
-      ? ((document.body.getAttribute('data-density') as 'default' | 'compact') ?? 'default')
-      : 'default'
+      ? (() => {
+          // Tolerate the legacy 'default' value persisted from before the
+          // rename so a returning user with localStorage doesn't get
+          // stuck in a non-matching state.
+          const v = document.body.getAttribute('data-density');
+          return v === 'compact' ? 'compact' : 'regular';
+        })()
+      : 'regular'
   );
-  function setDensity(d: 'default' | 'compact') {
+  function setDensity(d: 'regular' | 'compact') {
     density = d;
     if (typeof document !== 'undefined') {
       document.body.setAttribute('data-density', d);
@@ -179,7 +185,7 @@
           { value: 'default', label: 'regular' },
           { value: 'compact', label: 'compact' }
         ]}
-        onchange={(v) => setDensity(v as 'default' | 'compact')}
+        onchange={(v) => setDensity(v as 'regular' | 'compact')}
       />
     </div>
 

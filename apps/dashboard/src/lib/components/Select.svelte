@@ -226,12 +226,18 @@
     border-color: var(--line-3);
     background: var(--bg-1);
   }
-  .control[data-open='true'],
-  .control:focus-visible {
-    outline: none;
+  .control[data-open='true'] {
     border-color: var(--accent);
     background: var(--bg-1);
     box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  /* Focus indicator uses `outline` so it isn't clipped by parent
+     overflow contexts (e.g. inside scrolling drawers or sticky
+     filter bars). The accent box-shadow still appears when the
+     dropdown is open. */
+  .control:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .control[data-placeholder='true'] .value { color: var(--fg-3); }
   .control:disabled,

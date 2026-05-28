@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation';
   import { helm, type Device, type CommandKind } from '$lib/api/client';
   import { live } from '$lib/stores/live.svelte';
+  import { fleet } from '$lib/stores/fleet.svelte';
   import { toast } from '$lib/stores/toast.svelte';
   import Divider from '$lib/components/Divider.svelte';
   import Vital from '$lib/components/Vital.svelte';
@@ -21,9 +22,15 @@
     Server, Search, Plus, Download, ChevronRight, X, AlertTriangle, ArrowRight
   } from '@lucide/svelte';
 
-  let devices = $state<Device[]>([]);
-  let loading = $state(true);
-  let error = $state<string | null>(null);
+  // Devices come from the shared `fleet` store — the global +layout
+  // already refreshed it on auth, so navigating back to the fleet page
+  // doesn't re-fetch (cache hits the in-memory snapshot). The store
+  // also holds the live-WS-merged status that the MissionStrip uses,
+  // so the page and the chrome agree on the count without a second
+  // pass.
+  const devices = $derived(fleet.devices);
+  const loading = $derived(fleet.loading && fleet.devices.length === 0);
+  const error = $derived(fleet.error);
 
   let query = $state('');
   // Cartography uses a five-state filter pill row: ALL / OK / DEG / CRIT / UNK.
@@ -41,14 +48,12 @@
   let bulkBusy = $state(false);
   let bulkConfirm = $state(false);
 
-  onMount(async () => {
-    try {
-      devices = await helm.listDevices();
-    } catch (e) {
-      error = (e as Error).message;
-    } finally {
-      loading = false;
-    }
+  // Force a refresh on direct page-load (or after the user came back
+  // from a long tab idle and the data might be stale). If the store is
+  // empty we trigger it; if it already has data the layout's auth
+  // effect handled it.
+  onMount(() => {
+    if (fleet.devices.length === 0 && !fleet.loading) fleet.refresh();
   });
 
   // ─────────────────────────────────────────────────────────────────

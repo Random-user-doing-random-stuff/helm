@@ -193,11 +193,11 @@
     <span class="num sub">{alerts.length === 0 ? 'history is empty' : 'try widening the severity filter'}</span>
   </div>
 {:else}
-  <div class="frame">
+  <ul class="frame" aria-label="Alerts">
     {#each filtered as a, i (a.id)}
       {@const sev = cartoSev(a.severity)}
       {@const isLast = i === filtered.length - 1}
-      <div class="row" data-last={isLast}>
+      <li class="row" data-last={isLast} aria-label={`${sevLabel(sev)} · ${a.title} · ${timeAgo(a.fired_at)}`}>
         {#if sev === 'crit'}
           <span class="row-bar" aria-hidden="true" style:background={sevColor(sev)}></span>
         {/if}
@@ -241,9 +241,9 @@
             </Button>
           {/if}
         </div>
-      </div>
+      </li>
     {/each}
-  </div>
+  </ul>
 {/if}
 
 <style>
@@ -285,7 +285,13 @@
   .link-rules:hover { background: var(--accent); color: var(--accent-fg); text-decoration: none; }
 
   /* ── Frame / row ───────────────────────────────────────────── */
-  .frame { border: 1px solid var(--line); }
+  .frame {
+    border: 1px solid var(--line);
+    /* Resets so a real <ul> looks like the previous div-frame. */
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
   .row {
     display: grid;
     grid-template-columns: auto 1fr auto auto;
