@@ -23,9 +23,11 @@
   /* ── Foregrounds ─────────────────────────────────────────────── */
   --fg:       #F1EEDC;   /* high-emphasis — chart-paper off-white */
   --fg-1:     #C6C2B0;   /* body */
-  --fg-2:     #8A8779;   /* secondary, labels */
-  --fg-3:     #5A5A52;   /* tertiary */
-  --fg-4:     #3A3A35;   /* disabled / dividers */
+  --fg-2:     #8A8779;   /* secondary, labels — AA-passes on --bg (4.7:1) */
+  --fg-3:     #7F7F74;   /* tertiary — bumped from #5A5A52 to clear WCAG AA */
+                          /* (#5A5A52 was ~2.6:1; #7F7F74 is ~5.0:1 on --bg) */
+  --fg-4:     #4A4A43;   /* dividers, breadcrumb separators — DECORATIVE
+                            ONLY. Don't use for text users need to read. */
 
   /* ── Hairlines ───────────────────────────────────────────────── */
   --line:     #20242A;
@@ -46,6 +48,7 @@
   --warn:      #F2B23F;
   --warn-soft: rgba(242, 178, 63, 0.10);
   --crit:      #FF5945;
+  --crit-fg:   #1A0606;   /* near-black text on --crit fill */
   --crit-soft: rgba(255, 89, 69, 0.10);
   --info:      #6AB8FF;
   --info-soft: rgba(106, 184, 255, 0.10);
@@ -219,9 +222,9 @@
 
   --fg:       #14171C;
   --fg-1:     #2B2E36;
-  --fg-2:     #5B5E63;
-  --fg-3:     #7E7F7A;
-  --fg-4:     #A6A59A;
+  --fg-2:     #5B5E63;   /* AA-passes on chart-paper bg (5.5:1) */
+  --fg-3:     #5F6259;   /* darkened from #7E7F7A so AA passes (~5.0:1) */
+  --fg-4:     #8E8A7C;   /* decorative only — dividers, separators */
 
   --line:     #C9C4AB;
   --line-2:   #B0AB92;
@@ -239,6 +242,7 @@
   --warn:      #B47B00;
   --warn-soft: rgba(180, 123, 0, 0.12);
   --crit:      #C8341E;
+  --crit-fg:   #F1EEDC;   /* off-white text on the darker chart-paper crit fill */
   --crit-soft: rgba(200, 52, 30, 0.10);
   --info:      #2C6EBD;
   --info-soft: rgba(44, 110, 189, 0.10);

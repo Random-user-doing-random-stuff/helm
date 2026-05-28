@@ -21,13 +21,16 @@
 </div>
 
 <style>
+  /* Cartography toast — hairline panel, sharp corners, tone-tinted bg.
+     The whole panel takes the tone (no thick left bar): tone-bg +
+     matching hairline border + tone-coloured icon glyph. */
   .region {
     position: fixed;
-    top: var(--space-4);
-    right: var(--space-4);
+    top: calc(var(--mission-h) + var(--s-5));
+    right: var(--s-5);
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--s-3);
     z-index: var(--z-toast);
     pointer-events: none;
     max-width: 360px;
@@ -35,50 +38,50 @@
   .toast {
     display: flex;
     align-items: flex-start;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-    background: var(--color-bg-surface);
-    border: var(--border-width) solid var(--color-border-default);
-    border-left-width: 3px;
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-md);
+    gap: var(--s-4);
+    padding: var(--s-4) var(--s-5);
+    background: var(--bg-1);
+    border: 1px solid var(--line-3);
+    border-radius: var(--r-1);
+    box-shadow: var(--shadow-pop);
     pointer-events: auto;
-    animation: slide-in var(--duration-base) var(--ease-out);
+    animation: helm-slide-up var(--d-base) var(--ease-out);
   }
-  @keyframes slide-in { from { transform: translateX(10px); opacity: 0 } to { transform: none; opacity: 1 } }
 
-  .toast[data-kind='info']     { border-left-color: var(--color-brand-600); }
-  .toast[data-kind='success']  { border-left-color: var(--color-status-online); }
-  .toast[data-kind='warn']     { border-left-color: var(--color-status-degraded); }
+  .toast[data-kind='info']     { background: var(--info-soft); border-color: rgba(106, 184, 255, 0.40); }
+  .toast[data-kind='success']  { background: var(--ok-soft);   border-color: rgba(108, 227, 168, 0.40); }
+  .toast[data-kind='warn']     { background: var(--warn-soft); border-color: rgba(242, 178, 63, 0.40); }
   .toast[data-kind='error'],
-  .toast[data-kind='critical'] { border-left-color: var(--color-status-critical); }
-  .toast[data-kind='critical'] {
-    border-left-width: 4px;
-    background: var(--color-status-critical-bg);
-  }
+  .toast[data-kind='critical'] { background: var(--crit-soft); border-color: rgba(255, 89, 69, 0.40); }
 
   .text { flex: 1; min-width: 0; }
   strong {
     display: block;
-    color: var(--color-text-primary);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
+    color: var(--fg);
+    font-family: var(--f-sans);
+    font-size: var(--t-base);
+    font-weight: var(--weight-medium);
   }
   p {
-    margin: var(--space-1) 0 0;
-    color: var(--color-text-secondary);
-    font-size: var(--text-xs);
+    margin: var(--s-2) 0 0;
+    color: var(--fg-1);
+    font-size: var(--t-sm);
+    line-height: 1.4;
   }
   .close {
     appearance: none;
     background: transparent;
     border: none;
     cursor: pointer;
-    color: var(--color-text-tertiary);
-    padding: 0 var(--space-1);
-    font-size: var(--text-sm);
+    color: var(--fg-3);
+    padding: 0 var(--s-2);
+    font-family: var(--f-mono);
+    font-size: 13px;
+    line-height: 1;
+    border-radius: var(--r-1);
+    transition: color var(--d-fast) var(--ease-out);
   }
-  .close:hover { color: var(--color-text-primary); }
+  .close:hover { color: var(--fg); }
 
   @media (prefers-reduced-motion: reduce) {
     .toast { animation: none; }

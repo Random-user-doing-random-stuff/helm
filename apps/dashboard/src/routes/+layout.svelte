@@ -8,54 +8,108 @@
   import { theme } from '$lib/stores/theme.svelte';
   import { accent } from '$lib/stores/accent.svelte';
   import { tenant } from '$lib/stores/tenant.svelte';
+  import { fleet } from '$lib/stores/fleet.svelte';
   import ToastContainer from '$lib/components/ToastContainer.svelte';
   import Icon from '$lib/components/Icon.svelte';
   import HelmGlyph from '$lib/components/HelmGlyph.svelte';
-  import { LayoutGrid, Siren, ScrollText, Compass, Settings2 } from '@lucide/svelte';
+  import Kbd from '$lib/components/Kbd.svelte';
+  import CommandPalette from '$lib/components/CommandPalette.svelte';
+  import {
+    LayoutGrid, Siren, ScrollText, Compass, Settings2,
+    Search, Bell, User, LogOut
+  } from '@lucide/svelte';
 
   let { children } = $props();
 
   let clockId: ReturnType<typeof setInterval> | null = null;
   let nowUtc = $state(utcStamp());
+  let cmdOpen = $state(false);
 
   onMount(() => {
+    // Touch the theme + accent stores so their constructors run on the
+    // client and persist their initial reads back to <html>. The auth
+    // gate effect below owns live.start() + tenant.refresh() — keeping
+    // it all in one place stops races / double-starts.
     void theme.current;
     void accent.current;
-    if (auth.isAuthenticated) {
-      live.start();
-      tenant.refresh();
-    }
     clockId = setInterval(() => (nowUtc = utcStamp()), 1000);
+
+    // Global ⌘K / Ctrl+K to open the command palette.
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        cmdOpen = !cmdOpen;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   });
   onDestroy(() => {
     live.stop();
     if (clockId) clearInterval(clockId);
   });
 
+  function signOut() {
+    auth.setToken(null);
+    goto('/login');
+  }
+
+  // Map a breadcrumb segment back to a clickable URL. Tenant slug
+  // → root /, every other crumb → /<segment> (the only exception is the
+  // device-detail page where we drop the "device" tail since there's no
+  // /devices index page worth linking to).
+  function crumbHref(crumb: string, i: number): string | null {
+    if (i === 0) return '/'; // tenant slug → fleet
+    if (crumb === 'fleet') return '/';
+    if (crumb === 'alerts') return '/alerts';
+    if (crumb === 'audit') return '/audit';
+    if (crumb === 'system') return '/dev/gallery';
+    if (crumb === 'settings') return '/settings';
+    // Settings sub-pages — link to themselves.
+    if (['security', 'users', 'scripts', 'tenants'].includes(crumb)) {
+      return `/settings/${crumb}`;
+    }
+    if (crumb === 'device') return null; // current-device, not navigable
+    return null;
+  }
+
   // ─────────────────────────────────────────────────────────────────
-  // Global auth gate. Two halves: a $effect that fires `goto(/login)`
-  // and a template gate that suppresses the chrome until we know we're
-  // authenticated. The template gate prevents the brief flash of the
-  // protected shell before the redirect fires.
-  // Also refreshes the tenant when the token appears.
+  // Auth gate.
+  //
+  // Effect 1 — redirect-only. Depends ONLY on path + auth.isAuthenticated.
+  // No reads of tenant state, so a failed tenant fetch can't trigger
+  // a re-run (which would re-fire the redirect / re-fire refresh and
+  // loop). The template also guards on `auth.isAuthenticated` so the
+  // chrome doesn't flash before the redirect lands.
+  //
+  // Effect 2 — token transitions. Fires only when `auth.token` itself
+  // changes (login → start live + refresh tenant; logout → stop live +
+  // clear tenant). Reading `auth.token` directly (not via the
+  // `isAuthenticated` getter) gives a single tracked dep.
   // ─────────────────────────────────────────────────────────────────
   $effect(() => {
     const path = $page.url.pathname;
     if (path.startsWith('/login')) return;
-    if (auth.isAuthenticated) {
-      // Side-effect: ensure live stream + tenant are loaded post-login.
-      live.start();
-      if (!tenant.current && !tenant.loading) tenant.refresh();
-      return;
-    }
+    if (auth.isAuthenticated) return;
     const next = encodeURIComponent(path + $page.url.search);
     goto(`/login?next=${next}`, { replaceState: true });
   });
 
-  // When the token is cleared (sign-out), clear the tenant so the next
-  // login refetches fresh.
   $effect(() => {
-    if (!auth.isAuthenticated) tenant.clear();
+    const t = auth.token; // single dep
+    if (t) {
+      live.start();
+      // Fire-and-forget; each store handles its own loading + error, and
+      // a failure (e.g. revoked token) bubbles through the api client's
+      // 401 hook which clears the token, which fires THIS effect again
+      // with t=null — landing in the else branch and stopping the loop.
+      tenant.refresh();
+      fleet.refresh();
+    } else {
+      live.stop();
+      tenant.clear();
+      fleet.clear();
+    }
   });
 
   // ─────────────────────────────────────────────────────────────────
@@ -112,30 +166,13 @@
   }
 
   // ─────────────────────────────────────────────────────────────────
-  // MissionStrip — pixel cells, one per live device. When no live data
-  // has arrived yet we render an empty strip (just the label + counts
-  // at 0) rather than fake cells. Real state only.
+  // MissionStrip + StatusBar both read straight off the fleet store —
+  // which hydrates from /devices on auth then merges WS overrides, so
+  // there's always real state to show (instead of waiting for the next
+  // WS status change event, which only fires on TRANSITIONS).
   // ─────────────────────────────────────────────────────────────────
-  type CellStatus = 'ok' | 'warn' | 'crit' | 'unk';
-
-  const missionCells = $derived.by<{ id: string; status: CellStatus }[]>(() => {
-    const ids = Object.keys(live.statuses);
-    return ids.map((id) => {
-      const s = live.statuses[id] ?? 'offline';
-      const status: CellStatus =
-        s === 'online' ? 'ok' :
-        s === 'degraded' ? 'warn' :
-        s === 'critical' || s === 'offline' ? 'crit' :
-        'unk';
-      return { id, status };
-    });
-  });
-
-  const cellCounts = $derived.by(() => {
-    const c = { ok: 0, warn: 0, crit: 0, unk: 0 };
-    for (const x of missionCells) c[x.status]++;
-    return c;
-  });
+  const missionCells = $derived(fleet.cells);
+  const cellCounts   = $derived(fleet.counts);
 
   // ─────────────────────────────────────────────────────────────────
   // StatusBar real data. `lat` = seconds since the last live event;
@@ -166,6 +203,11 @@
     {@render children()}
   </main>
 {:else if auth.isAuthenticated}
+  <!-- Skip link — visually hidden until keyboard-focused, lets users skip
+       past the rail / mission strip / topbar in one keystroke. Anchors
+       on the <main id="main-content"> below. -->
+  <a class="skip" href="#main-content">Skip to main content</a>
+
   <div class="app">
     <!-- ── Rail ─────────────────────────────────────────────────── -->
     <aside class="rail" aria-label="Primary navigation">
@@ -207,11 +249,12 @@
             <span class="mission-empty stamp">awaiting telemetry…</span>
           {:else}
             {#each missionCells as c (c.id)}
+              {@const word = c.status === 'ok' ? 'online' : c.status === 'warn' ? 'degraded' : c.status === 'crit' ? 'critical' : 'unknown'}
               <button
                 class="mc"
                 data-status={c.status}
-                title="{c.id.slice(0, 8)} · {c.status}"
-                aria-label={`device ${c.id.slice(0, 8)} ${c.status}`}
+                title="{c.hostname} · {word}"
+                aria-label={`device ${c.hostname} status ${word}`}
                 onclick={() => navigate(`/devices/${c.id}`)}
               ></button>
             {/each}
@@ -221,7 +264,7 @@
           <span><span class="cdot" style="background: var(--ok);"></span> {cellCounts.ok} OK</span>
           <span><span class="cdot" style="background: var(--warn);"></span> {cellCounts.warn} DEG</span>
           <span><span class="cdot" style="background: var(--crit);"></span> {cellCounts.crit} CRIT</span>
-          <span style="color: var(--fg-3);">N=<span style="color: var(--fg);">{missionCells.length}</span></span>
+          <span style="color: var(--fg-3);">N=<span style="color: var(--fg);">{cellCounts.total}</span></span>
         </div>
       </div>
 
@@ -231,20 +274,61 @@
           <div class="topbar-crumbs">
             <span class="stamp">[{meta.stamp}]</span>
             {#each crumbs as c, i (i)}
-              <span class="stamp" style="color: var(--fg-2);">{c}</span>
+              {@const href = crumbHref(c, i)}
+              {#if href}
+                <a class="stamp crumb crumb-link" href={href}>{c}</a>
+              {:else}
+                <span class="stamp crumb">{c}</span>
+              {/if}
               {#if i < crumbs.length - 1}
-                <span class="stamp" style="color: var(--fg-4);">/</span>
+                <span class="stamp crumb-sep">/</span>
               {/if}
             {/each}
-            <span class="stamp" style="color: var(--fg-4);">·</span>
+            <span class="stamp crumb-sep">·</span>
             <span class="stamp" style="color: var(--fg-2);">{nowUtc}</span>
           </div>
           <h1 class="h-1 topbar-title">{meta.title}</h1>
         </div>
+
+        <!-- Right-side actions: command-palette launcher, alert bell with
+             unseen-count dot, account, sign-out. The launcher button is a
+             non-form-control trigger that opens the same palette ⌘K does. -->
+        <div class="topbar-actions">
+          <button
+            type="button"
+            class="cmd-launcher"
+            aria-label="Open command palette"
+            onclick={() => (cmdOpen = true)}
+          >
+            <Icon icon={Search} size="xs" />
+            <span>Search</span>
+            <span class="cmd-kbd"><Kbd>⌘</Kbd><Kbd>K</Kbd></span>
+          </button>
+
+          <a class="iconbtn" href="/alerts" aria-label="Alerts" title="Alerts">
+            <Icon icon={Bell} size="sm" />
+            {#if cellCounts.crit > 0}<span class="iconbtn-dot" aria-hidden="true"></span>{/if}
+          </a>
+
+          <a class="iconbtn" href="/settings" aria-label="Account" title="Account">
+            <Icon icon={User} size="sm" />
+          </a>
+
+          <button
+            type="button"
+            class="signout"
+            aria-label="Sign out"
+            title="Sign out"
+            onclick={signOut}
+          >
+            <Icon icon={LogOut} size="xs" />
+            <span>Sign out</span>
+          </button>
+        </div>
       </header>
 
       <!-- ── Page content ───────────────────────────────────────── -->
-      <main class="page">
+      <main id="main-content" class="page" tabindex="-1">
         {@render children()}
       </main>
 
@@ -260,7 +344,7 @@
           <span class="sep">/</span>
           <span>PLAN:{tenant.current.plan.toUpperCase()}</span>
           <span class="sep">/</span>
-          <span>NODES:<span style="color: var(--fg-1);">{cellCounts.ok}/{missionCells.length}</span></span>
+          <span>NODES:<span style="color: var(--fg-1);">{cellCounts.ok}/{cellCounts.total}</span></span>
         {/if}
         <span class="grow"></span>
         <span>
@@ -278,6 +362,8 @@
     </div>
   </div>
 {/if}
+
+<CommandPalette bind:open={cmdOpen} />
 
 <ToastContainer />
 
@@ -356,8 +442,11 @@
     color: var(--fg);
   }
   .rail-active-bar {
+    /* Inside the item, anchored to the left edge — looks correct on
+       both dark and chart-paper themes (the old `left: -7px` bled into
+       the bg-grid backdrop on light). */
     position: absolute;
-    left: -7px;
+    left: 0;
     top: 6px;
     bottom: 6px;
     width: 2px;
@@ -422,10 +511,25 @@
     transition: transform var(--d-fast) var(--ease-out);
   }
   .mc:hover { transform: scaleY(1.4); }
+  .mc:focus-visible {
+    transform: scaleY(1.6);
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+  }
   .mc[data-status='ok']   { background: var(--ok); }
-  .mc[data-status='warn'] { background: var(--warn); animation: helm-blink 3s var(--ease-in-out) infinite; }
-  .mc[data-status='crit'] { background: var(--crit); animation: helm-blink 1.4s var(--ease-in-out) infinite; }
+  .mc[data-status='warn'] { background: var(--warn); }
+  /* Crit gets a slower 2s blink to be noticeable at fleet-overview
+     distance without being distracting at the operator's desk. Warn
+     no longer blinks — the colour is enough. Both gated on
+     prefers-reduced-motion. */
+  .mc[data-status='crit'] {
+    background: var(--crit);
+    animation: helm-blink 2s var(--ease-in-out) infinite;
+  }
   .mc[data-status='unk']  { background: var(--neu); opacity: 0.5; }
+  @media (prefers-reduced-motion: reduce) {
+    .mc[data-status='crit'] { animation: none; }
+  }
 
   .mission-counts {
     display: flex;
@@ -451,6 +555,7 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 18px;
+    flex-wrap: wrap;
   }
   .topbar-text { min-width: 0; }
   .topbar-crumbs {
@@ -460,9 +565,111 @@
     margin-bottom: 6px;
     flex-wrap: wrap;
   }
+  .crumb { color: var(--fg-2); }
+  .crumb-link {
+    color: var(--fg-2);
+    text-decoration: none;
+    transition: color var(--d-fast) var(--ease-out);
+  }
+  .crumb-link:hover { color: var(--accent); text-decoration: none; }
+  .crumb-sep { color: var(--fg-4); }
   .topbar-title {
     font-size: var(--t-3xl);
     letter-spacing: -0.025em;
+  }
+
+  /* Right-side actions */
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+  .cmd-launcher {
+    height: 30px;
+    padding: 0 10px;
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: var(--r-1);
+    cursor: pointer;
+    color: var(--fg-2);
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: var(--tr-wide);
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    transition: background var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+  }
+  .cmd-launcher:hover {
+    background: var(--bg-1);
+    border-color: var(--line-2);
+    color: var(--fg);
+  }
+  .cmd-kbd { display: inline-flex; gap: 3px; }
+  /* Below ~900 px the topbar gets crowded; collapse the launcher to
+     icon-only so the bell + account + sign-out actions still fit on
+     one row. ⌘K still opens it. */
+  @media (max-width: 900px) {
+    .cmd-launcher span { display: none; }
+    .cmd-launcher { padding: 0 var(--s-4); }
+  }
+
+  /* IconButton variants — small hairline square */
+  .iconbtn {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--r-1);
+    cursor: pointer;
+    color: var(--fg-1);
+    display: grid;
+    place-items: center;
+    text-decoration: none;
+    transition: background var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+  }
+  .iconbtn:hover {
+    background: var(--bg-1);
+    border-color: var(--line-2);
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .iconbtn-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    background: var(--crit);
+    border-radius: 50%;
+  }
+
+  /* Sign-out — visually-distinct mono stamp button (matches Button stamp
+     variant but inline so we don't have to wire a click handler through
+     a generic button just to call signOut). */
+  .signout {
+    height: 30px;
+    padding: 0 10px;
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: var(--r-1);
+    cursor: pointer;
+    color: var(--fg-2);
+    font-family: var(--f-mono);
+    font-size: 11px;
+    letter-spacing: var(--tr-wider);
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+  }
+  .signout:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
   /* ── Page wrapper ─────────────────────────────────────────── */
@@ -491,4 +698,27 @@
   .statusbar .grow { flex: 1; }
 
   main.bare { padding: 0; }
+
+  /* Skip link — hidden until keyboard focus reveals it at the top-left,
+     over everything else. Click / Enter jumps focus past the rail and
+     into the page <main>. */
+  .skip {
+    position: fixed;
+    top: var(--s-4);
+    left: var(--s-4);
+    z-index: var(--z-tooltip);
+    padding: var(--s-3) var(--s-5);
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-family: var(--f-mono);
+    font-size: var(--t-sm);
+    font-weight: var(--weight-medium);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-wide);
+    text-decoration: none;
+    border-radius: var(--r-1);
+    transform: translateY(-200%);
+    transition: transform var(--d-fast) var(--ease-out);
+  }
+  .skip:focus { transform: translateY(0); }
 </style>

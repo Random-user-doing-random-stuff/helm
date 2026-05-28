@@ -45,6 +45,23 @@
   let dropdownEl = $state<HTMLUListElement | undefined>(undefined);
   const listboxId = $derived(`select-listbox-${Math.random().toString(36).slice(2, 8)}`);
 
+  // Auto-flip placement. When the control sits near the viewport bottom
+  // (e.g. inside the floating dispatch bar on the fleet page), the menu
+  // would render off-screen. Measure on open + on each option-count
+  // change and pick top vs bottom — whichever has more space.
+  let placement = $state<'bottom' | 'top'>('bottom');
+  $effect(() => {
+    if (!open || !wrap) return;
+    // Reserve ~12 px gutter beyond the menu so the shadow doesn't kiss
+    // the viewport edge. Using a clamped estimate of the menu height
+    // (max 280 — same as the dropdown's CSS max-height).
+    const menuH = Math.min(280, options.length * 32 + 8);
+    const rect = wrap.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    placement = spaceBelow < menuH && spaceAbove > spaceBelow ? 'top' : 'bottom';
+  });
+
   const selectedLabel = $derived(
     options.find((o) => o.value === value)?.label ?? placeholder ?? ''
   );
@@ -127,6 +144,7 @@
     aria-controls={listboxId}
     aria-haspopup="listbox"
     aria-disabled={disabled}
+    aria-activedescendant={open && highlighted >= 0 ? `${listboxId}-opt-${highlighted}` : undefined}
     {disabled}
     onclick={toggle}
     onkeydown={onKey}
@@ -140,11 +158,13 @@
       bind:this={dropdownEl}
       id={listboxId}
       class="dropdown"
+      data-placement={placement}
       role="listbox"
       tabindex="-1"
     >
       {#each options as opt, i (opt.value)}
         <li
+          id={`${listboxId}-opt-${i}`}
           role="option"
           aria-selected={value === opt.value}
           data-highlighted={i === highlighted}
@@ -170,6 +190,9 @@
 </div>
 
 <style>
+  /* Cartography Select. Hairline control, sharp corners, mono-tinged
+     dropdown popover with pop shadow. Match the Input focus halo so
+     the two read as a family. */
   .wrap {
     position: relative;
     display: inline-block;
@@ -180,37 +203,43 @@
     width: 100%;
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: 0 var(--space-2) 0 var(--space-3);
-    background: var(--color-bg-surface);
-    border: var(--border-width) solid var(--color-border-default);
-    border-radius: var(--radius-md);
-    color: var(--color-text-primary);
-    font: inherit;
-    font-size: var(--text-sm);
+    gap: var(--s-4);
+    padding: 0 var(--s-3) 0 var(--s-4);
+    background: transparent;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-1);
+    color: var(--fg);
+    font-family: var(--f-sans);
+    font-size: var(--t-base);
     cursor: pointer;
     text-align: left;
-    transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
+    transition:
+      border-color var(--d-fast) var(--ease-out),
+      background var(--d-fast) var(--ease-out),
+      box-shadow var(--d-fast) var(--ease-out);
   }
-  .wrap[data-size='sm'] .control { height: 28px; }
+  .wrap[data-size='sm'] .control { height: 28px; font-size: var(--t-sm); }
   .wrap[data-size='md'] .control { height: 32px; }
-  .wrap[data-size='lg'] .control { height: 40px; }
+  .wrap[data-size='lg'] .control { height: 38px; }
 
   .control:hover:not(:disabled) {
-    border-color: var(--color-border-strong);
+    border-color: var(--line-3);
+    background: var(--bg-1);
   }
   .control[data-open='true'],
   .control:focus-visible {
     outline: none;
-    border-color: var(--color-brand-600);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-600) 18%, transparent);
+    border-color: var(--accent);
+    background: var(--bg-1);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
-  .control[data-placeholder='true'] .value { color: var(--color-text-tertiary); }
+  .control[data-placeholder='true'] .value { color: var(--fg-3); }
   .control:disabled,
   .wrap[data-disabled='true'] .control {
-    background: var(--color-bg-subtle);
-    color: var(--color-text-tertiary);
+    background: var(--bg-2);
+    color: var(--fg-3);
     cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .value {
@@ -221,51 +250,49 @@
     white-space: nowrap;
   }
   .chev {
-    color: var(--color-text-tertiary);
+    color: var(--fg-3);
     flex-shrink: 0;
     display: inline-flex;
-    transition: transform var(--duration-fast) var(--ease-out);
+    transition: transform var(--d-fast) var(--ease-out);
   }
-  .control[data-open='true'] .chev { transform: rotate(180deg); }
+  .control[data-open='true'] .chev { transform: rotate(180deg); color: var(--accent); }
 
   .dropdown {
     position: absolute;
-    top: calc(100% + 4px);
     left: 0;
     right: 0;
     margin: 0;
-    padding: var(--space-1);
+    padding: 4px;
     list-style: none;
-    background: var(--color-bg-surface);
-    border: var(--border-width) solid var(--color-border-default);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-md);
+    background: var(--bg-1);
+    border: 1px solid var(--line-3);
+    border-radius: var(--r-1);
+    box-shadow: var(--shadow-pop);
     z-index: var(--z-dropdown);
     max-height: 280px;
     overflow: auto;
+    animation: helm-fade-in 120ms var(--ease-out);
   }
+  .dropdown[data-placement='bottom'] { top: calc(100% + 4px); }
+  .dropdown[data-placement='top']    { bottom: calc(100% + 4px); }
   .option {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-    border-radius: var(--radius-sm);
-    font-size: var(--text-sm);
-    color: var(--color-text-primary);
+    gap: var(--s-3);
+    padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
+    border-radius: var(--r-1);
+    font-size: var(--t-base);
+    color: var(--fg);
     cursor: pointer;
   }
-  .option[data-highlighted='true'] {
-    background: var(--color-bg-subtle);
-  }
-  .option[aria-selected='true'] {
-    color: var(--color-brand-700);
-  }
+  .option[data-highlighted='true'] { background: var(--bg-2); }
+  .option[aria-selected='true']    { color: var(--accent); }
   .check {
     width: 14px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--color-brand-600);
+    color: var(--accent);
     flex-shrink: 0;
   }
   .opt-label { flex: 1; min-width: 0; }

@@ -12,6 +12,13 @@ class AuthStore {
         helm.setToken(t);
       }
     }
+    // Whenever the API client sees a 401/403 outside the auth endpoints,
+    // clear the token here. That flips `auth.isAuthenticated` false and
+    // the layout's redirect-effect bounces the user to /login. Avoids the
+    // failure mode where a stale token kept us looping requests.
+    helm.setUnauthorizedHandler(() => {
+      if (this.token) this.setToken(null);
+    });
   }
 
   setToken(t: string | null) {

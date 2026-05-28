@@ -43,14 +43,17 @@
 </svelte:element>
 
 <style>
+  /* Cartography KPI card. Hairline frame on the bg, no shadow, large
+     mono-tabular value. Hover lifts to bg-1 (subtle vs the page bg) to
+     signal interactivity without using a coloured border. */
   .kpi {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-bg-surface);
-    border: var(--border-width) solid var(--color-border-default);
-    border-radius: var(--radius-md);
+    gap: var(--s-5);
+    padding: var(--s-5) var(--s-6);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--r-1);
     text-decoration: none;
     color: inherit;
     text-align: left;
@@ -60,38 +63,45 @@
   }
   .kpi[data-interactive='true'] {
     cursor: pointer;
-    transition: background var(--duration-fast), border-color var(--duration-fast);
+    transition: background var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
   }
   .kpi[data-interactive='true']:hover {
-    background: var(--color-bg-subtle);
-    border-color: var(--color-border-strong);
+    background: var(--bg-1);
+    border-color: var(--line-2);
   }
+
   .icon {
     width: 32px;
     height: 32px;
-    border-radius: var(--radius-md);
+    border-radius: var(--r-1);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
   }
-  .kpi[data-tone='neutral'] .icon { background: var(--color-bg-subtle); color: var(--color-text-secondary); }
-  .kpi[data-tone='success'] .icon { background: var(--color-status-online-bg); color: var(--color-status-online); }
-  .kpi[data-tone='warn']    .icon { background: var(--color-status-degraded-bg); color: var(--color-status-degraded); }
-  .kpi[data-tone='danger']  .icon { background: var(--color-status-critical-bg); color: var(--color-status-critical); }
-  .kpi[data-tone='info']    .icon { background: var(--color-brand-50); color: var(--color-brand-600); }
+  .kpi[data-tone='neutral'] .icon { background: var(--bg-2);       color: var(--fg-1); }
+  .kpi[data-tone='success'] .icon { background: var(--ok-soft);    color: var(--ok); }
+  .kpi[data-tone='warn']    .icon { background: var(--warn-soft);  color: var(--warn); }
+  .kpi[data-tone='danger']  .icon { background: var(--crit-soft);  color: var(--crit); }
+  .kpi[data-tone='info']    .icon { background: var(--info-soft);  color: var(--info); }
 
-  .text { display: flex; flex-direction: column; min-width: 0; }
+  .text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .label {
-    font-size: var(--text-xs);
-    color: var(--color-text-tertiary);
+    font-family: var(--f-mono);
+    font-size: 10px;
+    color: var(--fg-3);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: var(--tr-wider);
+    font-weight: var(--weight-medium);
   }
   .value {
-    font-size: var(--text-xl);
+    font-family: var(--f-mono);
+    font-size: var(--t-2xl);
+    font-feature-settings: 'tnum';
     font-variant-numeric: tabular-nums;
-    color: var(--color-text-primary);
-    line-height: var(--leading-xl);
+    color: var(--fg);
+    font-weight: var(--weight-medium);
+    line-height: 1;
+    letter-spacing: -0.01em;
   }
 </style>

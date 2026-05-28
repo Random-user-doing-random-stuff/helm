@@ -47,58 +47,46 @@
 </aside>
 
 <style>
+  /* Cartography banner: tone fill, hairline border in the matching tone,
+     no rounded corners. The left edge isn't a thick coloured bar — that
+     reads as "alert UI" rather than "designed system". Tone comes through
+     the icon + tinted bg + thin border + heading colour. */
   .banner {
     display: flex;
     align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-md);
-    border: var(--border-width) solid transparent;
-    border-left-width: 3px;
+    gap: var(--s-5);
+    padding: var(--s-5) var(--s-6);
+    border-radius: var(--r-1);
+    border: 1px solid transparent;
   }
-  .banner[data-kind='info'] {
-    background: var(--color-brand-50);
-    border-color: var(--color-brand-600);
-    color: var(--color-text-primary);
-  }
-  .banner[data-kind='success'] {
-    background: var(--color-status-online-bg);
-    border-color: var(--color-status-online);
-  }
-  .banner[data-kind='warn'] {
-    background: var(--color-status-degraded-bg);
-    border-color: var(--color-status-degraded);
-  }
-  .banner[data-kind='error'] {
-    background: var(--color-status-critical-bg);
-    border-color: var(--color-status-critical);
-  }
+  .banner[data-kind='info']    { background: var(--info-soft); border-color: rgba(106, 184, 255, 0.30); }
+  .banner[data-kind='success'] { background: var(--ok-soft);   border-color: rgba(108, 227, 168, 0.30); }
+  .banner[data-kind='warn']    { background: var(--warn-soft); border-color: rgba(242, 178, 63, 0.30); }
+  .banner[data-kind='error']   { background: var(--crit-soft); border-color: rgba(255, 89, 69, 0.30); }
 
-  .icon {
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-  .banner[data-kind='info'] .icon { color: var(--color-brand-600); }
-  .banner[data-kind='success'] .icon { color: var(--color-status-online); }
-  .banner[data-kind='warn'] .icon { color: var(--color-status-degraded); }
-  .banner[data-kind='error'] .icon { color: var(--color-status-critical); }
+  .icon { flex-shrink: 0; margin-top: 2px; }
+  .banner[data-kind='info']    .icon { color: var(--info); }
+  .banner[data-kind='success'] .icon { color: var(--ok); }
+  .banner[data-kind='warn']    .icon { color: var(--warn); }
+  .banner[data-kind='error']   .icon { color: var(--crit); }
 
   .body { flex: 1; min-width: 0; }
   strong {
     display: block;
-    font-size: var(--text-sm);
-    color: var(--color-text-primary);
+    font-size: var(--t-base);
+    font-weight: var(--weight-medium);
+    color: var(--fg);
   }
   .text {
-    margin-top: var(--space-1);
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-    line-height: var(--leading-base);
+    margin-top: var(--s-2);
+    font-size: var(--t-sm);
+    color: var(--fg-1);
+    line-height: 1.5;
   }
 
   .actions {
     display: flex;
-    gap: var(--space-2);
+    gap: var(--s-3);
     align-items: center;
     flex-shrink: 0;
   }
@@ -108,10 +96,11 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    color: var(--color-text-tertiary);
-    padding: var(--space-1);
-    border-radius: var(--radius-sm);
+    color: var(--fg-3);
+    padding: var(--s-2);
+    border-radius: var(--r-1);
     flex-shrink: 0;
+    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
   }
-  .dismiss:hover { background: var(--color-bg-subtle); color: var(--color-text-primary); }
+  .dismiss:hover { background: var(--bg-2); color: var(--fg); }
 </style>

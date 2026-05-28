@@ -76,12 +76,43 @@ export class HelmClient {
     return h;
   }
 
+  /**
+   * Optional listener for 401 responses. The auth store wires this up so a
+   * stale / expired token gets cleared automatically — that way the
+   * layout's reactive guard sees `auth.isAuthenticated === false` and
+   * redirects to /login, instead of every caller having to handle 401
+   * themselves.
+   *
+   * The client itself stays decoupled from the auth store; this avoids a
+   * circular import (auth imports helm, helm would import auth → cycle).
+   */
+  private onUnauthorized: (() => void) | null = null;
+
+  setUnauthorizedHandler(fn: (() => void) | null) {
+    this.onUnauthorized = fn;
+  }
+
   private async req<T>(path: string, init: RequestInit = {}): Promise<T> {
+    // Fast-fail when there's no session token, so an unauthenticated user
+    // who lands on a protected route doesn't spawn a stream of 401s while
+    // the layout's redirect effect is still resolving.
+    if (!this.token && !path.startsWith('/auth/')) {
+      throw new Error('not authenticated');
+    }
     const res = await fetch(`${this.baseUrl}${path}`, {
       ...init,
       headers: { ...this.headers(), ...(init.headers ?? {}) }
     });
     if (!res.ok) {
+      // 401 / 403 outside the auth endpoints: token is bad. Notify the
+      // hook (auth store clears the token), then throw the usual error so
+      // callers can also react if they care.
+      if (
+        (res.status === 401 || res.status === 403) &&
+        !path.startsWith('/auth/')
+      ) {
+        this.onUnauthorized?.();
+      }
       const body = (await res.json().catch(() => ({}))) as { error?: string };
       throw new Error(body.error ?? `${res.status} ${res.statusText}`);
     }
@@ -206,6 +237,10 @@ export class HelmClient {
 
   listUsers() {
     return this.req<User[]>('/users');
+  }
+  /** The caller's own user row. Any authenticated role can call this. */
+  currentUser() {
+    return this.req<User>('/users/me');
   }
   inviteUser(input: InviteUserInput) {
     return this.req<User>('/users', { method: 'POST', body: JSON.stringify(input) });

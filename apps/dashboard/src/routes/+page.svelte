@@ -15,8 +15,10 @@
   import Icon from '$lib/components/Icon.svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import Select from '$lib/components/Select.svelte';
+  import Segmented from '$lib/components/Segmented.svelte';
+  import SearchInput from '$lib/components/SearchInput.svelte';
   import {
-    Server, Search, Plus, Download, ChevronRight, X, AlertTriangle, ArrowRight, List as ListIcon, LayoutGrid as GridIcon
+    Server, Search, Plus, Download, ChevronRight, X, AlertTriangle, ArrowRight
   } from '@lucide/svelte';
 
   let devices = $state<Device[]>([]);
@@ -293,26 +295,16 @@
 
   <span class="grow"></span>
 
-  <div class="search">
-    <Icon icon={Search} size="sm" />
-    <input
-      type="text"
-      bind:value={query}
-      placeholder="filter hostname / tag / version"
-      autocomplete="off"
-      spellcheck="false"
-    />
-  </div>
+  <SearchInput bind:value={query} placeholder="filter hostname / tag / version" />
 
-  <!-- View switch — table vs grid. -->
-  <div class="seg">
-    <button type="button" class="seg-opt" data-active={view === 'table'} onclick={() => (view = 'table')}>
-      <Icon icon={ListIcon} size="xs" />&nbsp;TABLE
-    </button>
-    <button type="button" class="seg-opt" data-active={view === 'grid'} onclick={() => (view = 'grid')}>
-      <Icon icon={GridIcon} size="xs" />&nbsp;GRID
-    </button>
-  </div>
+  <Segmented
+    bind:value={view as string}
+    ariaLabel="View mode"
+    options={[
+      { value: 'table', label: 'TABLE' },
+      { value: 'grid',  label: 'GRID' }
+    ]}
+  />
 
   <Button variant="secondary" size="md">
     <Icon icon={Download} size="sm" />&nbsp;Export
@@ -360,24 +352,35 @@
     <span class="num sub">"{query || statusFilter}"</span>
   </div>
 {:else if view === 'table'}
-  <!-- ── Table view ───────────────────────────────────────────── -->
-  <div class="frame">
-    <div class="thead">
-      <span class="th-check">
+  <!-- ── Table view ─────────────────────────────────────────────
+       ARIA grid pattern (NOT a <table> — `display: grid` on <table>
+       strips the table role in Chrome/Firefox). Each row carries
+       `aria-rowindex` and each cell `aria-colindex` so screen readers
+       can announce "row 3, column 4, CPU 42%" instead of just a value
+       with no header context. -->
+  <div
+    class="frame"
+    role="grid"
+    aria-rowcount={filtered.length + 1}
+    aria-colcount={8}
+    aria-label="Devices"
+  >
+    <div class="thead" role="row" aria-rowindex={1}>
+      <div class="th-check" role="columnheader" aria-colindex={1}>
         <input
           type="checkbox"
           aria-label="Select all visible"
           checked={allVisibleSelected}
           onchange={(e) => toggleAllVisible((e.currentTarget as HTMLInputElement).checked)}
         />
-      </span>
-      <span class="th"></span>
-      <span class="th">Hostname</span>
-      <span class="th th-r">CPU</span>
-      <span class="th">MEM</span>
-      <span class="th">Last seen</span>
-      <span class="th">Agent</span>
-      <span class="th"></span>
+      </div>
+      <span class="th th-status" role="columnheader" aria-colindex={2} aria-label="Status"></span>
+      <span class="th" role="columnheader" aria-colindex={3}>Hostname</span>
+      <span class="th th-r" role="columnheader" aria-colindex={4}>CPU</span>
+      <span class="th" role="columnheader" aria-colindex={5}>MEM</span>
+      <span class="th" role="columnheader" aria-colindex={6}>Last seen</span>
+      <span class="th" role="columnheader" aria-colindex={7}>Agent</span>
+      <span class="th" role="columnheader" aria-colindex={8} aria-label="Actions"></span>
     </div>
     {#each filtered as d, i (d.id)}
       {@const st = carto(d)}
@@ -385,46 +388,55 @@
       {@const mem = live.metrics[d.id]?.mem ?? null}
       {@const isSelected = !!selected[d.id]}
       {@const isLast = i === filtered.length - 1}
-      <div class="tr" data-last={isLast} data-selected={isSelected}>
-        <!-- Checkbox cell. The click-stop is handled by `<label>` here:
-             clicking the label toggles the checkbox without bubbling up
-             to the row body, so we don't need a click handler on the
-             wrapper and Svelte doesn't flag a11y warnings. -->
-        <label class="td-check" aria-label={`Select ${d.hostname}`}>
+      <div
+        class="tr"
+        role="row"
+        aria-rowindex={i + 2}
+        aria-selected={isSelected}
+        data-last={isLast}
+        data-selected={isSelected}
+        tabindex="0"
+        onclick={() => goto(`/devices/${d.id}`)}
+        onkeydown={(e) => { if (e.key === 'Enter') goto(`/devices/${d.id}`); }}
+      >
+        <div class="td-check" role="gridcell" aria-colindex={1}>
           <input
             type="checkbox"
+            aria-label={`Select ${d.hostname}`}
             checked={isSelected}
+            onclick={(e) => e.stopPropagation()}
             onchange={(e) => {
               const c = (e.currentTarget as HTMLInputElement).checked;
               const next = { ...selected };
               if (c) next[d.id] = true; else delete next[d.id];
               selected = next;
             }}
-            onclick={(e) => e.stopPropagation()}
           />
-        </label>
-        <button class="row-body" onclick={() => goto(`/devices/${d.id}`)}>
+        </div>
+        <span class="td-status" role="gridcell" aria-colindex={2}>
           <StatusDot status={dotStatus(st)} size="sm" />
-          <div class="host">
-            <span class="host-name mono">{d.hostname}</span>
-            <span class="host-id num">{d.id.slice(0, 8)}</span>
-          </div>
-          <span class="num cell-r" data-tone={cpuTone(cpu)}>
-            {cpu == null ? '—' : `${Math.round(cpu)}%`}
-          </span>
-          <div class="cell-bar">
-            <MetricBar value={mem == null ? null : Math.round(mem)} tone={memTone(mem)} ticked={false} />
-          </div>
-          <span class="num cell-muted">{formatLastSeen(d.last_seen_at)}</span>
-          <span class="cell-agent">
-            {#if d.agent_version}
-              <Badge tone="neu" mono>{d.agent_version}</Badge>
-            {:else}
-              <span class="muted">—</span>
-            {/if}
-          </span>
+        </span>
+        <div class="host" role="gridcell" aria-colindex={3}>
+          <span class="host-name mono">{d.hostname}</span>
+          <span class="host-id num">{d.id.slice(0, 8)}</span>
+        </div>
+        <span class="num cell-r" role="gridcell" aria-colindex={4} data-tone={cpuTone(cpu)}>
+          {cpu == null ? '—' : `${Math.round(cpu)}%`}
+        </span>
+        <div class="cell-bar" role="gridcell" aria-colindex={5}>
+          <MetricBar value={mem == null ? null : Math.round(mem)} tone={memTone(mem)} ticked={false} />
+        </div>
+        <span class="num cell-muted" role="gridcell" aria-colindex={6}>{formatLastSeen(d.last_seen_at)}</span>
+        <span class="cell-agent" role="gridcell" aria-colindex={7}>
+          {#if d.agent_version}
+            <Badge tone="neu" mono>{d.agent_version}</Badge>
+          {:else}
+            <span class="muted">—</span>
+          {/if}
+        </span>
+        <span class="cell-chev" role="gridcell" aria-colindex={8} aria-hidden="true">
           <Icon icon={ChevronRight} size="sm" />
-        </button>
+        </span>
       </div>
     {/each}
   </div>
@@ -511,7 +523,7 @@
   }
   .incident-tag {
     background: var(--crit);
-    color: #1A0606;
+    color: var(--crit-fg);
     padding: 0 var(--s-6);
     display: flex;
     align-items: center;
@@ -581,91 +593,48 @@
   .pill-n { color: var(--fg-3); font-size: 11px; }
   .pill[data-active='true'] .pill-n { color: var(--fg); }
 
-  /* Search input */
-  .search {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 var(--s-5);
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-1);
-    color: var(--fg-3);
-    background: transparent;
-    width: 260px;
-    transition: border-color var(--d-fast) var(--ease-out);
-  }
-  .search:focus-within { border-color: var(--accent); }
-  .search input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--fg);
-    font-family: var(--f-mono);
-    font-size: 12px;
-    min-width: 0;
-  }
+  /* Search input + segmented styles moved to <SearchInput> + <Segmented>
+     DS components. Anything left here is page-specific. */
 
-  /* Segmented (table / grid) */
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-1);
-    padding: 1px;
-  }
-  .seg-opt {
-    appearance: none;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    height: 26px;
-    padding: 0 var(--s-5);
-    font-family: var(--f-mono);
-    font-size: 11px;
-    font-weight: var(--weight-medium);
-    text-transform: uppercase;
-    letter-spacing: var(--tr-wide);
-    color: var(--fg-2);
-    display: inline-flex;
-    align-items: center;
-    border-radius: var(--r-1);
-    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
-  }
-  .seg-opt[data-active='true'] { background: var(--bg-3); color: var(--fg); }
-
-  /* ── Table frame ───────────────────────────────────────────── */
+  /* ── Table frame ───────────────────────────────────────────────
+     Single grid template shared by thead, body rows, and skeleton.
+     Columns:
+       1. checkbox cell   (36px — wide enough to clear the status dot)
+       2. status dot      (18px)
+       3. hostname        (1.4fr)
+       4. cpu             (0.7fr, right-aligned)
+       5. mem bar         (1fr)
+       6. last seen       (0.9fr)
+       7. agent badge     (0.7fr)
+       8. chevron         (18px)
+     `gap` provides the breathing room the previous broken layout was
+     missing (checkbox and status dot were rendering ~2px apart). */
   .frame { border: 1px solid var(--line); animation: helm-fade-in 240ms var(--ease-out); }
-  .thead {
+
+  .thead,
+  .tr,
+  .row-skel {
     display: grid;
-    grid-template-columns: 28px 14px 1.4fr 0.7fr 1fr 0.9fr 0.7fr 14px;
+    grid-template-columns: 36px 18px 1.4fr 0.7fr 1fr 0.9fr 0.7fr 18px;
     gap: var(--s-5);
     padding: var(--s-4) var(--s-6);
+    align-items: center;
+  }
+  .thead {
     background: var(--bg-1);
     border-bottom: 1px solid var(--line);
-    align-items: center;
-  }
-  .th { font-family: var(--f-mono); font-size: 10px; color: var(--fg-3); text-transform: uppercase; letter-spacing: var(--tr-wider); }
-  .th-r { text-align: right; }
-  .th-check input,
-  .td-check input {
-    width: 14px;
-    height: 14px;
-    accent-color: var(--accent);
-    cursor: pointer;
   }
   .tr {
-    display: grid;
-    grid-template-columns: 28px 1fr;
-    align-items: center;
     border-bottom: 1px solid var(--line);
     position: relative;
+    cursor: pointer;
+    background: transparent;
     transition: background var(--d-fast) var(--ease-out);
   }
+  .tr:hover { background: var(--bg-1); }
+  .tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .tr[data-last='true'] { border-bottom: none; }
-  .tr[data-selected='true'] {
-    background: var(--accent-soft);
-  }
+  .tr[data-selected='true'] { background: var(--accent-soft); }
   .tr[data-selected='true']::before {
     content: '';
     position: absolute;
@@ -673,26 +642,44 @@
     width: 2px;
     background: var(--accent);
   }
-  .tr:hover { background: var(--bg-1); }
+
+  .th {
+    font-family: var(--f-mono);
+    font-size: 10px;
+    color: var(--fg-3);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-wider);
+  }
+  .th-r { text-align: right; }
+  .th-status { /* status header has no label */ }
+
+  .th-check,
   .td-check {
-    padding: var(--s-4) 0 var(--s-4) var(--s-5);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    min-width: 0;
+  }
+  .th-check input,
+  .td-check input {
+    width: 14px;
+    height: 14px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    margin: 0;
+  }
+
+  .td-status {
     display: grid;
     place-items: center;
   }
-  .row-body {
-    display: grid;
-    grid-template-columns: 14px 1.4fr 0.7fr 1fr 0.9fr 0.7fr 14px;
-    gap: var(--s-5);
-    padding: var(--s-5) var(--s-6) var(--s-5) 0;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    text-align: left;
-    align-items: center;
-    color: inherit;
-    width: 100%;
+
+  .host {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
-  .host { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .host-name {
     font-size: var(--t-base);
     color: var(--fg);
@@ -702,21 +689,18 @@
     white-space: nowrap;
   }
   .host-id { font-size: 10px; color: var(--fg-3); }
-  .cell-r { font-size: 12px; text-align: right; }
+
+  .cell-r { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
   .cell-r[data-tone='ok']   { color: var(--fg); }
   .cell-r[data-tone='warn'] { color: var(--warn); }
   .cell-r[data-tone='crit'] { color: var(--crit); }
-  .cell-bar { padding-right: 8px; }
+  .cell-bar { min-width: 0; }
   .cell-muted { font-size: 11px; color: var(--fg-1); }
   .cell-agent { font-size: 11px; }
-  .row-skel {
-    display: grid;
-    grid-template-columns: 28px 14px 1.4fr 0.7fr 1fr 0.9fr 0.7fr 14px;
-    gap: var(--s-5);
-    padding: var(--s-5) var(--s-6);
-    border-bottom: 1px solid var(--line);
-    align-items: center;
-  }
+  .cell-chev { display: inline-flex; align-items: center; color: var(--fg-3); }
+  .tr:hover .cell-chev { color: var(--accent); }
+
+  .row-skel { border-bottom: 1px solid var(--line); }
   .row-skel:last-child { border-bottom: none; }
 
   /* ── Grid view ─────────────────────────────────────────────── */

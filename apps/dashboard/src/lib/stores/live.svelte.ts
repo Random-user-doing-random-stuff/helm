@@ -61,8 +61,9 @@ class LiveStore {
   private connect() {
     const token = auth.token;
     if (!token) {
-      // Defer until we have a token; retry shortly.
-      setTimeout(() => !this.closed && this.connect(), 1000);
+      // No token → don't connect. The layout's auth-change effect calls
+      // `live.start()` once the user is signed in, so polling here just
+      // produces request spam on /login.
       return;
     }
 

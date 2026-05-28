@@ -7,7 +7,10 @@
   import Skeleton from '$lib/components/Skeleton.svelte';
   import Button from '$lib/components/Button.svelte';
   import Icon from '$lib/components/Icon.svelte';
-  import { Bell, Check, CheckCheck, BellOff, Settings2, ArrowRight, Search } from '@lucide/svelte';
+  import SevTile from '$lib/components/SevTile.svelte';
+  import Segmented from '$lib/components/Segmented.svelte';
+  import SearchInput from '$lib/components/SearchInput.svelte';
+  import { Bell, Check, CheckCheck, BellOff, Settings2, ArrowRight } from '@lucide/svelte';
 
   let alerts = $state<Alert[]>([]);
   let loading = $state(true);
@@ -141,22 +144,17 @@
 
 <!-- ── Toolbar ─────────────────────────────────────────────────── -->
 <div class="toolbar">
-  <div class="seg">
-    <button type="button" class="seg-opt" data-active={tab === 'active'}   onclick={() => (tab = 'active')}>ACTIVE</button>
-    <button type="button" class="seg-opt" data-active={tab === 'resolved'} onclick={() => (tab = 'resolved')}>RESOLVED</button>
-    <button type="button" class="seg-opt" data-active={tab === 'all'}      onclick={() => (tab = 'all')}>ALL</button>
-  </div>
+  <Segmented
+    bind:value={tab as string}
+    ariaLabel="Alert state filter"
+    options={[
+      { value: 'active',   label: 'ACTIVE' },
+      { value: 'resolved', label: 'RESOLVED' },
+      { value: 'all',      label: 'ALL' }
+    ]}
+  />
 
-  <div class="search">
-    <Icon icon={Search} size="sm" />
-    <input
-      type="text"
-      bind:value={query}
-      placeholder="filter title / device"
-      autocomplete="off"
-      spellcheck="false"
-    />
-  </div>
+  <SearchInput bind:value={query} placeholder="filter title / device" />
 
   <span class="grow"></span>
 
@@ -248,25 +246,6 @@
   </div>
 {/if}
 
-{#snippet SevTile({ label, count, tone, on, index, onclick }: {
-  label: string;
-  count: number;
-  tone: CartSev;
-  on: boolean;
-  index: string;
-  onclick: () => void;
-})}
-  <button class="tile" data-on={on} {onclick}>
-    <span class="stamp tile-idx">[{index}]</span>
-    <div class="tile-head">
-      <span class="tile-swatch" style:background={sevColor(tone)} style:opacity={on ? 1 : 0.3}></span>
-      <span class="lbl" style:color={on ? 'var(--fg-1)' : 'var(--fg-2)'}>{label}</span>
-    </div>
-    <div class="tile-value mono" style:color={on ? sevColor(tone) : 'var(--fg-2)'}>{count}</div>
-    <span class="num tile-sub">{on ? 'shown' : 'filtered'}</span>
-  </button>
-{/snippet}
-
 <style>
   /* ── Sev tiles ─────────────────────────────────────────────── */
   .sev-row {
@@ -275,36 +254,6 @@
     margin: var(--s-5) 0 var(--s-7);
     border: 1px solid var(--line);
   }
-  .tile {
-    position: relative;
-    padding: var(--s-6) var(--s-6);
-    background: transparent;
-    border: none;
-    border-right: 1px solid var(--line);
-    cursor: pointer;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    transition: background var(--d-fast) var(--ease-out);
-  }
-  .tile:last-child { border-right: none; }
-  .tile[data-on='true'] { background: var(--bg-1); }
-  .tile-idx {
-    position: absolute;
-    top: var(--s-4);
-    right: var(--s-5);
-    color: var(--fg-4);
-  }
-  .tile-head { display: flex; align-items: center; gap: 8px; }
-  .tile-swatch { display: inline-block; width: 8px; height: 8px; }
-  .tile-value {
-    font-size: var(--t-3xl);
-    font-weight: var(--weight-medium);
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-  }
-  .tile-sub { font-size: 11px; color: var(--fg-3); }
 
   /* ── Toolbar ───────────────────────────────────────────────── */
   .toolbar {
@@ -316,54 +265,7 @@
   }
   .grow { flex: 1; }
 
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-1);
-    padding: 1px;
-  }
-  .seg-opt {
-    appearance: none;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    height: 26px;
-    padding: 0 var(--s-5);
-    font-family: var(--f-mono);
-    font-size: 11px;
-    font-weight: var(--weight-medium);
-    text-transform: uppercase;
-    letter-spacing: var(--tr-wide);
-    color: var(--fg-2);
-    border-radius: var(--r-1);
-    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
-  }
-  .seg-opt[data-active='true'] { background: var(--bg-3); color: var(--fg); }
-
-  .search {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 var(--s-5);
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-1);
-    color: var(--fg-3);
-    background: transparent;
-    width: 260px;
-    transition: border-color var(--d-fast) var(--ease-out);
-  }
-  .search:focus-within { border-color: var(--accent); }
-  .search input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--fg);
-    font-family: var(--f-mono);
-    font-size: 12px;
-    min-width: 0;
-  }
+  /* .seg + .search styles now live in <Segmented> + <SearchInput>. */
 
   .link-rules {
     display: inline-flex;

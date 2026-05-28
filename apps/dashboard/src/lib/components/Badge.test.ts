@@ -11,26 +11,51 @@ describe('<Badge>', () => {
     expect(getByText('prod')).toBeInTheDocument();
   });
 
-  it('exposes tone, size, and variant via data attributes', () => {
+  it('normalises legacy tone names onto the cartography vocabulary', () => {
+    const cases: [string, string][] = [
+      ['success', 'ok'],
+      ['danger', 'crit'],
+      ['neutral', 'neu'],
+      ['brand', 'accent']
+    ];
+    for (const [legacy, canonical] of cases) {
+      const { container } = render(Badge, {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        props: { tone: legacy as any, children: child('x') }
+      });
+      expect(container.querySelector('.badge')).toHaveAttribute(
+        'data-tone',
+        canonical
+      );
+    }
+  });
+
+  it('accepts the cartography tones directly', () => {
+    for (const tone of ['ok', 'warn', 'crit', 'info', 'neu', 'accent'] as const) {
+      const { container } = render(Badge, { props: { tone, children: child('x') } });
+      expect(container.querySelector('.badge')).toHaveAttribute('data-tone', tone);
+    }
+  });
+
+  it('exposes size + mono via data attributes', () => {
     const { container } = render(Badge, {
-      props: { tone: 'danger', size: 'sm', variant: 'outline', children: child('crit') }
+      props: { size: 'sm', mono: false, children: child('x') }
     });
     const el = container.querySelector('.badge')!;
-    expect(el).toHaveAttribute('data-tone', 'danger');
     expect(el).toHaveAttribute('data-size', 'sm');
-    expect(el).toHaveAttribute('data-variant', 'outline');
+    expect(el).toHaveAttribute('data-mono', 'false');
   });
 
-  it('adds the mono class when mono=true', () => {
-    const { container } = render(Badge, { props: { mono: true, children: child('hash') } });
-    expect(container.querySelector('.badge')).toHaveClass('mono');
-  });
-
-  it('defaults to subtle/neutral/md', () => {
+  it('defaults to neu / md / mono=true', () => {
     const { container } = render(Badge, { props: { children: child('x') } });
     const el = container.querySelector('.badge')!;
-    expect(el).toHaveAttribute('data-tone', 'neutral');
+    expect(el).toHaveAttribute('data-tone', 'neu');
     expect(el).toHaveAttribute('data-size', 'md');
-    expect(el).toHaveAttribute('data-variant', 'subtle');
+    expect(el).toHaveAttribute('data-mono', 'true');
+  });
+
+  it('renders a leading dot when dot=true', () => {
+    const { container } = render(Badge, { props: { dot: true, children: child('x') } });
+    expect(container.querySelector('.badge .dot')).toBeInTheDocument();
   });
 });

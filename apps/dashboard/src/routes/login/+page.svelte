@@ -21,6 +21,12 @@
   let submitting = $state(false);
   let error = $state<string | null>(null);
 
+  // Per-field validation errors. Set on submit; cleared on input.
+  // Avoids the default browser "Please fill out this field" popups
+  // (which clash with the cartography aesthetic) and gives us the
+  // chart-paper-friendly inline error stamps from the design system.
+  let fieldErrors = $state<{ email?: string; password?: string; code?: string }>({});
+
   // Restored after a successful sign-in. Restricted to in-app paths (must
   // start with `/` but not `//`) so a crafted `?next=https://attacker` is
   // ignored — closes the open-redirect class of bug.
@@ -46,8 +52,30 @@
     return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}Z`;
   }
 
+  /**
+   * Validate the current step's fields. Returns true if clean; populates
+   * `fieldErrors` with cartography-styled inline messages otherwise.
+   * Messages are intentionally terse — "Required", "Needs an @" — to
+   * fit the mono stamp font without wrapping.
+   */
+  function validateStep(): boolean {
+    const errs: typeof fieldErrors = {};
+    if (step === 'creds') {
+      if (!email.trim()) errs.email = 'Required';
+      else if (!email.includes('@')) errs.email = 'Needs an @';
+      if (!password) errs.password = 'Required';
+    } else {
+      const digits = code.replace(/\D/g, '');
+      if (!code) errs.code = 'Required';
+      else if (digits.length !== 6) errs.code = 'Must be 6 digits';
+    }
+    fieldErrors = errs;
+    return Object.keys(errs).length === 0;
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
+    if (!validateStep()) return;
     submitting = true;
     error = null;
     try {
@@ -70,6 +98,11 @@
     } finally {
       submitting = false;
     }
+  }
+
+  // Clear a field's error on input — the user's already fixing it.
+  function clearError(field: keyof typeof fieldErrors) {
+    if (fieldErrors[field]) fieldErrors = { ...fieldErrors, [field]: undefined };
   }
 
   function backToCreds() {
@@ -157,53 +190,73 @@
         </p>
       </header>
 
-      <form onsubmit={submit}>
+      <form onsubmit={submit} novalidate>
         {#if step === 'creds'}
-          <div class="field">
+          <!-- Real <label> so the visible "EMAIL" copy IS the
+               accessible name; the bracketed `[01]` index is decorative
+               and hidden from assistive tech. -->
+          <label class="field">
             <div class="field-head">
-              <span class="stamp faint">[01]</span>
-              <span class="lbl">EMAIL</span>
+              <div class="field-head-l">
+                <span class="stamp faint" aria-hidden="true">[01]</span>
+                <span class="lbl">EMAIL</span>
+              </div>
+              {#if fieldErrors.email}
+                <span class="field-err stamp" role="alert">{fieldErrors.email}</span>
+              {/if}
             </div>
-            <div class="input">
+            <div class="input" data-invalid={!!fieldErrors.email}>
               <Icon icon={Mail} size="sm" />
               <input
                 type="email"
                 bind:value={email}
                 autocomplete="email"
-                required
+                aria-invalid={!!fieldErrors.email}
+                aria-describedby={fieldErrors.email ? 'email-err' : undefined}
+                oninput={() => clearError('email')}
                 use:focusOnMount
               />
             </div>
-          </div>
+          </label>
 
-          <div class="field">
+          <label class="field">
             <div class="field-head">
               <div class="field-head-l">
-                <span class="stamp faint">[02]</span>
+                <span class="stamp faint" aria-hidden="true">[02]</span>
                 <span class="lbl">PASSWORD</span>
               </div>
-              <!-- Forgot-password flow is a 1.0 follow-up — render as
-                   visually-identical disabled link so the layout slot
-                   exists today without a dead href. -->
-              <span class="forgot stamp" aria-disabled="true">Forgot ↗</span>
+              {#if fieldErrors.password}
+                <span class="field-err stamp" role="alert">{fieldErrors.password}</span>
+              {:else}
+                <!-- Forgot-password flow is a 1.0 follow-up — render
+                     as visually-identical disabled link so the layout
+                     slot exists today without a dead href. -->
+                <span class="forgot stamp" aria-disabled="true">Forgot ↗</span>
+              {/if}
             </div>
-            <div class="input">
+            <div class="input" data-invalid={!!fieldErrors.password}>
               <Icon icon={Lock} size="sm" />
               <input
                 type="password"
                 bind:value={password}
                 autocomplete="current-password"
-                required
+                aria-invalid={!!fieldErrors.password}
+                oninput={() => clearError('password')}
               />
             </div>
-          </div>
+          </label>
         {:else}
-          <div class="field">
+          <label class="field">
             <div class="field-head">
-              <span class="stamp faint">[03]</span>
-              <span class="lbl">CODE</span>
+              <div class="field-head-l">
+                <span class="stamp faint" aria-hidden="true">[03]</span>
+                <span class="lbl">CODE</span>
+              </div>
+              {#if fieldErrors.code}
+                <span class="field-err stamp" role="alert">{fieldErrors.code}</span>
+              {/if}
             </div>
-            <div class="input mfa-input">
+            <div class="input mfa-input" data-invalid={!!fieldErrors.code}>
               <Icon icon={KeyRound} size="sm" />
               <input
                 type="text"
@@ -211,11 +264,12 @@
                 bind:value={code}
                 placeholder="000 000"
                 autocomplete="one-time-code"
-                required
+                aria-invalid={!!fieldErrors.code}
+                oninput={() => clearError('code')}
                 use:focusOnMount
               />
             </div>
-          </div>
+          </label>
         {/if}
 
         {#if error}
@@ -225,12 +279,13 @@
         <div class="spacer"></div>
 
         <Button type="submit" variant="primary" size="lg" fullWidth loading={submitting}>
+          {#if !submitting}<Icon icon={ArrowRight} size="sm" />{/if}
           {#if submitting}
             AUTHENTICATING…
           {:else if step === 'creds'}
-            CONTINUE&nbsp;<Icon icon={ArrowRight} size="sm" />
+            &nbsp;CONTINUE
           {:else}
-            OPEN CONTROL PLANE&nbsp;<Icon icon={ArrowRight} size="sm" />
+            &nbsp;OPEN CONTROL PLANE
           {/if}
         </Button>
 
@@ -282,7 +337,13 @@
     display: grid;
     grid-template-columns: 1fr 480px;
   }
-  @media (max-width: 900px) {
+  /* Below ~1100px the left editorial column compresses; the right form
+     stays the same fixed width so credentials don't reflow. Below 700px
+     we stack — there isn't room for both at that point. */
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: 1fr 420px; }
+  }
+  @media (max-width: 700px) {
     .grid { grid-template-columns: 1fr; }
     .left { display: none; }
   }
@@ -319,7 +380,15 @@
   .lede > div { max-width: 620px; }
   .lede h1 {
     margin: 0;
-    font-size: clamp(48px, 7vw, 96px);
+    /* The design hard-codes 96px; we go fluid below 1100px so the
+       headline doesn't crash into the form panel at smaller widths. */
+    font-size: 96px;
+  }
+  @media (max-width: 1100px) {
+    .lede h1 { font-size: 72px; }
+  }
+  @media (max-width: 900px) {
+    .lede h1 { font-size: 56px; }
   }
   .prefix { color: var(--fg-3); }
   .tagline {
@@ -421,6 +490,14 @@
     background: var(--bg-1);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
+  /* Invalid field — hairline crit. Overrides the focus halo so the user
+     sees red-but-focused, not green-but-focused. */
+  .input[data-invalid='true'] {
+    border-color: var(--crit);
+    box-shadow: 0 0 0 3px var(--crit-soft);
+    color: var(--crit);
+  }
+  .field-err { color: var(--crit); }
   .input input {
     flex: 1;
     background: transparent;

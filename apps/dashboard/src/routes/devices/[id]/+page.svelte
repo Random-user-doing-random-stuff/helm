@@ -11,17 +11,19 @@
   import { live } from '$lib/stores/live.svelte';
   import { toast } from '$lib/stores/toast.svelte';
   import Divider from '$lib/components/Divider.svelte';
-  import Sparkline from '$lib/components/Sparkline.svelte';
-  import MetricBar from '$lib/components/MetricBar.svelte';
-  import StatusDot from '$lib/components/StatusDot.svelte';
   import Badge from '$lib/components/Badge.svelte';
   import Skeleton from '$lib/components/Skeleton.svelte';
   import Button from '$lib/components/Button.svelte';
   import Icon from '$lib/components/Icon.svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
+  import StatCell from '$lib/components/StatCell.svelte';
+  import BigMetric from '$lib/components/BigMetric.svelte';
+  import InfoGrid from '$lib/components/InfoGrid.svelte';
+  import Segmented from '$lib/components/Segmented.svelte';
+  import SearchInput from '$lib/components/SearchInput.svelte';
   import {
-    ChevronRight, RefreshCw, HardDrive, Trash2, Power, PowerOff, Search
+    ChevronRight, RefreshCw, HardDrive, Trash2, Power, PowerOff
   } from '@lucide/svelte';
 
   // ─────────────────────────────────────────────────────────────────
@@ -251,10 +253,10 @@
       </div>
     </div>
     <div class="stats">
-      <Stat label="ID"        value={device.id} />
-      <Stat label="HOSTNAME"  value={device.hostname} />
-      <Stat label="UPTIME"    value={status === 'crit' ? '—' : uptime(device)} />
-      <Stat label="LAST SEEN" value={fmtRelative(device.last_seen_at)} last />
+      <StatCell label="ID"        value={device.id} />
+      <StatCell label="HOSTNAME"  value={device.hostname} />
+      <StatCell label="UPTIME"    value={status === 'crit' ? '—' : uptime(device)} />
+      <StatCell label="LAST SEEN" value={fmtRelative(device.last_seen_at)} last />
     </div>
   </div>
 
@@ -268,25 +270,27 @@
   <!-- ── OVERVIEW ─────────────────────────────────────────────── -->
   {#if tab === 'overview'}
     <Divider stamp="[02.A]" label={`TELEMETRY · LAST ${windowMinutes >= 60 ? `${windowMinutes / 60}H` : `${windowMinutes}M`}`} />
+    {@const winLabel = windowMinutes >= 60 ? `${windowMinutes / 60}h` : `${windowMinutes}m`}
     <div class="bigm-row">
-      <BigMetric label="CPU"  value={liveCpu}  unit="%"  tone={tone(liveCpu, 'cpu')}  hist={denseSeries(series?.cpu_pct)} />
-      <BigMetric label="MEM"  value={liveMem}  unit="%"  tone={tone(liveMem, 'mem')}  hist={denseSeries(series?.mem_pct)} />
-      <BigMetric label="DISK" value={lastDisk} unit="%"  tone={tone(lastDisk, 'disk')} hist={denseSeries(series?.disk_pct)} />
-      <BigMetric label="TEMP" value={lastTemp} unit="°C" tone={tone(lastTemp, 'temp')} hist={denseSeries(series?.temp_cpu_c)} />
+      <BigMetric label="CPU"  value={liveCpu}  unit="%"  tone={tone(liveCpu, 'cpu')}   hist={denseSeries(series?.cpu_pct)}    windowLabel={winLabel} />
+      <BigMetric label="MEM"  value={liveMem}  unit="%"  tone={tone(liveMem, 'mem')}   hist={denseSeries(series?.mem_pct)}    windowLabel={winLabel} />
+      <BigMetric label="DISK" value={lastDisk} unit="%"  tone={tone(lastDisk, 'disk')} hist={denseSeries(series?.disk_pct)}   windowLabel={winLabel} />
+      <BigMetric label="TEMP" value={lastTemp} unit="°C" tone={tone(lastTemp, 'temp')} hist={denseSeries(series?.temp_cpu_c)} windowLabel={winLabel} />
     </div>
 
     <div class="window-row">
       <span class="lbl" style="color: var(--fg-3);">WINDOW</span>
-      <div class="seg">
-        {#each [
-          { v: 5,    l: '5M' },
-          { v: 60,   l: '1H' },
-          { v: 360,  l: '6H' },
-          { v: 1440, l: '24H' }
-        ] as o (o.v)}
-          <button type="button" class="seg-opt" data-active={windowMinutes === o.v} onclick={() => (windowMinutes = o.v)}>{o.l}</button>
-        {/each}
-      </div>
+      <Segmented
+        ariaLabel="Telemetry window"
+        value={String(windowMinutes)}
+        options={[
+          { value: '5',    label: '5M' },
+          { value: '60',   label: '1H' },
+          { value: '360',  label: '6H' },
+          { value: '1440', label: '24H' }
+        ]}
+        onchange={(v) => (windowMinutes = parseInt(v, 10))}
+      />
     </div>
   {/if}
 
@@ -316,23 +320,20 @@
       </div>
     {:else}
       <div class="cmd-filters">
-        <div class="search">
-          <Icon icon={Search} size="sm" />
-          <input
-            type="text"
-            bind:value={cmdQuery}
-            placeholder="filter kind / status / id"
-            autocomplete="off"
-            spellcheck="false"
-          />
-        </div>
-        <div class="seg">
-          {#each ['', 'pending', 'dispatched', 'running', 'succeeded', 'failed', 'timeout'] as s (s)}
-            <button type="button" class="seg-opt" data-active={cmdStatusFilter === s} onclick={() => (cmdStatusFilter = s)}>
-              {s === '' ? 'ALL' : s.toUpperCase()}
-            </button>
-          {/each}
-        </div>
+        <SearchInput bind:value={cmdQuery} placeholder="filter kind / status / id" width="280px" />
+        <Segmented
+          bind:value={cmdStatusFilter}
+          ariaLabel="Command status filter"
+          options={[
+            { value: '',           label: 'ALL' },
+            { value: 'pending',    label: 'PENDING' },
+            { value: 'dispatched', label: 'DISPATCHED' },
+            { value: 'running',    label: 'RUNNING' },
+            { value: 'succeeded',  label: 'SUCCEEDED' },
+            { value: 'failed',     label: 'FAILED' },
+            { value: 'timeout',    label: 'TIMEOUT' }
+          ]}
+        />
         <span class="grow"></span>
         <span class="num filter-count">{filteredCommands.length} of {commands.length}</span>
       </div>
@@ -435,54 +436,6 @@
   />
 {/if}
 
-<!-- ── Inline sub-components (only used here) ────────────────── -->
-{#snippet Stat({ label, value, last }: { label: string; value: string; last?: boolean })}
-  <div class="stat" data-last={!!last}>
-    <span class="lbl">{label}</span>
-    <span class="stat-value mono">{value}</span>
-  </div>
-{/snippet}
-
-{#snippet BigMetric({ label, value, unit, tone, hist }: {
-  label: string;
-  value: number | null;
-  unit: string;
-  tone: 'ok' | 'warn' | 'crit';
-  hist: number[];
-})}
-  {@const color = tone === 'ok' ? 'var(--ok)' : tone === 'warn' ? 'var(--warn)' : 'var(--crit)'}
-  <div class="bigm">
-    <div class="bigm-head">
-      <span class="lbl">{label}</span>
-      <span class="bigm-value mono" style:color={value == null ? 'var(--fg-3)' : color}>
-        {value == null ? '—' : Math.round(value)}{#if value != null}<span class="bigm-unit">{unit}</span>{/if}
-      </span>
-    </div>
-    <div class="bigm-spark">
-      {#if hist.length > 1}
-        <Sparkline data={hist} {tone} height={40} />
-      {:else}
-        <MetricBar value={value == null ? null : Math.round(value)} {tone} ticked={false} />
-      {/if}
-    </div>
-    <div class="bigm-foot num">
-      <span>−{windowMinutes >= 60 ? `${windowMinutes / 60}h` : `${windowMinutes}m`}</span>
-      <span>now</span>
-    </div>
-  </div>
-{/snippet}
-
-{#snippet InfoGrid({ items }: { items: [string, string][] })}
-  <div class="info-grid">
-    {#each items as [k, v], i (k)}
-      <div class="info-row" data-r={i % 2 === 0 ? 'l' : 'r'} data-last={i >= items.length - 2}>
-        <span class="lbl">{k}</span>
-        <span class="info-v mono">{v}</span>
-      </div>
-    {/each}
-  </div>
-{/snippet}
-
 <style>
   /* ── Header band ───────────────────────────────────────────── */
   .head { margin-bottom: var(--s-7); }
@@ -519,20 +472,9 @@
     grid-template-columns: repeat(4, 1fr);
     border: 1px solid var(--line);
   }
-  .stat {
-    padding: var(--s-4) var(--s-6);
-    border-right: 1px solid var(--line);
-  }
-  .stat[data-last='true'] { border-right: none; }
-  .stat-value {
-    display: block;
-    margin-top: var(--s-2);
-    font-size: var(--t-base);
-    color: var(--fg);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  /* .stat / .stat-value lived here when this page owned its own inline
+     "Stat" snippet; the styles moved into <StatCell> in the DS. Kept the
+     comment so the gap below the .stats grid is intentional. */
 
   /* ── Tabs ──────────────────────────────────────────────────── */
   .tabs {
@@ -570,45 +512,16 @@
   }
   .tab[data-active='true'] .tab-n { color: var(--accent); }
 
-  /* ── BigMetric row + spark ────────────────────────────────── */
+  /* BigMetric internals live in <BigMetric> now. This page only owns
+     the grid container that holds the four cells side-by-side. */
   .bigm-row {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     margin: var(--s-5) 0 var(--s-7);
     border: 1px solid var(--line);
   }
-  .bigm {
-    padding: var(--s-5) var(--s-6);
-    border-right: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .bigm:last-child { border-right: none; }
-  .bigm-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-  }
-  .bigm-value {
-    font-size: var(--t-2xl);
-    font-feature-settings: 'tnum';
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-  }
-  .bigm-unit {
-    font-size: 12px;
-    color: var(--fg-3);
-    margin-left: 2px;
-  }
-  .bigm-spark { height: 40px; }
-  .bigm-foot {
-    display: flex;
-    justify-content: space-between;
-    font-size: 9px;
-    color: var(--fg-4);
-    text-transform: uppercase;
-    letter-spacing: var(--tr-wide);
+  @media (max-width: 768px) {
+    .bigm-row { grid-template-columns: repeat(2, 1fr); }
   }
 
   /* ── Window selector ───────────────────────────────────────── */
@@ -663,54 +576,7 @@
   .grow { flex: 1; }
   .filter-count { font-size: 11px; color: var(--fg-3); }
 
-  .search {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 var(--s-5);
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-1);
-    color: var(--fg-3);
-    background: transparent;
-    width: 280px;
-    transition: border-color var(--d-fast) var(--ease-out);
-  }
-  .search:focus-within { border-color: var(--accent); }
-  .search input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--fg);
-    font-family: var(--f-mono);
-    font-size: 12px;
-    min-width: 0;
-  }
-
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-1);
-    padding: 1px;
-  }
-  .seg-opt {
-    appearance: none;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    height: 26px;
-    padding: 0 var(--s-5);
-    font-family: var(--f-mono);
-    font-size: 11px;
-    font-weight: var(--weight-medium);
-    text-transform: uppercase;
-    letter-spacing: var(--tr-wide);
-    color: var(--fg-2);
-    border-radius: var(--r-1);
-    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
-  }
-  .seg-opt[data-active='true'] { background: var(--bg-3); color: var(--fg); }
+  /* .search + .seg are now <SearchInput> + <Segmented> DS components. */
 
   .cmd-table { border: 1px solid var(--line); }
   .cmd-head {
@@ -787,24 +653,7 @@
     color: var(--fg-1);
   }
 
-  /* ── Info grid ─────────────────────────────────────────────── */
-  .info-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    border: 1px solid var(--line);
-    margin-top: var(--s-5);
-  }
-  .info-row {
-    display: grid;
-    grid-template-columns: 140px 1fr;
-    padding: var(--s-4) var(--s-6);
-    gap: var(--s-5);
-    align-items: center;
-    border-bottom: 1px solid var(--line);
-  }
-  .info-row[data-r='l'] { border-right: 1px solid var(--line); }
-  .info-row[data-last='true'] { border-bottom: none; }
-  .info-v { font-size: 12px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* InfoGrid internals live in <InfoGrid>. */
 
   .info-gap { height: var(--s-7); }
 

@@ -193,8 +193,15 @@ button {
 .stagger > *:nth-child(n+9) { animation-delay: 360ms; }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Collapse durations on everything, including the named cartography
+     keyframes which would otherwise still run on their absolute
+     durations (the wildcard rule below only neutralises generic
+     `animation-duration`, not `animation` shorthand at the source). */
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
+  .stagger > *,
+  .stagger > *:nth-child(n+9) { animation: none !important; opacity: 1; transform: none; }
 }

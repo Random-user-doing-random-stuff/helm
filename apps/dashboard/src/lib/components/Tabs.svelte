@@ -54,28 +54,35 @@
 </div>
 
 <style>
+  /* Cartography tabs — mono uppercase, accent underline on active.
+     Mirrors the device-detail tabs in /devices/[id]. */
   .list {
     display: flex;
-    gap: var(--space-1);
-    border-bottom: var(--border-width) solid var(--color-border-default);
-    margin-bottom: var(--space-4);
+    gap: 0;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: var(--s-6);
   }
   .tab {
     appearance: none;
     background: transparent;
     border: none;
-    color: var(--color-text-secondary);
+    color: var(--fg-2);
     cursor: pointer;
-    padding: var(--space-2) var(--space-3);
-    font: inherit;
-    font-size: var(--text-sm);
-    border-bottom: var(--border-width-emphasis) solid transparent;
+    padding: var(--s-4) var(--s-6);
+    font-family: var(--f-mono);
+    font-size: 11px;
+    font-weight: var(--weight-medium);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-wider);
+    border-bottom: 2px solid transparent;
     margin-bottom: -1px;
-    transition: color var(--duration-fast), border-color var(--duration-fast);
+    transition:
+      color var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out);
   }
-  .tab:hover { color: var(--color-text-primary); }
+  .tab:hover { color: var(--fg); }
   .tab[aria-selected='true'] {
-    color: var(--color-text-primary);
-    border-bottom-color: var(--color-brand-600);
+    color: var(--fg);
+    border-bottom-color: var(--accent);
   }
 </style>

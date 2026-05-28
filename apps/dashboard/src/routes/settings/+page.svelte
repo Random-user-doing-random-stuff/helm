@@ -5,30 +5,36 @@
   import Divider from '$lib/components/Divider.svelte';
   import Badge from '$lib/components/Badge.svelte';
   import Icon from '$lib/components/Icon.svelte';
+  import Segmented from '$lib/components/Segmented.svelte';
   import { auth } from '$lib/stores/auth.svelte';
   import { theme, type Theme } from '$lib/stores/theme.svelte';
   import { accent, type Accent } from '$lib/stores/accent.svelte';
   import { tenant } from '$lib/stores/tenant.svelte';
   import { helm, type User } from '$lib/api/client';
-  import { LogOut, Bell, ScrollText, Users, ShieldCheck, ChevronRight, Building2 } from '@lucide/svelte';
+  import { LogOut, ChevronRight } from '@lucide/svelte';
 
-  // The cartography settings is two screens fused: top half is the
-  // workspace+account profile (mostly read-only), bottom half is appearance
-  // toggles. Danger lives at the bottom in a hairline-crit panel.
+  // The cartography settings is a flat hairline screen, not a hub of
+  // glossy cards. Sections [05.A..D] match `helm2/screen-settings.jsx`
+  // exactly:
+  //
+  //   [05.A] WORKSPACE   — tenant / plan / operator / MFA  (read-only rows)
+  //   [05.B] AREAS       — sub-page links (alert rules / scripts / users)
+  //   [05.C] APPEARANCE  — theme / density / accent  (segmented + swatches)
+  //   [05.D] DANGER      — sign out (and eventually session revoke)
+  //
+  // The previous "iconified Areas cards" pattern is gone — replaced by
+  // flat rows that match the workspace rows visually, so the page reads
+  // as one consistent ledger instead of a card-grid sub-page hub.
 
-  // Fetch the current operator so the OPERATOR row isn't a placeholder.
   let me = $state<User | null>(null);
   let meLoading = $state(true);
   onMount(async () => {
     if (!tenant.current) await tenant.refresh();
     try {
-      const uid = auth.userId;
-      if (uid) {
-        // /users/me would be nicer; we don't have it yet, so look up via
-        // /users (admin-only). Fall back gracefully on 403 for non-admins.
-        const list = await helm.listUsers().catch(() => null);
-        me = list?.find((u) => u.id === uid) ?? null;
-      }
+      // Single round-trip via /users/me. Replaces the older path that
+      // fetched the entire listUsers() (admin-only, 403-spammy) just to
+      // find one row. Any authenticated user can hit /me.
+      me = await helm.currentUser().catch(() => null);
     } finally {
       meLoading = false;
     }
@@ -49,12 +55,8 @@
     }
   }
 
-  // Theme: same pattern as density, via the existing theme store.
-  function setTheme(t: Theme) {
-    theme.set(t);
-  }
+  function setTheme(t: Theme) { theme.set(t); }
 
-  // Accent: 4 hex swatches mapped to the named palette.
   const ACCENTS: { v: Accent; hex: string; label: string }[] = [
     { v: 'lime', hex: '#D4F23F', label: 'LIME' },
     { v: 'azur', hex: '#6AB8FF', label: 'AZUR' },
@@ -63,10 +65,10 @@
   ];
 
   function signOutEverywhere() {
-    // Real "revoke all sessions" is server-side work (1.0 follow-up — needs
-    // a sessions table that survives JWT). For now: same behaviour as a
-    // local sign-out, with the destructive label so the intent is correct
-    // when the backend lands.
+    // Real "revoke all sessions" is server-side work (1.0 follow-up —
+    // needs a sessions table that survives JWT). For now: same as a
+    // local sign-out, with the destructive label so the intent is
+    // correct when the backend lands.
     auth.setToken(null);
     goto('/login');
   }
@@ -77,6 +79,21 @@
     const name = me.full_name?.trim();
     return name ? `${name} · ${me.email}` : me.email;
   });
+
+  // Areas — flat hairline rows. Each `meta` is a function so the value
+  // is recomputed reactively (e.g. MFA reflects me?.totp_enabled once
+  // /users/me resolves). Returns '—' until known.
+  const areas = $derived([
+    { href: '/settings/alerts',   label: 'ALERT RULES',  meta: 'manage' },
+    { href: '/settings/scripts',  label: 'SCRIPTS',      meta: 'manage' },
+    { href: '/settings/users',    label: 'USERS',        meta: 'manage' },
+    { href: '/settings/tenants',  label: 'TENANT INFO',  meta: 'view' },
+    {
+      href: '/settings/security',
+      label: 'MY SECURITY',
+      meta: meLoading ? '—' : me?.totp_enabled ? 'enabled' : 'disabled'
+    }
+  ]);
 </script>
 
 <div class="page">
@@ -112,56 +129,22 @@
         {:else}
           <Badge tone="warn" mono>Disabled</Badge>
         {/if}
-        <a href="/settings/security" class="row-link">
-          Manage <Icon icon={ChevronRight} size="xs" />
-        </a>
       </span>
     </div>
   </section>
 
-  <!-- ── [05.B] Areas (sub-page links) ────────────────────────── -->
+  <!-- ── [05.B] Areas ──────────────────────────────────────────── -->
   <Divider stamp="[05.B]" label="AREAS" />
   <section class="panel">
-    <a class="nav-row" href="/settings/alerts">
-      <span class="nav-icon"><Icon icon={Bell} size="sm" /></span>
-      <div class="nav-text">
-        <strong>Alerting</strong>
-        <span class="nav-desc">Rules evaluated against device metrics every sample.</span>
-      </div>
-      <Icon icon={ChevronRight} size="sm" />
-    </a>
-    <a class="nav-row" href="/settings/scripts">
-      <span class="nav-icon"><Icon icon={ScrollText} size="sm" /></span>
-      <div class="nav-text">
-        <strong>Scripts</strong>
-        <span class="nav-desc">Pre-approved scripts shipped to agents via <code class="mono">run_script</code>.</span>
-      </div>
-      <Icon icon={ChevronRight} size="sm" />
-    </a>
-    <a class="nav-row" href="/settings/users">
-      <span class="nav-icon"><Icon icon={Users} size="sm" /></span>
-      <div class="nav-text">
-        <strong>Users</strong>
-        <span class="nav-desc">Invite teammates, change roles, deactivate accounts.</span>
-      </div>
-      <Icon icon={ChevronRight} size="sm" />
-    </a>
-    <a class="nav-row" href="/settings/tenants">
-      <span class="nav-icon"><Icon icon={Building2} size="sm" /></span>
-      <div class="nav-text">
-        <strong>Tenant</strong>
-        <span class="nav-desc">Plan, usage, workspace metadata.</span>
-      </div>
-      <Icon icon={ChevronRight} size="sm" />
-    </a>
-    <a class="nav-row nav-row-last" href="/settings/security">
-      <span class="nav-icon"><Icon icon={ShieldCheck} size="sm" /></span>
-      <div class="nav-text">
-        <strong>Security</strong>
-        <span class="nav-desc">Two-factor authentication for your own account.</span>
-      </div>
-      <Icon icon={ChevronRight} size="sm" />
-    </a>
+    {#each areas as a, i (a.href)}
+      <a class="row row-link" href={a.href} data-last={i === areas.length - 1}>
+        <span class="lbl">{a.label}</span>
+        <span class="value">
+          <span class="num meta">{a.meta}</span>
+          <Icon icon={ChevronRight} size="sm" />
+        </span>
+      </a>
+    {/each}
   </section>
 
   <!-- ── [05.C] Appearance ─────────────────────────────────────── -->
@@ -172,18 +155,16 @@
         <span class="lbl">THEME</span>
         <span class="control-desc">Light edition uses a chart-paper background.</span>
       </div>
-      <div class="seg" role="radiogroup" aria-label="Theme">
-        {#each ['dark', 'light', 'system'] as t (t)}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={theme.current === t}
-            class="seg-opt"
-            data-active={theme.current === t}
-            onclick={() => setTheme(t as Theme)}
-          >{t}</button>
-        {/each}
-      </div>
+      <Segmented
+        value={theme.current}
+        ariaLabel="Theme"
+        options={[
+          { value: 'dark',   label: 'dark' },
+          { value: 'light',  label: 'light' },
+          { value: 'system', label: 'system' }
+        ]}
+        onchange={(v) => setTheme(v as Theme)}
+      />
     </div>
 
     <div class="control">
@@ -191,24 +172,15 @@
         <span class="lbl">DENSITY</span>
         <span class="control-desc">Compact tightens table rows for &gt;200-row grids.</span>
       </div>
-      <div class="seg" role="radiogroup" aria-label="Density">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={density === 'default'}
-          class="seg-opt"
-          data-active={density === 'default'}
-          onclick={() => setDensity('default')}
-        >regular</button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={density === 'compact'}
-          class="seg-opt"
-          data-active={density === 'compact'}
-          onclick={() => setDensity('compact')}
-        >compact</button>
-      </div>
+      <Segmented
+        value={density}
+        ariaLabel="Density"
+        options={[
+          { value: 'default', label: 'regular' },
+          { value: 'compact', label: 'compact' }
+        ]}
+        onchange={(v) => setDensity(v as 'default' | 'compact')}
+      />
     </div>
 
     <div class="control control-last">
@@ -256,17 +228,19 @@
     display: flex;
     flex-direction: column;
     gap: var(--s-7);
-    max-width: 960px;
+    max-width: 720px;
   }
 
-  /* ── Generic hairline panel — used for the read-only rows and
-        the appearance controls. */
+  /* ── Generic hairline panel — same for read-only rows, sub-page
+        link rows, and appearance controls. */
   .panel {
     border: 1px solid var(--line);
     margin-top: var(--s-5);
   }
 
-  /* ── Read-only row (TENANT / PLAN / OPERATOR / MFA). */
+  /* ── Row — used by both Workspace + Areas. The grid keeps the lbl
+        column aligned across both sections so the page reads as one
+        flat ledger. */
   .row {
     display: grid;
     grid-template-columns: 180px 1fr;
@@ -274,8 +248,25 @@
     gap: var(--s-5);
     align-items: center;
     border-bottom: 1px solid var(--line);
+    color: inherit;
+    text-decoration: none;
+    transition: background var(--d-fast) var(--ease-out);
   }
-  .row-last { border-bottom: none; }
+  .row-last,
+  .row[data-last='true'] { border-bottom: none; }
+
+  /* Link row — same shape, hover tint, accent on the trailing icon. */
+  .row-link { cursor: pointer; }
+  .row-link:hover { background: var(--bg-1); text-decoration: none; }
+  .row-link:hover :global(svg) { color: var(--accent); }
+  .row-link .meta {
+    font-size: var(--t-xs);
+    color: var(--fg-3);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-wide);
+    margin-right: var(--s-3);
+  }
+
   .row .value {
     display: inline-flex;
     align-items: center;
@@ -284,55 +275,16 @@
     color: var(--fg);
   }
   .row .value.mono { font-family: var(--f-mono); }
-  .usage {
-    font-size: var(--t-xs);
-    color: var(--fg-3);
-  }
+  .usage { font-size: var(--t-xs); color: var(--fg-3); }
   .muted { color: var(--fg-3); }
-  .row-link {
-    margin-left: auto;
-    color: var(--fg-3);
-    font-family: var(--f-mono);
-    font-size: var(--t-2xs);
-    letter-spacing: var(--tr-wide);
-    text-transform: uppercase;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    text-decoration: none;
-  }
-  .row-link:hover { color: var(--accent); text-decoration: none; }
 
-  /* ── Navigation row — links into sub-pages. */
-  .nav-row {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: var(--s-5);
-    padding: var(--s-5) var(--s-6);
-    border-bottom: 1px solid var(--line);
-    color: inherit;
-    text-decoration: none;
-    transition: background var(--d-fast) var(--ease-out);
+  @media (max-width: 720px) {
+    /* Stack the label above the value on narrow viewports. The link
+       row keeps its "meta · →" right-aligned via flex inside the
+       value cell. */
+    .row { grid-template-columns: 1fr; gap: var(--s-2); }
+    .row-link .value { justify-content: flex-end; }
   }
-  .nav-row:hover {
-    background: var(--bg-1);
-    text-decoration: none;
-  }
-  .nav-row:hover :global(svg:last-child) { color: var(--accent); }
-  .nav-row-last { border-bottom: none; }
-  .nav-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--r-1);
-    background: var(--bg-2);
-    color: var(--fg);
-    display: grid;
-    place-items: center;
-  }
-  .nav-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .nav-text strong { color: var(--fg); font-size: var(--t-md); }
-  .nav-desc { color: var(--fg-2); font-size: var(--t-sm); }
 
   /* ── Appearance control rows. */
   .control {
@@ -346,35 +298,11 @@
   .control-last { border-bottom: none; }
   .control-text { display: flex; flex-direction: column; gap: 4px; }
   .control-desc { font-size: var(--t-xs); color: var(--fg-3); }
+  @media (max-width: 720px) {
+    .control { grid-template-columns: 1fr; }
+  }
 
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-1);
-    padding: 1px;
-  }
-  .seg-opt {
-    appearance: none;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    height: 24px;
-    padding: 0 var(--s-5);
-    font-family: var(--f-mono);
-    font-size: var(--t-xs);
-    font-weight: var(--weight-medium);
-    text-transform: uppercase;
-    letter-spacing: var(--tr-wide);
-    color: var(--fg-2);
-    border-radius: var(--r-1);
-    transition:
-      background var(--d-fast) var(--ease-out),
-      color var(--d-fast) var(--ease-out);
-  }
-  .seg-opt[data-active='true'] {
-    background: var(--bg-3);
-    color: var(--fg);
-  }
+  /* Segmented control styling moved to <Segmented> DS component. */
 
   .swatches { display: inline-flex; gap: 6px; }
   .swatch {
@@ -399,7 +327,7 @@
     clip: rect(0, 0, 0, 0);
   }
 
-  /* ── Danger band — hairline crit, action on the right. */
+  /* ── Danger band. */
   .danger {
     margin-top: var(--s-5);
     padding: var(--s-6);
@@ -408,6 +336,7 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--s-5);
+    flex-wrap: wrap;
   }
   .danger-text strong {
     color: var(--fg);

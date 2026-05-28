@@ -7,7 +7,9 @@
   import Button from '$lib/components/Button.svelte';
   import EmptyState from '$lib/components/EmptyState.svelte';
   import Icon from '$lib/components/Icon.svelte';
-  import { ScrollText, Search, Download } from '@lucide/svelte';
+  import Segmented from '$lib/components/Segmented.svelte';
+  import SearchInput from '$lib/components/SearchInput.svelte';
+  import { ScrollText, Download } from '@lucide/svelte';
 
   let entries = $state<AuditEntry[]>([]);
   let loading = $state(true);
@@ -89,15 +91,33 @@
     return `${e.target_type}/${e.target_id.slice(0, 8)}`;
   }
 
+  /**
+   * Render the audit payload as a single terse value — the most
+   * informative field for that action. Matches the design's compact
+   * audit log (e.g. `restart_service` not `kind=restart_service ·
+   * command_id=… · bulk=true`). Surfaces:
+   *   - command_* actions → the kind ("reboot")
+   *   - alert_*           → the rule_id slice
+   *   - login/logout/auth → the actor email (already in `actor_user_id`,
+   *     fall back to the action name itself)
+   *   - mutating CRUD     → the target_type ("alert_rule")
+   * The full payload remains available on row expand (TODO once row
+   * expand lands; for now opCell is the only summary). */
   function opCell(e: AuditEntry): string {
-    // Truncated JSON-payload summary. The full payload is on the row's
-    // expand (later — for now the truncation is informative).
-    try {
-      const s = JSON.stringify(e.payload);
-      return s.length > 60 ? s.slice(0, 60) + '…' : s;
-    } catch {
-      return '';
+    const p = (e.payload ?? {}) as Record<string, unknown>;
+    if (typeof p.kind === 'string') return p.kind;
+    if (typeof p.rule_id === 'string') return (p.rule_id as string).slice(0, 8);
+    if (typeof p.alert_id === 'string') return (p.alert_id as string).slice(0, 8);
+    if (typeof p.email === 'string') return p.email as string;
+    if (typeof p.hostname === 'string') return p.hostname as string;
+    // Generic fallback: first scalar value, truncated.
+    for (const v of Object.values(p)) {
+      if (typeof v === 'string' || typeof v === 'number') {
+        const s = String(v);
+        return s.length > 28 ? s.slice(0, 26) + '…' : s;
+      }
     }
+    return '';
   }
 </script>
 
@@ -112,21 +132,16 @@
 
 <!-- ── Toolbar ─────────────────────────────────────────────────── -->
 <div class="toolbar">
-  <div class="search">
-    <Icon icon={Search} size="sm" />
-    <input
-      type="text"
-      bind:value={query}
-      placeholder="filter actor / target / action"
-      autocomplete="off"
-      spellcheck="false"
-    />
-  </div>
-  <div class="seg">
-    <button type="button" class="seg-opt" data-active={tab === 'all'}  onclick={() => (tab = 'all')}>ALL</button>
-    <button type="button" class="seg-opt" data-active={tab === 'mut'}  onclick={() => (tab = 'mut')}>ACTIONS</button>
-    <button type="button" class="seg-opt" data-active={tab === 'auth'} onclick={() => (tab = 'auth')}>AUTH</button>
-  </div>
+  <SearchInput bind:value={query} placeholder="filter actor / target / action" width="320px" />
+  <Segmented
+    bind:value={tab as string}
+    ariaLabel="Audit category filter"
+    options={[
+      { value: 'all',  label: 'ALL' },
+      { value: 'mut',  label: 'ACTIONS' },
+      { value: 'auth', label: 'AUTH' }
+    ]}
+  />
   <span class="grow"></span>
   <Button variant="secondary" size="sm">
     <Icon icon={Download} size="sm" />&nbsp;Export CSV
@@ -210,54 +225,7 @@
   }
   .grow { flex: 1; }
 
-  .search {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 var(--s-5);
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-1);
-    color: var(--fg-3);
-    background: transparent;
-    width: 320px;
-    transition: border-color var(--d-fast) var(--ease-out);
-  }
-  .search:focus-within { border-color: var(--accent); }
-  .search input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--fg);
-    font-family: var(--f-mono);
-    font-size: 12px;
-    min-width: 0;
-  }
-
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-1);
-    padding: 1px;
-  }
-  .seg-opt {
-    appearance: none;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    height: 26px;
-    padding: 0 var(--s-5);
-    font-family: var(--f-mono);
-    font-size: 11px;
-    font-weight: var(--weight-medium);
-    text-transform: uppercase;
-    letter-spacing: var(--tr-wide);
-    color: var(--fg-2);
-    border-radius: var(--r-1);
-    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
-  }
-  .seg-opt[data-active='true'] { background: var(--bg-3); color: var(--fg); }
+  /* .seg + .search moved to <Segmented> + <SearchInput> DS components. */
 
   /* ── Log frame ─────────────────────────────────────────────── */
   .frame {

@@ -22,17 +22,25 @@
     position: relative;
     display: inline-flex;
   }
+  /* Cartography tooltip — small mono-uppercase stamp on a hairline pill.
+     Reads against either theme without needing per-mode overrides. */
   .tip {
     position: absolute;
-    background: var(--color-text-primary);
-    color: var(--color-text-inverse);
-    font-size: var(--text-xs);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    color: var(--fg);
+    border: 1px solid var(--line-3);
+    font-family: var(--f-mono);
+    font-size: 10px;
+    font-weight: var(--weight-medium);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-wide);
+    padding: 4px 8px;
+    border-radius: var(--r-1);
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--duration-fast);
+    box-shadow: var(--shadow-pop);
+    transition: opacity var(--d-fast) var(--ease-out);
     z-index: var(--z-tooltip);
   }
   .tip[data-placement='top'] {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { focusTrap } from '$lib/actions/focusTrap';
 
   type Side = 'right' | 'bottom';
 
@@ -38,7 +39,7 @@
 
 {#if open}
   <div class="backdrop" data-side={side} onclick={onBackdrop} role="presentation">
-    <div class="drawer" data-side={side} aria-modal="true" role="dialog">
+    <div class="drawer" data-side={side} aria-modal="true" role="dialog" tabindex="-1" use:focusTrap>
       {#if title}
         <header>
           <h2>{title}</h2>

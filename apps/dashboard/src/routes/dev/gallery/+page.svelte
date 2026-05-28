@@ -6,6 +6,19 @@
   import Badge from '$lib/components/Badge.svelte';
   import StatusDot from '$lib/components/StatusDot.svelte';
   import MetricGauge from '$lib/components/MetricGauge.svelte';
+  // Cartography primitives — added in the Helm 2.0 redesign.
+  import HelmGlyph from '$lib/components/HelmGlyph.svelte';
+  import MetricBar from '$lib/components/MetricBar.svelte';
+  import CornerMarks from '$lib/components/CornerMarks.svelte';
+  import Divider from '$lib/components/Divider.svelte';
+  import Vital from '$lib/components/Vital.svelte';
+  import SevTile from '$lib/components/SevTile.svelte';
+  import StatCell from '$lib/components/StatCell.svelte';
+  import BigMetric from '$lib/components/BigMetric.svelte';
+  import InfoGrid from '$lib/components/InfoGrid.svelte';
+  import PageHeader from '$lib/components/PageHeader.svelte';
+  import List from '$lib/components/List.svelte';
+  import ListItem from '$lib/components/ListItem.svelte';
   import Input from '$lib/components/Input.svelte';
   import Select from '$lib/components/Select.svelte';
   import Checkbox from '$lib/components/Checkbox.svelte';
@@ -92,13 +105,123 @@
   );
 </script>
 
-<header>
-  <h1>Helm DS · Gallery</h1>
-  <p>
-    Every primitive in every variant. Dev-only — not deployed to production. If you're
-    a friend joining the project, start here.
-  </p>
-</header>
+<PageHeader
+  title="Design system"
+  description="Every primitive in every variant. Dev-only — not deployed to production. If you're a friend joining the project, start here."
+>
+  {#snippet eyebrow()}<span>04 SYSTEM · cartography</span>{/snippet}
+</PageHeader>
+
+<!-- ── [04.A] Cartography primitives ─────────────────────────── -->
+<Divider stamp="[04.A]" label="CARTOGRAPHY · NEW IN HELM 2.0" />
+
+<section class="cart-row">
+  <div class="cart-pair">
+    <span class="lbl">HelmGlyph</span>
+    <div class="row">
+      <HelmGlyph size={24} />
+      <HelmGlyph size={32} />
+      <HelmGlyph size={48} />
+    </div>
+  </div>
+  <div class="cart-pair">
+    <span class="lbl">Divider</span>
+    <div class="col">
+      <Divider />
+      <Divider stamp="[01.A]" label="VITALS · 60s WINDOW" />
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="lbl">CornerMarks</span>
+  <div class="cm-demo">
+    <CornerMarks label="EXAMPLE">
+      <div class="cm-body">A framed region with printer's marks at each corner.</div>
+    </CornerMarks>
+  </div>
+</section>
+
+<section>
+  <span class="lbl">Vital cells (Fleet KPI band)</span>
+  <div class="vital-band">
+    <Vital label="ONLINE"  value={24} max={28} tone="ok"   sub="of 28"          index="01" />
+    <Vital label="DEGRADED" value={3}        tone="warn" sub="needs attention" index="02" />
+    <Vital label="CRITICAL" value={1}        tone="crit" sub="unreachable"     index="03" />
+    <Vital label="AVG CPU"  value="42%"      tone="ok"   sub="peak 78%"        spark={[20,22,21,28,26,30,38,42,46,50,42]} index="04" />
+  </div>
+</section>
+
+<section>
+  <span class="lbl">SevTile (Alerts)</span>
+  <div class="sev-band">
+    <SevTile label="CRITICAL" count={4} tone="crit" index="01" on onclick={() => {}} />
+    <SevTile label="WARNING"  count={7} tone="warn" index="02" on onclick={() => {}} />
+    <SevTile label="INFO"     count={2} tone="info" index="03" on={false} onclick={() => {}} />
+  </div>
+</section>
+
+<section>
+  <span class="lbl">MetricBar</span>
+  <div class="col" style="max-width:360px">
+    <MetricBar value={42} tone="ok"   label="CPU"  />
+    <MetricBar value={73} tone="warn" label="MEM"  />
+    <MetricBar value={91} tone="crit" label="DISK" />
+    <MetricBar value={null} tone="ok" label="TEMP" />
+  </div>
+</section>
+
+<section>
+  <span class="lbl">BigMetric</span>
+  <div class="bigm-band">
+    <BigMetric label="CPU"  value={42}   unit="%"  tone="ok"   hist={[20,22,21,28,26,30,38,42]} windowLabel="60m" />
+    <BigMetric label="MEM"  value={67}   unit="%"  tone="warn" hist={[50,55,60,62,64,66,67]}    windowLabel="60m" />
+    <BigMetric label="TEMP" value={null} unit="°C" tone="ok"   hist={[]}                         windowLabel="60m" />
+  </div>
+</section>
+
+<section>
+  <span class="lbl">StatCell (device-detail strip)</span>
+  <div class="stat-band">
+    <StatCell label="IP"        value="10.0.1.42" />
+    <StatCell label="MAC"       value="b8:27:eb:e6:bd:0c" />
+    <StatCell label="UPTIME"    value="14d 3h" />
+    <StatCell label="LAST SEEN" value="3s ago" last />
+  </div>
+</section>
+
+<section>
+  <span class="lbl">InfoGrid</span>
+  <InfoGrid items={[
+    ['HOSTNAME', 'helm-pi-04'],
+    ['MODEL',    'Raspberry Pi 5'],
+    ['ARCH',     'aarch64'],
+    ['MEMORY',   '8 GB LPDDR4'],
+    ['CORES',    '4'],
+    ['STORAGE',  '64 GB SD']
+  ]} />
+</section>
+
+<section>
+  <span class="lbl">List + ListItem</span>
+  <List>
+    <ListItem onclick={() => {}}>
+      <strong>helm-pi-01</strong>
+      <span class="muted">10.0.1.41 · 14d 3h uptime</span>
+    </ListItem>
+    <ListItem onclick={() => {}} state="selected">
+      <strong>helm-pi-02</strong>
+      <span class="muted">10.0.1.42 · 7d 12h uptime</span>
+    </ListItem>
+    <ListItem state="muted">
+      <strong>helm-pi-03</strong>
+      <span class="muted">unreachable</span>
+    </ListItem>
+  </List>
+</section>
+
+<!-- ── [04.B] Legacy primitives ─────────────────────────────── -->
+<Divider stamp="[04.B]" label="PRIMITIVES" />
 
 <section>
   <h2>Button</h2>
@@ -652,22 +775,68 @@
 />
 
 <style>
-  header {
-    margin-bottom: var(--space-8);
-    padding-bottom: var(--space-4);
-    border-bottom: var(--border-width) solid var(--color-border-default);
-  }
-  h1 { margin: 0 0 var(--space-2); font-size: var(--text-2xl); }
-  header p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-sm); max-width: 640px; }
-  section { margin-bottom: var(--space-8); }
+  /* PageHeader owns the top H1; section h2s and inline labels match the
+     stamp/lbl style used by the device-detail and fleet pages. */
+  section { margin: var(--s-6) 0 var(--s-7); }
   h2 {
-    font-size: var(--text-md);
-    margin: 0 0 var(--space-3);
-    color: var(--color-text-secondary);
+    font-family: var(--f-mono);
+    font-size: var(--t-2xs);
+    margin: 0 0 var(--s-4);
+    color: var(--fg-3);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tr-wider);
+    font-weight: var(--weight-medium);
   }
+
+  /* New cartography section helpers. */
+  .cart-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-6);
+    margin: var(--s-6) 0 var(--s-7);
+  }
+  @media (max-width: 720px) { .cart-row { grid-template-columns: 1fr; } }
+  .cart-pair { display: flex; flex-direction: column; gap: var(--s-3); }
+
+  .cm-demo {
+    padding: var(--s-5);
+    border: 1px solid var(--line);
+    max-width: 480px;
+    margin-top: var(--s-3);
+  }
+  .cm-body { padding: var(--s-5); color: var(--fg-1); font-size: var(--t-sm); }
+
+  .vital-band {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--line);
+    margin-top: var(--s-3);
+  }
+  @media (max-width: 720px) { .vital-band { grid-template-columns: repeat(2, 1fr); } }
+
+  .sev-band {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border: 1px solid var(--line);
+    margin-top: var(--s-3);
+  }
+  @media (max-width: 720px) { .sev-band { grid-template-columns: 1fr; } }
+
+  .bigm-band {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border: 1px solid var(--line);
+    margin-top: var(--s-3);
+  }
+  @media (max-width: 720px) { .bigm-band { grid-template-columns: 1fr; } }
+
+  .stat-band {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--line);
+    margin-top: var(--s-3);
+  }
+  @media (max-width: 720px) { .stat-band { grid-template-columns: repeat(2, 1fr); } }
   .row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-2); }
   .col { display: flex; flex-direction: column; gap: var(--space-2); }
   .grid {
