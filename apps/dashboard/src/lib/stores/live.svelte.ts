@@ -35,6 +35,10 @@ class LiveStore {
   metrics = $state<Record<string, DeviceMetrics>>({});
   statuses = $state<Record<string, LiveStatus['status']>>({});
   alerts = $state<LiveAlert[]>([]);
+  /** ms since-epoch of the most recent inbound event. `0` until first
+   *  message. Used by the StatusBar to render real stream freshness
+   *  ("LAT 1s" / "LAT 14s") instead of a fake `LAT 14MS`. */
+  lastEventAt = $state(0);
 
   private ws: WebSocket | null = null;
   private retry = 1000;
@@ -98,6 +102,7 @@ class LiveStore {
   }
 
   private apply(evt: LiveEvent) {
+    this.lastEventAt = Date.now();
     if (evt.type === 'metric') {
       this.metrics[evt.device_id] = {
         cpu: evt.cpu_pct,

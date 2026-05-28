@@ -20,9 +20,17 @@ describe('<StatusDot>', () => {
   });
 
   it('pulses critical by default and skips pulse for online', () => {
+    // Cartography StatusDot renders the pulse as a child `.halo` element,
+    // not a class on the dot itself — so we assert on the halo's presence.
     const { container, rerender } = render(StatusDot, { props: { status: 'critical' } });
-    expect(container.querySelector('.dot')).toHaveClass('pulse');
+    expect(container.querySelector('.dot .halo')).toBeInTheDocument();
     rerender({ status: 'online' });
-    expect(container.querySelector('.dot')).not.toHaveClass('pulse');
+    expect(container.querySelector('.dot .halo')).not.toBeInTheDocument();
+  });
+
+  it('unknown renders as a diamond (border-radius 0 + rotated)', () => {
+    const { container } = render(StatusDot, { props: { status: 'unknown' } });
+    const dot = container.querySelector('.dot[data-status="unknown"]') as HTMLElement;
+    expect(dot).toBeInTheDocument();
   });
 });

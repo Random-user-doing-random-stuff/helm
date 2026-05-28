@@ -1,75 +1,55 @@
+/* Helm 2.0 — spacing, radius, shadow, motion tokens.
+ *
+ * Cartography is brutalist: tight 8-based spacing with 2/4/6 micro stops,
+ * radii capped at 6px (most surfaces are 0–2), and shadows reserved for
+ * floating things (popovers, modals). No "default card shadow". */
+
 :root {
-  /* Raw spacing scale (4px base). Use these for micro spacing inside a
-     component. For layout-level spacing, prefer the semantic aliases
-     below — they let us tune the macro feel of the app without rewriting
-     every padding/margin. */
-  --space-0:  0;
-  --space-1:  4px;
-  --space-2:  8px;
-  --space-3:  12px;
-  --space-4:  16px;
-  --space-5:  20px;
-  --space-6:  24px;
-  --space-8:  32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
-  --space-20: 80px;
+  /* ── Spacing scale (cartography) ─────────────────────────────── */
+  --s-0:  0px;
+  --s-1:  2px;
+  --s-2:  4px;
+  --s-3:  6px;
+  --s-4:  8px;
+  --s-5:  12px;
+  --s-6:  16px;
+  --s-7:  24px;
+  --s-8:  32px;
+  --s-9:  48px;
+  --s-10: 64px;
+  --s-11: 96px;
 
-  /* Semantic aliases. Reach for these in layouts; the raw scale stays
-     for component-internal spacing.
-       stack-*   — vertical rhythm inside a content stack
-       section   — between major sections on a page
-       hero      — page top breathing room (above an H1) */
-  --space-stack-xs: var(--space-2);
-  --space-stack-sm: var(--space-3);
-  --space-stack-md: var(--space-4);
-  --space-stack-lg: var(--space-6);
-  --space-section:  var(--space-10);
-  --space-hero:     var(--space-12);
+  /* ── Radii (brutalist) ───────────────────────────────────────── */
+  --r-0:    0px;
+  --r-1:    2px;
+  --r-2:    4px;
+  --r-3:    6px;        /* maximum non-pill radius */
+  --r-pill: 9999px;
 
-  /* Radius. Heroes use 2xl, surfaces use xl, controls use md/sm, pills use full.
-     The mix of radii (not a single value everywhere) is what reads as "designed". */
-  --radius-sm:   4px;
-  --radius-md:   6px;
-  --radius-lg:   8px;
-  --radius-xl:   12px;
-  --radius-2xl:  16px;
-  --radius-full: 9999px;
-
+  /* ── Borders ─────────────────────────────────────────────────── */
   --border-width:          1px;
   --border-width-emphasis: 2px;
 
-  /* Shadows: longer + softer than the old set. The big jump in --shadow-md
-     and --shadow-lg is what makes elevated surfaces actually feel elevated.
-     Dark mode overrides these via [data-theme='dark'] below. */
-  --shadow-xs: 0 1px 2px rgba(15, 17, 22, 0.05);
-  --shadow-sm: 0 2px 4px rgba(15, 17, 22, 0.06), 0 1px 2px rgba(15, 17, 22, 0.04);
-  --shadow-md: 0 8px 16px rgba(15, 17, 22, 0.08), 0 2px 4px rgba(15, 17, 22, 0.04);
-  --shadow-lg: 0 20px 40px rgba(15, 17, 22, 0.12), 0 8px 16px rgba(15, 17, 22, 0.06);
-  --shadow-xl: 0 30px 60px rgba(15, 17, 22, 0.16), 0 12px 24px rgba(15, 17, 22, 0.08);
+  /* ── Shadows (rare — only for floating things) ───────────────── */
+  --shadow-pop:   0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 28px 64px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.45);
 
-  /* Brand-tinted shadow for the primary CTA. Subtle in light theme; the
-     colour token (--color-brand-shadow) bumps alpha in dark theme. */
-  --shadow-brand: 0 4px 12px var(--color-brand-shadow), 0 1px 3px var(--color-brand-shadow);
-  --shadow-critical: 0 4px 12px var(--color-critical-shadow), 0 1px 3px var(--color-critical-shadow);
+  --shadow-brand:    var(--shadow-pop);
+  --shadow-critical: var(--shadow-pop);
 
-  /* Ring (for focus halos). Two layers: outer halo + inner contrast ring,
-     so the focus state reads on both light and dark surfaces. */
-  --ring-offset:    2px;
-  --ring-brand:     0 0 0 var(--ring-offset) var(--color-bg-base),
-                    0 0 0 calc(var(--ring-offset) + 2px) var(--color-brand-500);
+  /* ── Motion ──────────────────────────────────────────────────── */
+  --d-instant: 80ms;
+  --d-fast:    140ms;
+  --d-base:    200ms;
+  --d-slow:    320ms;
+  --d-tick:    100ms;
 
-  --duration-instant: 80ms;
-  --duration-fast:    150ms;
-  --duration-base:    200ms;
-  --duration-slow:    320ms;
-  --duration-tick:    100ms;
-
-  --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out:    cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in:     cubic-bezier(0.4, 0, 1, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
+  /* ── z-index stack ───────────────────────────────────────────── */
   --z-base:     0;
   --z-sticky:   100;
   --z-dropdown: 200;
@@ -78,30 +58,68 @@
   --z-popover:  500;
   --z-toast:    600;
   --z-tooltip:  700;
-}
 
-/* Dark-mode shadow override. Against near-black backgrounds the light-mode
-   shadow alphas are invisible, so we bump them. Also shift the shadow base
-   colour to true black for cleaner depth. */
-[data-theme='dark'] {
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
-  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 8px 16px rgba(0, 0, 0, 0.40), 0 2px 4px rgba(0, 0, 0, 0.25);
-  --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.50), 0 8px 16px rgba(0, 0, 0, 0.30);
-  --shadow-xl: 0 30px 60px rgba(0, 0, 0, 0.55), 0 12px 24px rgba(0, 0, 0, 0.35);
-}
-@media (prefers-color-scheme: dark) {
-  [data-theme='system'] {
-    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
-    --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
-    --shadow-md: 0 8px 16px rgba(0, 0, 0, 0.40), 0 2px 4px rgba(0, 0, 0, 0.25);
-    --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.50), 0 8px 16px rgba(0, 0, 0, 0.30);
-    --shadow-xl: 0 30px 60px rgba(0, 0, 0, 0.55), 0 12px 24px rgba(0, 0, 0, 0.35);
-  }
+  /* ─────────────────────────────────────────────────────────────
+   * Legacy aliases — old `--space-*`, `--radius-*`, `--duration-*`,
+   * `--shadow-{xs,sm,md,lg,xl}` references. Mapped onto cartography
+   * stops so existing pages keep rendering.
+   * ───────────────────────────────────────────────────────────── */
+
+  --space-0:  var(--s-0);
+  --space-1:  var(--s-2);   /* 4 */
+  --space-2:  var(--s-4);   /* 8 */
+  --space-3:  var(--s-5);   /* 12 */
+  --space-4:  var(--s-6);   /* 16 */
+  --space-5:  var(--s-7);   /* 24 */
+  --space-6:  var(--s-7);   /* 24 */
+  --space-8:  var(--s-8);   /* 32 */
+  --space-10: var(--s-9);   /* 48 */
+  --space-12: var(--s-9);   /* 48 */
+  --space-16: var(--s-10);  /* 64 */
+  --space-20: var(--s-11);  /* 96 */
+
+  --space-stack-xs: var(--s-4);
+  --space-stack-sm: var(--s-5);
+  --space-stack-md: var(--s-6);
+  --space-stack-lg: var(--s-7);
+  --space-section:  var(--s-9);
+  --space-hero:     var(--s-10);
+
+  --radius-sm:   var(--r-1);
+  --radius-md:   var(--r-1);
+  --radius-lg:   var(--r-2);
+  --radius-xl:   var(--r-3);
+  --radius-2xl:  var(--r-3);
+  --radius-full: var(--r-pill);
+
+  --duration-instant: var(--d-instant);
+  --duration-fast:    var(--d-fast);
+  --duration-base:    var(--d-base);
+  --duration-slow:    var(--d-slow);
+  --duration-tick:    var(--d-tick);
+
+  /* Old soft shadow set → cartography has effectively none on default
+     surfaces. Aliases stay defined (so existing CSS doesn't break) but
+     resolve to "nothing visible" for hairline surfaces, and to the
+     stronger pop/modal shadows for floating things. */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: var(--shadow-pop);
+  --shadow-lg: var(--shadow-pop);
+  --shadow-xl: var(--shadow-modal);
+
+  /* Focus halo built from accent. */
+  --ring-offset: 2px;
+  --ring-brand:
+    0 0 0 var(--ring-offset) var(--bg),
+    0 0 0 calc(var(--ring-offset) + 2px) var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --d-fast: 0ms;
+    --d-base: 0ms;
+    --d-slow: 0ms;
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-slow: 0ms;

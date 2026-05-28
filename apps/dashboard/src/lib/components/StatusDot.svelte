@@ -30,75 +30,70 @@
     class="dot"
     data-status={status}
     data-size={size}
-    class:pulse={shouldPulse}
     role="status"
     aria-label={labels[status]}
-  ></span>
+  >
+    {#if shouldPulse}<span class="halo" aria-hidden="true"></span>{/if}
+  </span>
   {#if label}
     <span class="label">{labels[status]}</span>
   {/if}
 </span>
 
 <style>
+  /* Cartography status dot.
+     - `online` / `degraded` / `critical` / `offline` render as a small
+       coloured disc.
+     - `unknown` renders as a rotated square ("diamond") — distinct from
+       the discs so it reads as "we don't know" rather than "another
+       known state".
+     - `critical` always shows the helm-pulse halo (unless the caller
+       overrides with `pulse={false}`). The halo is a child element
+       absolutely positioned, so it can scale without disturbing
+       inline-block layout. */
+
   .wrap {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--s-4);
   }
   .dot {
+    position: relative;
     display: inline-block;
-    border-radius: var(--radius-full);
     flex-shrink: 0;
+    vertical-align: middle;
+    border-radius: 50%;
   }
-  .dot[data-size='sm'] {
-    width: 8px;
-    height: 8px;
-  }
-  .dot[data-size='md'] {
-    width: 10px;
-    height: 10px;
-  }
-  .dot[data-size='lg'] {
-    width: 14px;
-    height: 14px;
-  }
-  .dot[data-status='online'] {
-    background: var(--color-status-online);
-  }
-  .dot[data-status='degraded'] {
-    background: var(--color-status-degraded);
-  }
-  .dot[data-status='critical'] {
-    background: var(--color-status-critical);
-  }
-  .dot[data-status='offline'] {
-    background: var(--color-status-offline);
-  }
+  .dot[data-size='sm'] { width: 7px;  height: 7px; }
+  .dot[data-size='md'] { width: 9px;  height: 9px; }
+  .dot[data-size='lg'] { width: 12px; height: 12px; }
+
+  .dot[data-status='online']   { background: var(--ok); }
+  .dot[data-status='degraded'] { background: var(--warn); }
+  .dot[data-status='critical'] { background: var(--crit); }
+  .dot[data-status='offline']  { background: var(--neu); }
+
+  /* Unknown = diamond. We square the corners and rotate 45deg. */
   .dot[data-status='unknown'] {
-    background: var(--color-status-unknown);
+    background: var(--info);
+    border-radius: 0;
+    transform: rotate(45deg);
   }
-  .pulse {
-    animation: pulse 1.6s var(--ease-in-out) infinite;
+
+  .halo {
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    background: currentColor;
+    color: var(--crit);
+    opacity: 0.25;
+    animation: helm-pulse 1.8s var(--ease-out) infinite;
   }
   .label {
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-  }
-  @keyframes pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 currentColor;
-      opacity: 1;
-    }
-    50% {
-      box-shadow: 0 0 0 6px transparent;
-      opacity: 0.7;
-    }
+    font-size: var(--t-sm);
+    color: var(--fg-1);
   }
   @media (prefers-reduced-motion: reduce) {
-    .pulse {
-      animation: none;
-      opacity: 0.85;
-    }
+    .halo { animation: none; opacity: 0.4; }
   }
 </style>

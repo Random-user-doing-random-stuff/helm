@@ -4,40 +4,52 @@
   box-sizing: border-box;
 }
 
-html,
-body {
+html, body {
   margin: 0;
   padding: 0;
-  background: var(--color-bg-base);
-  color: var(--color-text-primary);
-  font-family: var(--font-sans);
-  font-size: var(--text-base);
-  line-height: var(--leading-base);
-  letter-spacing: var(--tracking-normal);
+  background: var(--bg);
+  color: var(--fg-1);
+  font-family: var(--f-sans);
+  font-size: var(--t-base);
+  line-height: 1.45;
+  letter-spacing: var(--tr-norm);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  /* Inter feature set: alternate single-storey 'a' (cv11) + straight quotes
-     (ss03) + tabular numerals (tnum). Tabular numerals stop digits from
-     re-flowing when values change in tables / KPI cards. */
-  font-feature-settings: 'cv11', 'ss03', 'tnum';
+  /* IBM Plex Sans features: alternate single-storey 'a' (cv11), straight
+     quotes (ss03), tabular numerals (tnum). */
+  font-feature-settings: 'ss01', 'ss03', 'cv11';
 }
 
-/* Mono inherits tabular numerals automatically; lock it in to be explicit. */
+/* Backdrop chart-paper grid — the persistent character of the system.
+   pointer-events: none so it never interferes with hit-testing. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--bg-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none;
+  z-index: 0;
+}
+
 .mono,
 code,
 pre,
 kbd,
-samp {
-  font-family: var(--font-mono);
-  font-feature-settings: 'tnum', 'zero';
+samp,
+.num {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
 }
+.num { font-feature-settings: 'tnum', 'ss01'; }
 
 a {
-  color: var(--color-brand-600);
+  color: var(--accent);
   text-decoration: none;
 }
-
 a:hover {
   text-decoration: underline;
 }
@@ -46,22 +58,143 @@ button {
   font-family: inherit;
 }
 
-/* Display utility — for page H1s, hero numbers, anything that should feel
-   "set" rather than typed. Apply via class so existing components opt in. */
-.display {
-  font-family: var(--font-display);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tight);
+:focus-visible {
+  outline: var(--border-width-emphasis) solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-1);
 }
 
-/* Number utility — guarantees tabular nums even on pages that override the
-   global font-feature-settings. Use on any value that mutates live. */
+::selection {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* Scrollbars: thin, hairline-tinted. */
+* { scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--line-3); }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* ── Editorial type roles ─────────────────────────────────────── */
+
+.display {
+  font-family: var(--f-display);
+  font-weight: var(--weight-medium);
+  font-size: var(--t-display);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  color: var(--fg);
+}
+.h-1 {
+  font-family: var(--f-display);
+  font-weight: var(--weight-medium);
+  font-size: var(--t-3xl);
+  line-height: 1.05;
+  letter-spacing: var(--tr-tight);
+  color: var(--fg);
+  margin: 0;
+}
+.h-2 {
+  font-family: var(--f-display);
+  font-weight: var(--weight-medium);
+  font-size: var(--t-2xl);
+  line-height: 1.1;
+  letter-spacing: var(--tr-tight);
+  color: var(--fg);
+  margin: 0;
+}
+.h-3 {
+  font-family: var(--f-sans);
+  font-weight: var(--weight-semibold);
+  font-size: var(--t-lg);
+  line-height: 1.2;
+  color: var(--fg);
+  margin: 0;
+}
+
+/* Stamped section index — small mono-uppercase with bracket numerals.
+   `[01.A] VITALS · 60s WINDOW` style. */
+.stamp {
+  font-family: var(--f-mono);
+  font-size: var(--t-2xs);
+  font-weight: var(--weight-medium);
+  text-transform: uppercase;
+  letter-spacing: var(--tr-wider);
+  color: var(--fg-3);
+}
+
+/* All-caps small label, mono. */
+.lbl {
+  font-family: var(--f-mono);
+  font-size: var(--t-2xs);
+  font-weight: var(--weight-medium);
+  text-transform: uppercase;
+  letter-spacing: var(--tr-wider);
+  color: var(--fg-2);
+}
+
+/* Big numeric — values, KPIs. Tabular nums lock columns. */
+.metric {
+  font-family: var(--f-mono);
+  font-feature-settings: 'tnum';
+  font-variant-numeric: tabular-nums;
+  font-size: var(--t-2xl);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+
+/* Tabular numerals utility — for any number that may mutate live. */
 .tnum {
   font-variant-numeric: tabular-nums;
 }
 
-:focus-visible {
-  outline: var(--border-width-emphasis) solid var(--color-brand-500);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+/* ── Keyframes ─────────────────────────────────────────────────── */
+
+@keyframes helm-pulse {
+  0%   { transform: scale(0.9); opacity: 0.35; }
+  70%  { transform: scale(2.0); opacity: 0; }
+  100% { transform: scale(2.0); opacity: 0; }
+}
+@keyframes helm-blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.25; }
+}
+@keyframes helm-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes helm-slide-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes helm-stagger {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes helm-scan {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+
+/* Sequential entrance for KPI rows / vital cells. */
+.stagger > * {
+  opacity: 0;
+  animation: helm-stagger 360ms var(--ease-out) forwards;
+}
+.stagger > *:nth-child(1) { animation-delay: 40ms; }
+.stagger > *:nth-child(2) { animation-delay: 80ms; }
+.stagger > *:nth-child(3) { animation-delay: 120ms; }
+.stagger > *:nth-child(4) { animation-delay: 160ms; }
+.stagger > *:nth-child(5) { animation-delay: 200ms; }
+.stagger > *:nth-child(6) { animation-delay: 240ms; }
+.stagger > *:nth-child(7) { animation-delay: 280ms; }
+.stagger > *:nth-child(8) { animation-delay: 320ms; }
+.stagger > *:nth-child(n+9) { animation-delay: 360ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

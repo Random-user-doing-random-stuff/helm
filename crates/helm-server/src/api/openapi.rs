@@ -48,6 +48,7 @@ use crate::api::routes::{
         security::totp_disable,
         tenants::me,
         users::list,
+        users::me,
         users::get_one,
         users::invite,
         users::set_role,

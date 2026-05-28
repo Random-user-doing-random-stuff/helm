@@ -23,6 +23,11 @@ use uuid::Uuid;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list).post(invite))
+        // `/me` MUST be registered before `/{id}` so axum doesn't treat
+        // the literal "me" as a UUID path param. The handler is
+        // accessible to every authenticated role (viewer included) —
+        // it's just the calling user's own row.
+        .route("/me", get(me))
         .route("/{id}", get(get_one).delete(deactivate))
         .route("/{id}/role", patch(set_role))
         .route("/{id}/reactivate", post(reactivate))
@@ -91,6 +96,25 @@ pub async fn list(
     require_admin(&ctx)?;
     let rows = users::list(&state.db, ctx.tenant_id).await?;
     Ok(Json(rows.into_iter().map(Into::into).collect()))
+}
+
+/// The caller's own row. No admin gate — every authenticated user can
+/// see their own profile. Used by the dashboard to render the operator
+/// line + MFA status on the settings page without dragging the full
+/// user list down (which was admin-only and noisy in the logs).
+#[utoipa::path(
+    get, path = "/api/v1/users/me",
+    responses((status = 200, body = UserDto), (status = 404)),
+    security(("bearer" = []))
+)]
+pub async fn me(
+    State(state): State<AppState>,
+    Extension(ctx): Extension<AuthCtx>,
+) -> ApiResult<Json<UserDto>> {
+    let row = users::get(&state.db, ctx.tenant_id, ctx.user_id)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    Ok(Json(row.into()))
 }
 
 #[utoipa::path(

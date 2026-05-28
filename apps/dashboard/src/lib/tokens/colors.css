@@ -1,170 +1,300 @@
-/* Helm DS — color tokens. Never hardcode hex in .svelte; reference these.
+/* Helm 2.0 — Industrial Cartography colour tokens.
  *
- * Brand: "Helm Cobalt" — distinct from default Tailwind blue/indigo. Full
- * 50→950 ladder so hover/active/focus/disabled states have somewhere to draw.
- * Status colours expand the same way (each gets a 100 mid-tint for badge /
- * banner backgrounds that still readable in both themes).
+ * Dark-first deep-slate surfaces, off-white chart-paper foregrounds, a single
+ * high-voltage lime accent (never used as a background fill). Hairlines instead
+ * of borders+shadows.
  *
- * The light/dark split keeps tokens DRY: each block redefines only what
- * actually changes between themes. */
+ * This file defines BOTH the new cartography-native vars (`--bg`, `--fg`,
+ * `--accent`, etc.) AND legacy aliases (`--color-bg-surface`,
+ * `--color-text-primary`, …) so existing components keep rendering while pages
+ * are migrated to the new names. Aliases live at the bottom of each theme block.
+ */
 
 :root {
-  color-scheme: light;
-
-  /* Neutrals — light */
-  --color-bg-base: #f7f7f9;
-  --color-bg-surface: #ffffff;
-  --color-bg-subtle: #f1f2f5;
-  --color-bg-muted: #e3e5eb;
-  --color-bg-inverse: #18181b;
-  --color-border-default: #e4e4e9;
-  --color-border-strong: #a1a1aa;
-  --color-text-primary: #121317;
-  --color-text-secondary: #4a4d57;
-  --color-text-tertiary: #6e7280;
-  --color-text-inverse: #fafafa;
-
-  /* Brand — Helm Cobalt. Used for primary actions, focus rings, active nav. */
-  --color-brand-50:  #f0f2ff;
-  --color-brand-100: #e1e5ff;
-  --color-brand-200: #c8cfff;
-  --color-brand-300: #a5b0ff;
-  --color-brand-400: #7e87f7;
-  --color-brand-500: #5a5fee;
-  --color-brand-600: #3b48e0; /* primary surface */
-  --color-brand-700: #2e36c4;
-  --color-brand-800: #2a309e;
-  --color-brand-900: #272d7e;
-  --color-brand-950: #181a4d;
-
-  /* Semantic — device states. Each gets a 100 (badge/banner bg) on top of
-     the base + bg pair. */
-  --color-status-online:        #0a9d6f;
-  --color-status-online-100:    #d1fae5;
-  --color-status-online-bg:     #ecfdf5;
-  --color-status-degraded:      #d97706;
-  --color-status-degraded-100:  #fef3c7;
-  --color-status-degraded-bg:   #fffbeb;
-  --color-status-critical:      #dc2626;
-  --color-status-critical-100:  #fee2e2;
-  --color-status-critical-bg:   #fef2f2;
-  --color-status-offline:       #6e7280;
-  --color-status-offline-100:   #e3e5eb;
-  --color-status-offline-bg:    #f4f4f5;
-  --color-status-unknown:       #a855f7;
-  --color-status-unknown-100:   #f3e8ff;
-
-  /* Data viz — tuned palette (not raw named hues). Order matters: pairs
-     near each other should be visually distinct. */
-  --color-viz-1: #3b48e0; /* brand cobalt */
-  --color-viz-2: #0a9d6f; /* online green */
-  --color-viz-3: #dc2626; /* critical red */
-  --color-viz-4: #d97706; /* degraded amber */
-  --color-viz-5: #7c3aed; /* violet */
-  --color-viz-6: #0891b2; /* cyan */
-  --color-viz-7: #db2777; /* magenta */
-  --color-viz-8: #4d7c0f; /* moss */
-
-  /* Metric thresholds (separate from device-status so they can evolve
-     independently — e.g., orange might shift to amber-100 for low-vis). */
-  --color-metric-ok:   #0a9d6f;
-  --color-metric-warn: #d97706;
-  --color-metric-crit: #dc2626;
-
-  /* Tinted shadows — only useful in light theme; dark theme defines its own. */
-  --color-brand-shadow: rgba(59, 72, 224, 0.28);
-  --color-critical-shadow: rgba(220, 38, 38, 0.28);
-}
-
-/* Dark-mode overrides. Two selectors so the user can pick explicitly via
-   <html data-theme='dark'> OR delegate to the OS via 'system'.
-   The token list inside both selectors must stay in sync. */
-
-[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-bg-base: #0a0a0c;
-  --color-bg-surface: #141417;
-  --color-bg-subtle: #1d1d22;
-  --color-bg-muted: #2a2a31;
-  --color-bg-inverse: #fafafa;
-  --color-border-default: #26262d;
-  --color-border-strong: #52525b;
-  --color-text-primary: #fafafa;
-  --color-text-secondary: #c5c7d0;
-  --color-text-tertiary: #8a8d97;
-  /* text-inverse must invert when the theme inverts, or Tooltip/Toast/
-     primary button text becomes invisible. */
-  --color-text-inverse: #141417;
+  /* ── Surfaces ────────────────────────────────────────────────── */
+  --bg:       #0B0D10;   /* page */
+  --bg-1:     #0F1217;   /* card / panel */
+  --bg-2:     #16191E;   /* raised */
+  --bg-3:     #1D2127;   /* inputs, pressed */
+  --bg-grid:  rgba(255, 255, 255, 0.02);
 
-  /* Brand: lift one stop so the primary surface still pops against the
-     darker bg. brand-50 becomes a *dark* tint (text on top is now light). */
-  --color-brand-50:  #161a4d;
-  --color-brand-100: #1e2570;
-  --color-brand-200: #2a3299;
-  --color-brand-300: #4046c0;
-  --color-brand-400: #5a5fee;
-  --color-brand-500: #7079ff;
-  --color-brand-600: #5a5fee; /* primary surface — was 600 in light */
-  --color-brand-700: #4046c0;
-  --color-brand-800: #2a3299;
-  --color-brand-900: #1e2570;
-  --color-brand-950: #161a4d;
+  /* ── Foregrounds ─────────────────────────────────────────────── */
+  --fg:       #F1EEDC;   /* high-emphasis — chart-paper off-white */
+  --fg-1:     #C6C2B0;   /* body */
+  --fg-2:     #8A8779;   /* secondary, labels */
+  --fg-3:     #5A5A52;   /* tertiary */
+  --fg-4:     #3A3A35;   /* disabled / dividers */
 
-  --color-status-online-100:    #052e1f;
-  --color-status-online-bg:     #022c22;
-  --color-status-degraded-100:  #3a1d04;
-  --color-status-degraded-bg:   #451a03;
-  --color-status-critical-100:  #3f0a0a;
-  --color-status-critical-bg:   #450a0a;
-  --color-status-offline-100:   #2a2a31;
-  --color-status-offline-bg:    #1d1d22;
-  --color-status-unknown-100:   #2e1147;
+  /* ── Hairlines ───────────────────────────────────────────────── */
+  --line:     #20242A;
+  --line-2:   #2C313A;
+  --line-3:   #3A4150;
 
-  /* Dark-mode shadows: high alpha against near-black, otherwise invisible. */
-  --color-brand-shadow: rgba(90, 95, 238, 0.40);
-  --color-critical-shadow: rgba(220, 38, 38, 0.40);
+  /* ── Brand: high-voltage lime. Never a background fill. ──────── */
+  --accent:        #D4F23F;
+  --accent-fg:     #0B0D10;
+  --accent-hover:  #E3FF55;
+  --accent-press:  #B6D328;
+  --accent-soft:   rgba(212, 242, 63, 0.08);
+  --accent-edge:   rgba(212, 242, 63, 0.35);
+
+  /* ── Semantic ────────────────────────────────────────────────── */
+  --ok:        #6CE3A8;
+  --ok-soft:   rgba(108, 227, 168, 0.08);
+  --warn:      #F2B23F;
+  --warn-soft: rgba(242, 178, 63, 0.10);
+  --crit:      #FF5945;
+  --crit-soft: rgba(255, 89, 69, 0.10);
+  --info:      #6AB8FF;
+  --info-soft: rgba(106, 184, 255, 0.10);
+  --neu:       #7C7C72;
+  --neu-soft:  rgba(124, 124, 114, 0.10);
+
+  /* ─────────────────────────────────────────────────────────────
+   * Legacy aliases — map old `--color-*` names to cartography vars.
+   * Pages haven't been migrated yet; these keep them rendering.
+   * Remove a row only after auditing all callers.
+   * ───────────────────────────────────────────────────────────── */
+
+  --color-bg-base:        var(--bg);
+  --color-bg-surface:     var(--bg-1);
+  --color-bg-subtle:      var(--bg-2);
+  --color-bg-muted:       var(--bg-3);
+  --color-bg-inverse:     var(--fg);
+  --color-border-default: var(--line);
+  --color-border-strong:  var(--line-3);
+  --color-text-primary:   var(--fg);
+  --color-text-secondary: var(--fg-1);
+  --color-text-tertiary:  var(--fg-2);
+  --color-text-inverse:   var(--accent-fg);
+
+  /* Brand ladder collapsed onto the single cartography accent. Hover/press
+     stops map to the accent variants; mid-ladder stops fall back to
+     edge/soft so things like brand-100 backgrounds in old code render
+     subtly instead of jarringly. */
+  --color-brand-50:  var(--accent-soft);
+  --color-brand-100: var(--accent-edge);
+  --color-brand-200: var(--accent-edge);
+  --color-brand-300: var(--accent);
+  --color-brand-400: var(--accent);
+  --color-brand-500: var(--accent-hover);
+  --color-brand-600: var(--accent);
+  --color-brand-700: var(--accent-press);
+  --color-brand-800: var(--accent-press);
+  --color-brand-900: var(--accent-press);
+  --color-brand-950: var(--accent-press);
+
+  --color-status-online:        var(--ok);
+  --color-status-online-100:    var(--ok-soft);
+  --color-status-online-bg:     var(--ok-soft);
+  --color-status-degraded:      var(--warn);
+  --color-status-degraded-100:  var(--warn-soft);
+  --color-status-degraded-bg:   var(--warn-soft);
+  --color-status-critical:      var(--crit);
+  --color-status-critical-100:  var(--crit-soft);
+  --color-status-critical-bg:   var(--crit-soft);
+  --color-status-offline:       var(--neu);
+  --color-status-offline-100:   var(--neu-soft);
+  --color-status-offline-bg:    var(--neu-soft);
+  --color-status-unknown:       var(--info);
+  --color-status-unknown-100:   var(--info-soft);
+
+  --color-metric-ok:   var(--ok);
+  --color-metric-warn: var(--warn);
+  --color-metric-crit: var(--crit);
+
+  --color-brand-shadow:    rgba(212, 242, 63, 0.18);
+  --color-critical-shadow: rgba(255, 89, 69, 0.18);
+
+  /* Data-viz palette (unchanged in spirit — just retuned for cartography). */
+  --color-viz-1: var(--accent);
+  --color-viz-2: var(--ok);
+  --color-viz-3: var(--crit);
+  --color-viz-4: var(--warn);
+  --color-viz-5: #B69CFF;
+  --color-viz-6: var(--info);
+  --color-viz-7: #FF8AC2;
+  --color-viz-8: #9FE07A;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+ * Accent palettes. The default lime is set on :root above; these
+ * selectors override --accent + paired vars when the user picks a
+ * different hue from /settings. Single source of truth, applied via
+ * `<html data-accent="lime|azur|ambr|cor">`.
+ * ───────────────────────────────────────────────────────────────── */
+
+[data-accent='lime'] {
+  --accent:       #D4F23F;
+  --accent-fg:    #0B0D10;
+  --accent-hover: #E3FF55;
+  --accent-press: #B6D328;
+  --accent-soft:  rgba(212, 242, 63, 0.08);
+  --accent-edge:  rgba(212, 242, 63, 0.35);
+  --color-brand-shadow: rgba(212, 242, 63, 0.18);
+}
+[data-accent='azur'] {
+  --accent:       #6AB8FF;
+  --accent-fg:    #04111E;
+  --accent-hover: #82C7FF;
+  --accent-press: #4A9AE5;
+  --accent-soft:  rgba(106, 184, 255, 0.08);
+  --accent-edge:  rgba(106, 184, 255, 0.35);
+  --color-brand-shadow: rgba(106, 184, 255, 0.18);
+}
+[data-accent='ambr'] {
+  --accent:       #F2B23F;
+  --accent-fg:    #1A1206;
+  --accent-hover: #FBC55E;
+  --accent-press: #D89522;
+  --accent-soft:  rgba(242, 178, 63, 0.10);
+  --accent-edge:  rgba(242, 178, 63, 0.40);
+  --color-brand-shadow: rgba(242, 178, 63, 0.22);
+}
+[data-accent='cor'] {
+  --accent:       #FF7A5C;
+  --accent-fg:    #1F0A06;
+  --accent-hover: #FF9277;
+  --accent-press: #E55838;
+  --accent-soft:  rgba(255, 122, 92, 0.10);
+  --accent-edge:  rgba(255, 122, 92, 0.40);
+  --color-brand-shadow: rgba(255, 122, 92, 0.22);
+}
+
+/* Light-theme accent overrides — keep contrast on chart-paper bg. The
+   lime is darkened (cream + bright lime → mush); the other three darken
+   one stop too. */
+[data-theme='light'][data-accent='lime'] {
+  --accent:       #5C7E0F;
+  --accent-fg:    #F1EEDC;
+  --accent-hover: #6F9714;
+  --accent-press: #4B690B;
+  --accent-soft:  rgba(92, 126, 15, 0.10);
+  --accent-edge:  rgba(92, 126, 15, 0.35);
+  --color-brand-shadow: rgba(92, 126, 15, 0.20);
+}
+[data-theme='light'][data-accent='azur'] {
+  --accent:       #1F5FB8;
+  --accent-fg:    #F1EEDC;
+  --accent-hover: #2B6FC9;
+  --accent-press: #18509A;
+  --accent-soft:  rgba(31, 95, 184, 0.10);
+  --accent-edge:  rgba(31, 95, 184, 0.35);
+  --color-brand-shadow: rgba(31, 95, 184, 0.20);
+}
+[data-theme='light'][data-accent='ambr'] {
+  --accent:       #A66B00;
+  --accent-fg:    #F1EEDC;
+  --accent-hover: #B97C10;
+  --accent-press: #875700;
+  --accent-soft:  rgba(166, 107, 0, 0.10);
+  --accent-edge:  rgba(166, 107, 0, 0.35);
+  --color-brand-shadow: rgba(166, 107, 0, 0.20);
+}
+[data-theme='light'][data-accent='cor'] {
+  --accent:       #C8341E;
+  --accent-fg:    #F1EEDC;
+  --accent-hover: #D74B36;
+  --accent-press: #A82716;
+  --accent-soft:  rgba(200, 52, 30, 0.10);
+  --accent-edge:  rgba(200, 52, 30, 0.35);
+  --color-brand-shadow: rgba(200, 52, 30, 0.20);
+}
+
+/* ─────────────────────────────────────────────────────────────────
+ * Light variant: "chart paper" — off-white background, dark ink.
+ * Accent darkens for legibility (lime on cream = mush).
+ * ───────────────────────────────────────────────────────────────── */
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg:       #F1EEDC;
+  --bg-1:     #ECE9D5;
+  --bg-2:     #E3DFC8;
+  --bg-3:     #D9D4BB;
+  --bg-grid:  rgba(0, 0, 0, 0.04);
+
+  --fg:       #14171C;
+  --fg-1:     #2B2E36;
+  --fg-2:     #5B5E63;
+  --fg-3:     #7E7F7A;
+  --fg-4:     #A6A59A;
+
+  --line:     #C9C4AB;
+  --line-2:   #B0AB92;
+  --line-3:   #8E8975;
+
+  --accent:        #5C7E0F;
+  --accent-fg:     #F1EEDC;
+  --accent-hover:  #6F9714;
+  --accent-press:  #4B690B;
+  --accent-soft:   rgba(92, 126, 15, 0.10);
+  --accent-edge:   rgba(92, 126, 15, 0.35);
+
+  --ok:        #1F8554;
+  --ok-soft:   rgba(31, 133, 84, 0.10);
+  --warn:      #B47B00;
+  --warn-soft: rgba(180, 123, 0, 0.12);
+  --crit:      #C8341E;
+  --crit-soft: rgba(200, 52, 30, 0.10);
+  --info:      #2C6EBD;
+  --info-soft: rgba(44, 110, 189, 0.10);
+  --neu:       #65655B;
+  --neu-soft:  rgba(101, 101, 91, 0.10);
+
+  --color-brand-shadow:    rgba(92, 126, 15, 0.20);
+  --color-critical-shadow: rgba(200, 52, 30, 0.20);
 }
 
 @media (prefers-color-scheme: dark) {
   [data-theme='system'] {
     color-scheme: dark;
+    /* No overrides needed — :root is already dark-first. The selector is
+       kept so `data-theme="system"` participates in the media query. */
+  }
+}
+@media (prefers-color-scheme: light) {
+  [data-theme='system'] {
+    color-scheme: light;
 
-    --color-bg-base: #0a0a0c;
-    --color-bg-surface: #141417;
-    --color-bg-subtle: #1d1d22;
-    --color-bg-muted: #2a2a31;
-    --color-bg-inverse: #fafafa;
-    --color-border-default: #26262d;
-    --color-border-strong: #52525b;
-    --color-text-primary: #fafafa;
-    --color-text-secondary: #c5c7d0;
-    --color-text-tertiary: #8a8d97;
-    --color-text-inverse: #141417;
+    --bg:       #F1EEDC;
+    --bg-1:     #ECE9D5;
+    --bg-2:     #E3DFC8;
+    --bg-3:     #D9D4BB;
+    --bg-grid:  rgba(0, 0, 0, 0.04);
 
-    --color-brand-50:  #161a4d;
-    --color-brand-100: #1e2570;
-    --color-brand-200: #2a3299;
-    --color-brand-300: #4046c0;
-    --color-brand-400: #5a5fee;
-    --color-brand-500: #7079ff;
-    --color-brand-600: #5a5fee;
-    --color-brand-700: #4046c0;
-    --color-brand-800: #2a3299;
-    --color-brand-900: #1e2570;
-    --color-brand-950: #161a4d;
+    --fg:       #14171C;
+    --fg-1:     #2B2E36;
+    --fg-2:     #5B5E63;
+    --fg-3:     #7E7F7A;
+    --fg-4:     #A6A59A;
 
-    --color-status-online-100:    #052e1f;
-    --color-status-online-bg:     #022c22;
-    --color-status-degraded-100:  #3a1d04;
-    --color-status-degraded-bg:   #451a03;
-    --color-status-critical-100:  #3f0a0a;
-    --color-status-critical-bg:   #450a0a;
-    --color-status-offline-100:   #2a2a31;
-    --color-status-offline-bg:    #1d1d22;
-    --color-status-unknown-100:   #2e1147;
+    --line:     #C9C4AB;
+    --line-2:   #B0AB92;
+    --line-3:   #8E8975;
 
-    --color-brand-shadow: rgba(90, 95, 238, 0.40);
-    --color-critical-shadow: rgba(220, 38, 38, 0.40);
+    --accent:        #5C7E0F;
+    --accent-fg:     #F1EEDC;
+    --accent-hover:  #6F9714;
+    --accent-press:  #4B690B;
+    --accent-soft:   rgba(92, 126, 15, 0.10);
+    --accent-edge:   rgba(92, 126, 15, 0.35);
+
+    --ok:        #1F8554;
+    --ok-soft:   rgba(31, 133, 84, 0.10);
+    --warn:      #B47B00;
+    --warn-soft: rgba(180, 123, 0, 0.12);
+    --crit:      #C8341E;
+    --crit-soft: rgba(200, 52, 30, 0.10);
+    --info:      #2C6EBD;
+    --info-soft: rgba(44, 110, 189, 0.10);
+    --neu:       #65655B;
+    --neu-soft:  rgba(101, 101, 91, 0.10);
+
+    --color-brand-shadow:    rgba(92, 126, 15, 0.20);
+    --color-critical-shadow: rgba(200, 52, 30, 0.20);
   }
 }

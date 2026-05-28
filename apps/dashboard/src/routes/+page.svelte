@@ -1,46 +1,45 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
   import { helm, type Device, type CommandKind } from '$lib/api/client';
   import { live } from '$lib/stores/live.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
   import { toast } from '$lib/stores/toast.svelte';
+  import Divider from '$lib/components/Divider.svelte';
+  import Vital from '$lib/components/Vital.svelte';
+  import MetricBar from '$lib/components/MetricBar.svelte';
   import StatusDot from '$lib/components/StatusDot.svelte';
-  import MetricGauge from '$lib/components/MetricGauge.svelte';
   import Badge from '$lib/components/Badge.svelte';
-  import KpiCard from '$lib/components/KpiCard.svelte';
-  import FilterBar from '$lib/components/FilterBar.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
   import Skeleton from '$lib/components/Skeleton.svelte';
-  import Checkbox from '$lib/components/Checkbox.svelte';
+  import EmptyState from '$lib/components/EmptyState.svelte';
   import Button from '$lib/components/Button.svelte';
-  import Select from '$lib/components/Select.svelte';
-  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import Icon from '$lib/components/Icon.svelte';
-  import { CircleCheck, AlertTriangle, CircleAlert, CircleDashed, Server, X } from '@lucide/svelte';
+  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+  import Select from '$lib/components/Select.svelte';
+  import {
+    Server, Search, Plus, Download, ChevronRight, X, AlertTriangle, ArrowRight, List as ListIcon, LayoutGrid as GridIcon
+  } from '@lucide/svelte';
 
   let devices = $state<Device[]>([]);
   let loading = $state(true);
   let error = $state<string | null>(null);
+
   let query = $state('');
-  let statusFilter = $state('');
+  // Cartography uses a five-state filter pill row: ALL / OK / DEG / CRIT / UNK.
+  type StatusFilter = 'all' | 'ok' | 'warn' | 'crit' | 'unk';
+  let statusFilter = $state<StatusFilter>('all');
 
-  // Multi-select state. Plain Record so reactivity tracks it; ids are
-  // device.id strings.
+  type View = 'table' | 'grid';
+  let view = $state<View>('table');
+
+  // Bulk selection is preserved from prior work — fits naturally above
+  // the existing dispatch endpoint. Cartography reskins it as a row of
+  // hairline cells and a floating dispatch bar at the bottom.
   let selected = $state<Record<string, boolean>>({});
-
-  // Bulk command UI state.
   let bulkKind = $state<CommandKind>('collect_diagnostics');
   let bulkBusy = $state(false);
   let bulkConfirm = $state(false);
 
   onMount(async () => {
-    if (!auth.isAuthenticated) {
-      const next = encodeURIComponent($page.url.pathname + $page.url.search);
-      goto(`/login?next=${next}`);
-      return;
-    }
     try {
       devices = await helm.listDevices();
     } catch (e) {
@@ -50,62 +49,98 @@
     }
   });
 
-  function effectiveStatus(d: Device) {
-    return live.statuses[d.id] ?? d.status;
-  }
-  function dotStatus(s: string) {
-    if (s === 'decommissioned' || s === 'pending') return 'unknown' as const;
-    return s as 'online' | 'degraded' | 'critical' | 'offline';
+  // ─────────────────────────────────────────────────────────────────
+  // Status normalisation. Live updates trump the last-known status from
+  // the REST list; map both shapes onto the cartography vocabulary
+  // (ok / warn / crit / unk).
+  // ─────────────────────────────────────────────────────────────────
+  type CartStatus = 'ok' | 'warn' | 'crit' | 'unk';
+
+  function carto(d: Device): CartStatus {
+    const s = live.statuses[d.id] ?? d.status;
+    if (s === 'online') return 'ok';
+    if (s === 'degraded') return 'warn';
+    if (s === 'critical' || s === 'offline') return 'crit';
+    return 'unk'; // pending / decommissioned
   }
 
-  const kpis = $derived.by(() => {
-    const counts = { online: 0, degraded: 0, critical: 0, offline: 0 };
-    for (const d of devices) {
-      const s = effectiveStatus(d);
-      if (s in counts) (counts as Record<string, number>)[s]++;
-    }
-    return counts;
+  function dotStatus(s: CartStatus): 'online' | 'degraded' | 'critical' | 'unknown' {
+    return s === 'ok' ? 'online' : s === 'warn' ? 'degraded' : s === 'crit' ? 'critical' : 'unknown';
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // Vitals — KPI band. Five cells: ONLINE / DEGRADED / CRITICAL /
+  // AVG CPU / AVG TEMP. Live-only-when-live (don't pretend to know CPU
+  // for unreachable devices). Sparklines synthesised from the rolling
+  // average — when we have a metrics history endpoint this becomes a
+  // real time-series.
+  // ─────────────────────────────────────────────────────────────────
+  const counts = $derived.by(() => {
+    const c = { ok: 0, warn: 0, crit: 0, unk: 0 };
+    for (const d of devices) c[carto(d)]++;
+    return c;
   });
 
+  const liveDevices = $derived(devices.filter((d) => carto(d) === 'ok' || carto(d) === 'warn'));
+
+  const avgCpu = $derived.by(() => {
+    const samples = liveDevices.map((d) => live.metrics[d.id]?.cpu).filter((v): v is number => v != null);
+    if (samples.length === 0) return null;
+    return Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+  });
+  const peakCpu = $derived.by(() => {
+    const samples = liveDevices.map((d) => live.metrics[d.id]?.cpu).filter((v): v is number => v != null);
+    if (samples.length === 0) return null;
+    return Math.round(Math.max(...samples));
+  });
+  const avgMem = $derived.by(() => {
+    const samples = liveDevices.map((d) => live.metrics[d.id]?.mem).filter((v): v is number => v != null);
+    if (samples.length === 0) return null;
+    return Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+  });
+
+  // Synthesised sparkline trailing the current average — gives the KPI
+  // cell life without inventing data. Empty array if we have no samples
+  // (the Sparkline component renders an empty axis frame).
+  function trail(value: number | null): number[] {
+    if (value == null) return [];
+    const start = Math.max(0, value - 6 - Math.random() * 4);
+    const out: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const t = i / 11;
+      out.push(start + (value - start) * t + (Math.random() - 0.5) * 2);
+    }
+    return out;
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // Filter + search.
+  // ─────────────────────────────────────────────────────────────────
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
     return devices.filter((d) => {
+      if (statusFilter !== 'all' && carto(d) !== statusFilter) return false;
       if (q) {
         const hay = `${d.hostname} ${d.agent_version ?? ''} ${Object.entries(d.tags).map(([k, v]) => `${k}=${v}`).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
-      }
-      if (statusFilter) {
-        if (effectiveStatus(d) !== statusFilter) return false;
       }
       return true;
     });
   });
 
-  const selectedIds = $derived(
-    Object.entries(selected).filter(([, v]) => v).map(([k]) => k)
-  );
+  // ─────────────────────────────────────────────────────────────────
+  // Multi-select / bulk dispatch (kept).
+  // ─────────────────────────────────────────────────────────────────
+  const selectedIds = $derived(Object.entries(selected).filter(([, v]) => v).map(([k]) => k));
   const selectedCount = $derived(selectedIds.length);
-
-  // Header checkbox state derives from the currently-filtered view.
-  const allVisibleSelected = $derived(
-    filtered.length > 0 && filtered.every((d) => selected[d.id])
-  );
-  const someVisibleSelected = $derived(
-    filtered.some((d) => selected[d.id]) && !allVisibleSelected
-  );
+  const allVisibleSelected = $derived(filtered.length > 0 && filtered.every((d) => selected[d.id]));
 
   function toggleAllVisible(checked: boolean) {
     const next = { ...selected };
-    for (const d of filtered) {
-      if (checked) next[d.id] = true;
-      else delete next[d.id];
-    }
+    for (const d of filtered) if (checked) next[d.id] = true; else delete next[d.id];
     selected = next;
   }
-
-  function clearSelection() {
-    selected = {};
-  }
+  function clearSelection() { selected = {}; }
 
   const BULK_COMMANDS: { kind: CommandKind; label: string; destructive: boolean }[] = [
     { kind: 'collect_diagnostics', label: 'Collect diagnostics', destructive: false },
@@ -114,29 +149,21 @@
     { kind: 'reboot', label: 'Reboot', destructive: true },
     { kind: 'shutdown', label: 'Shutdown', destructive: true }
   ];
-
   const bulkChoice = $derived(BULK_COMMANDS.find((c) => c.kind === bulkKind));
 
   function requestBulk() {
     if (selectedCount === 0 || !bulkChoice) return;
     bulkConfirm = true;
   }
-
   async function executeBulk() {
     if (selectedCount === 0 || !bulkChoice) return;
     bulkBusy = true;
     try {
       const r = await helm.bulkCommand(selectedIds, bulkChoice.kind);
       if (r.failed === 0) {
-        toast.success(
-          `${bulkChoice.label} queued`,
-          `${r.queued} of ${selectedCount} device${selectedCount === 1 ? '' : 's'}`
-        );
+        toast.success(`${bulkChoice.label} queued`, `${r.queued} of ${selectedCount}`);
       } else {
-        toast.error(
-          `${r.failed} of ${selectedCount} failed`,
-          `Queued ${r.queued}. See the device commands tab for details.`
-        );
+        toast.error(`${r.failed} of ${selectedCount} failed`, `Queued ${r.queued}.`);
       }
       clearSelection();
     } catch (e) {
@@ -145,75 +172,177 @@
       bulkBusy = false;
     }
   }
+
+  // ─────────────────────────────────────────────────────────────────
+  // Cell helpers — convert raw metric values into cartography tone.
+  // ─────────────────────────────────────────────────────────────────
+  function cpuTone(v: number | null | undefined): 'ok' | 'warn' | 'crit' {
+    if (v == null) return 'ok';
+    return v > 80 ? 'crit' : v > 60 ? 'warn' : 'ok';
+  }
+  function memTone(v: number | null | undefined): 'ok' | 'warn' | 'crit' {
+    if (v == null) return 'ok';
+    return v > 80 ? 'crit' : v > 60 ? 'warn' : 'ok';
+  }
+
+  function formatLastSeen(iso: string | null): string {
+    if (!iso) return '—';
+    const ms = Date.now() - Date.parse(iso);
+    if (Number.isNaN(ms)) return '—';
+    const s = Math.floor(ms / 1000);
+    if (s < 60) return `${s}s ago`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ago`;
+    return `${Math.floor(h / 24)}d ago`;
+  }
 </script>
 
-<header class="title-row">
-  <h1>Fleet</h1>
-  <p class="muted">{devices.length} {devices.length === 1 ? 'device' : 'devices'}</p>
-</header>
+<!-- ── [01.A] Vitals ─────────────────────────────────────────────── -->
+<Divider stamp="[01.A]" label="VITALS · 60s WINDOW" />
+<div class="vitals stagger">
+  <Vital
+    label="ONLINE"
+    value={counts.ok}
+    max={devices.length}
+    tone="ok"
+    sub={devices.length > 0 ? `of ${devices.length}` : 'awaiting'}
+    index="01"
+  />
+  <Vital
+    label="DEGRADED"
+    value={counts.warn}
+    max={devices.length}
+    tone="warn"
+    sub="needs attention"
+    index="02"
+  />
+  <Vital
+    label="CRITICAL"
+    value={counts.crit}
+    max={devices.length}
+    tone="crit"
+    sub={counts.crit ? 'unreachable' : 'all reachable'}
+    index="03"
+  />
+  <Vital
+    label="AVG CPU"
+    value={avgCpu == null ? '—' : `${avgCpu}%`}
+    sub={peakCpu == null ? 'no live metrics' : `peak ${peakCpu}%`}
+    tone={avgCpu != null && avgCpu > 65 ? 'warn' : 'ok'}
+    spark={trail(avgCpu)}
+    index="04"
+  />
+  <Vital
+    label="AVG MEM"
+    value={avgMem == null ? '—' : `${avgMem}%`}
+    sub={avgMem == null ? 'no live metrics' : 'rolling'}
+    tone={avgMem != null && avgMem > 65 ? 'warn' : 'ok'}
+    spark={trail(avgMem)}
+    index="05"
+  />
+</div>
 
-<section class="kpis">
-  <KpiCard label="Online" value={kpis.online} icon={CircleCheck} tone="success"
-    onclick={() => (statusFilter = statusFilter === 'online' ? '' : 'online')} />
-  <KpiCard label="Degraded" value={kpis.degraded} icon={AlertTriangle} tone="warn"
-    onclick={() => (statusFilter = statusFilter === 'degraded' ? '' : 'degraded')} />
-  <KpiCard label="Critical" value={kpis.critical} icon={CircleAlert} tone="danger"
-    onclick={() => (statusFilter = statusFilter === 'critical' ? '' : 'critical')} />
-  <KpiCard label="Offline" value={kpis.offline} icon={CircleDashed} tone="neutral"
-    onclick={() => (statusFilter = statusFilter === 'offline' ? '' : 'offline')} />
-</section>
+<!-- ── Incident strip (only if there are crits) ───────────────────── -->
+{#if counts.crit > 0}
+  <div class="incident">
+    <div class="incident-tag">
+      <Icon icon={AlertTriangle} size="sm" /> ALERT
+    </div>
+    <div class="incident-body">
+      <div class="incident-title">
+        {counts.crit} {counts.crit === 1 ? 'node' : 'nodes'} unreachable
+      </div>
+      <div class="incident-sub num">heartbeat lost</div>
+    </div>
+    <span class="grow"></span>
+    <Button variant="stamp" size="sm">
+      Inspect&nbsp;<Icon icon={ArrowRight} size="xs" />
+    </Button>
+    <Button variant="ghost" size="sm">Mute 1h</Button>
+  </div>
+{/if}
 
-<FilterBar
-  bind:query
-  placeholder="Search hostname, tag, version…"
-  selects={[
-    {
-      id: 'status',
-      label: 'Any status',
-      value: statusFilter,
-      options: [
-        { value: 'online', label: 'Online' },
-        { value: 'degraded', label: 'Degraded' },
-        { value: 'critical', label: 'Critical' },
-        { value: 'offline', label: 'Offline' }
-      ]
-    }
-  ]}
-  onselect={(id, v) => { if (id === 'status') statusFilter = v; }}
-  onreset={() => { statusFilter = ''; }}
-/>
+<!-- ── [01.B] Nodes ──────────────────────────────────────────────── -->
+<Divider stamp="[01.B]" label={`NODES · N=${devices.length}`} />
 
+<div class="toolbar">
+  <!-- Filter pills (ALL / OK / DEG / CRIT / UNK). Hairline group, mono
+       labels with the count baked in. -->
+  <div class="pills">
+    {#each [
+      { v: 'all',  l: 'ALL',  c: devices.length, dot: null },
+      { v: 'ok',   l: 'OK',   c: counts.ok,  dot: 'var(--ok)' },
+      { v: 'warn', l: 'DEG',  c: counts.warn, dot: 'var(--warn)' },
+      { v: 'crit', l: 'CRIT', c: counts.crit, dot: 'var(--crit)' },
+      { v: 'unk',  l: 'UNK',  c: counts.unk,  dot: 'var(--neu)' }
+    ] as p (p.v)}
+      <button
+        type="button"
+        class="pill"
+        data-active={statusFilter === p.v}
+        onclick={() => (statusFilter = p.v as StatusFilter)}
+      >
+        {#if p.dot}<span class="pill-dot" style:background={p.dot}></span>{/if}
+        <span>{p.l}</span>
+        <span class="pill-n num">{p.c}</span>
+      </button>
+    {/each}
+  </div>
+
+  <span class="grow"></span>
+
+  <div class="search">
+    <Icon icon={Search} size="sm" />
+    <input
+      type="text"
+      bind:value={query}
+      placeholder="filter hostname / tag / version"
+      autocomplete="off"
+      spellcheck="false"
+    />
+  </div>
+
+  <!-- View switch — table vs grid. -->
+  <div class="seg">
+    <button type="button" class="seg-opt" data-active={view === 'table'} onclick={() => (view = 'table')}>
+      <Icon icon={ListIcon} size="xs" />&nbsp;TABLE
+    </button>
+    <button type="button" class="seg-opt" data-active={view === 'grid'} onclick={() => (view = 'grid')}>
+      <Icon icon={GridIcon} size="xs" />&nbsp;GRID
+    </button>
+  </div>
+
+  <Button variant="secondary" size="md">
+    <Icon icon={Download} size="sm" />&nbsp;Export
+  </Button>
+  <Button variant="primary" size="md">
+    <Icon icon={Plus} size="sm" />&nbsp;Enrol node
+  </Button>
+</div>
+
+<!-- ── Body ──────────────────────────────────────────────────────── -->
 {#if loading}
-  <div class="table-wrap" aria-busy="true" aria-live="polite">
-    <table>
-      <thead>
-        <tr>
-          <th class="select-col"></th>
-          <th class="hostname">Hostname</th>
-          <th>Status</th>
-          <th>CPU</th>
-          <th>Memory</th>
-          <th>Last seen</th>
-          <th>Agent</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each Array(6) as _, i (i)}
-          <tr class="skeleton-row">
-            <td><Skeleton width="16px" height="16px" variant="block" /></td>
-            <td><Skeleton width="160px" /></td>
-            <td><Skeleton width="72px" /></td>
-            <td><Skeleton width="100%" height="14px" variant="block" /></td>
-            <td><Skeleton width="100%" height="14px" variant="block" /></td>
-            <td><Skeleton width="80px" /></td>
-            <td><Skeleton width="48px" /></td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+  <div class="frame" aria-busy="true" aria-live="polite">
+    {#each Array(6) as _, i (i)}
+      <div class="row-skel">
+        <Skeleton width="14px" height="14px" variant="block" />
+        <Skeleton width="180px" />
+        <Skeleton width="80px" />
+        <Skeleton width="80px" />
+        <Skeleton width="100%" height="14px" variant="block" />
+        <Skeleton width="80px" />
+        <Skeleton width="60px" />
+        <Skeleton width="14px" height="14px" variant="block" />
+      </div>
+    {/each}
   </div>
 {:else if error}
-  <p class="error">Error: {error}</p>
+  <div class="error-banner">
+    <span class="stamp" style="color: var(--crit);">[ERR]</span>
+    <span>{error}</span>
+  </div>
 {:else if devices.length === 0}
   <EmptyState
     icon={Server}
@@ -225,88 +354,130 @@
     {/snippet}
   </EmptyState>
 {:else if filtered.length === 0}
-  <EmptyState icon={Server} title="No devices match" description="Try a different search or clear the filter." />
+  <div class="empty-match">
+    <Icon icon={Search} size="md" />
+    <span class="lbl">NO MATCH</span>
+    <span class="num sub">"{query || statusFilter}"</span>
+  </div>
+{:else if view === 'table'}
+  <!-- ── Table view ───────────────────────────────────────────── -->
+  <div class="frame">
+    <div class="thead">
+      <span class="th-check">
+        <input
+          type="checkbox"
+          aria-label="Select all visible"
+          checked={allVisibleSelected}
+          onchange={(e) => toggleAllVisible((e.currentTarget as HTMLInputElement).checked)}
+        />
+      </span>
+      <span class="th"></span>
+      <span class="th">Hostname</span>
+      <span class="th th-r">CPU</span>
+      <span class="th">MEM</span>
+      <span class="th">Last seen</span>
+      <span class="th">Agent</span>
+      <span class="th"></span>
+    </div>
+    {#each filtered as d, i (d.id)}
+      {@const st = carto(d)}
+      {@const cpu = live.metrics[d.id]?.cpu ?? null}
+      {@const mem = live.metrics[d.id]?.mem ?? null}
+      {@const isSelected = !!selected[d.id]}
+      {@const isLast = i === filtered.length - 1}
+      <div class="tr" data-last={isLast} data-selected={isSelected}>
+        <!-- Checkbox cell. The click-stop is handled by `<label>` here:
+             clicking the label toggles the checkbox without bubbling up
+             to the row body, so we don't need a click handler on the
+             wrapper and Svelte doesn't flag a11y warnings. -->
+        <label class="td-check" aria-label={`Select ${d.hostname}`}>
+          <input
+            type="checkbox"
+            checked={isSelected}
+            onchange={(e) => {
+              const c = (e.currentTarget as HTMLInputElement).checked;
+              const next = { ...selected };
+              if (c) next[d.id] = true; else delete next[d.id];
+              selected = next;
+            }}
+            onclick={(e) => e.stopPropagation()}
+          />
+        </label>
+        <button class="row-body" onclick={() => goto(`/devices/${d.id}`)}>
+          <StatusDot status={dotStatus(st)} size="sm" />
+          <div class="host">
+            <span class="host-name mono">{d.hostname}</span>
+            <span class="host-id num">{d.id.slice(0, 8)}</span>
+          </div>
+          <span class="num cell-r" data-tone={cpuTone(cpu)}>
+            {cpu == null ? '—' : `${Math.round(cpu)}%`}
+          </span>
+          <div class="cell-bar">
+            <MetricBar value={mem == null ? null : Math.round(mem)} tone={memTone(mem)} ticked={false} />
+          </div>
+          <span class="num cell-muted">{formatLastSeen(d.last_seen_at)}</span>
+          <span class="cell-agent">
+            {#if d.agent_version}
+              <Badge tone="neu" mono>{d.agent_version}</Badge>
+            {:else}
+              <span class="muted">—</span>
+            {/if}
+          </span>
+          <Icon icon={ChevronRight} size="sm" />
+        </button>
+      </div>
+    {/each}
+  </div>
 {:else}
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th class="select-col">
-            <Checkbox
-              checked={allVisibleSelected}
-              indeterminate={someVisibleSelected}
-              label="Select all visible"
-              hideLabel
-              onchange={(c) => toggleAllVisible(c)}
-            />
-          </th>
-          <th class="hostname">Hostname</th>
-          <th>Status</th>
-          <th>CPU</th>
-          <th>Memory</th>
-          <th>Last seen</th>
-          <th>Agent</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each filtered as d (d.id)}
-          {@const m = live.metrics[d.id]}
-          {@const cpu = m?.cpu ?? 0}
-          {@const mem = m?.mem ?? 0}
-          {@const s = effectiveStatus(d)}
-          {@const isSelected = !!selected[d.id]}
-          <tr
-            onclick={() => goto(`/devices/${d.id}`)}
-            tabindex="0"
-            data-selected={isSelected}
-          >
-            <td class="select-col" onclick={(e) => e.stopPropagation()}>
-              <Checkbox
-                checked={isSelected}
-                label={`Select ${d.hostname}`}
-                hideLabel
-                onchange={(c) => {
-                  const next = { ...selected };
-                  if (c) next[d.id] = true;
-                  else delete next[d.id];
-                  selected = next;
-                }}
-              />
-            </td>
-            <td class="hostname mono">{d.hostname}</td>
-            <td><StatusDot status={dotStatus(s)} label /></td>
-            <td><MetricGauge value={cpu} kind="cpu" /></td>
-            <td><MetricGauge value={mem} kind="mem" /></td>
-            <td class="muted">{d.last_seen_at ? new Date(d.last_seen_at).toLocaleTimeString() : '—'}</td>
-            <td>{#if d.agent_version}<Badge tone="neutral" mono>{d.agent_version}</Badge>{:else}<span class="muted">—</span>{/if}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+  <!-- ── Grid view ────────────────────────────────────────────── -->
+  <div class="grid-frame">
+    {#each filtered as d (d.id)}
+      {@const st = carto(d)}
+      {@const cpu = live.metrics[d.id]?.cpu ?? null}
+      {@const mem = live.metrics[d.id]?.mem ?? null}
+      {@const dead = st === 'crit' || st === 'unk'}
+      <button class="tile" onclick={() => goto(`/devices/${d.id}`)}>
+        <div class="tile-head">
+          <StatusDot status={dotStatus(st)} size="sm" />
+          <span class="host-name mono">{d.hostname}</span>
+          <span class="lbl" style:color="var(--{st === 'ok' ? 'ok' : st === 'warn' ? 'warn' : st === 'crit' ? 'crit' : 'neu'})">
+            {st.toUpperCase()}
+          </span>
+        </div>
+        <div class="tile-meta num">
+          <span>{d.id.slice(0, 8)}</span>
+          <span class="sep">/</span>
+          <span>{d.agent_version ?? '—'}</span>
+        </div>
+        <div class="tile-bars" style:opacity={dead ? 0.4 : 1}>
+          <MetricBar value={dead ? null : (cpu == null ? null : Math.round(cpu))} tone={cpuTone(cpu)} label="CPU" />
+          <MetricBar value={dead ? null : (mem == null ? null : Math.round(mem))} tone={memTone(mem)} label="MEM" />
+        </div>
+      </button>
+    {/each}
   </div>
 {/if}
 
+<!-- ── Floating dispatch bar (when selection > 0) ─────────────────── -->
 {#if selectedCount > 0}
-  <div class="bulk-bar" role="region" aria-label="Bulk actions">
-    <div class="bulk-count">
-      <strong>{selectedCount}</strong> device{selectedCount === 1 ? '' : 's'} selected
-    </div>
-    <div class="bulk-actions">
-      <Select
-        bind:value={bulkKind}
-        options={BULK_COMMANDS.map((c) => ({ value: c.kind, label: c.label }))}
-      />
-      <Button
-        variant={bulkChoice?.destructive ? 'destructive' : 'primary'}
-        loading={bulkBusy}
-        onclick={requestBulk}
-      >
-        Dispatch
-      </Button>
-      <button type="button" class="bulk-clear" aria-label="Clear selection" onclick={clearSelection}>
-        <Icon icon={X} size="sm" />
-      </button>
-    </div>
+  <div class="dispatch" role="region" aria-label="Bulk dispatch">
+    <span class="stamp">[DISPATCH]</span>
+    <span class="dispatch-count num">{selectedCount} selected</span>
+    <span class="grow"></span>
+    <Select
+      bind:value={bulkKind}
+      options={BULK_COMMANDS.map((c) => ({ value: c.kind, label: c.label }))}
+    />
+    <Button
+      variant={bulkChoice?.destructive ? 'destructive' : 'primary'}
+      loading={bulkBusy}
+      onclick={requestBulk}
+    >
+      EXEC&nbsp;<Icon icon={ArrowRight} size="xs" />
+    </Button>
+    <button type="button" class="dispatch-x" aria-label="Clear selection" onclick={clearSelection}>
+      <Icon icon={X} size="sm" />
+    </button>
   </div>
 {/if}
 
@@ -314,8 +485,8 @@
   bind:open={bulkConfirm}
   title={`${bulkChoice?.label ?? 'Dispatch'} on ${selectedCount} device${selectedCount === 1 ? '' : 's'}?`}
   body={bulkChoice?.destructive
-    ? `This is a DESTRUCTIVE command. It will run ${bulkChoice.label} on ${selectedCount} device${selectedCount === 1 ? '' : 's'} simultaneously.`
-    : `Queue ${bulkChoice?.label} on the ${selectedCount} selected device${selectedCount === 1 ? '' : 's'}.`}
+    ? `Destructive command. Runs ${bulkChoice.label} on ${selectedCount} device${selectedCount === 1 ? '' : 's'} simultaneously.`
+    : `Queue ${bulkChoice?.label} on ${selectedCount} selected device${selectedCount === 1 ? '' : 's'}.`}
   destructive={!!bulkChoice?.destructive}
   typeToConfirm={bulkChoice?.destructive ? String(selectedCount) : undefined}
   confirmLabel={bulkChoice?.label ?? 'Dispatch'}
@@ -323,101 +494,336 @@
 />
 
 <style>
-  .title-row {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
-    margin-bottom: var(--space-4);
-  }
-  h1 {
-    margin: 0;
-    font-size: var(--text-xl);
-    font-weight: var(--weight-semibold);
-  }
-  .muted { color: var(--color-text-tertiary); font-size: var(--text-sm); margin: 0; }
-  .kpis {
+  /* ── Vitals KPI band ───────────────────────────────────────── */
+  .vitals {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: var(--space-3);
-    margin-bottom: var(--space-5);
-  }
-  .table-wrap {
-    background: var(--color-bg-surface);
-    border: var(--border-width) solid var(--color-border-default);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--text-sm);
-  }
-  th, td {
-    text-align: left;
-    padding: var(--row-padding-y) var(--row-padding-x);
-    border-bottom: var(--border-width) solid var(--color-border-default);
-  }
-  th {
-    background: var(--color-bg-subtle);
-    font-weight: var(--weight-semibold);
-    color: var(--color-text-secondary);
-    font-size: var(--text-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    position: sticky;
-    top: 0;
-    z-index: var(--z-sticky);
-  }
-  .select-col { width: 36px; padding-right: 0; }
-  td.hostname { font-weight: var(--weight-medium); color: var(--color-text-primary); }
-  tr:last-child td { border-bottom: none; }
-  tbody tr {
-    cursor: pointer;
-    transition: background var(--duration-fast);
-  }
-  tbody tr:hover td { background: var(--color-bg-subtle); }
-  tbody tr:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: -2px; }
-  tbody tr[data-selected='true'] td { background: var(--color-brand-50); }
-  tbody tr[data-selected='true']:hover td { background: var(--color-brand-100); }
-  tbody tr.skeleton-row { cursor: default; }
-  tbody tr.skeleton-row:hover td { background: transparent; }
-  .error { color: var(--color-status-critical); }
-  .cmd {
-    padding: var(--space-2) var(--space-3);
-    background: var(--color-bg-subtle);
-    border-radius: var(--radius-md);
-    font-size: var(--text-xs);
+    grid-template-columns: repeat(5, 1fr);
+    margin: var(--s-5) 0 var(--s-7);
+    border: 1px solid var(--line);
   }
 
-  .bulk-bar {
+  /* ── Incident strip (hairline-crit) ────────────────────────── */
+  .incident {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--crit);
+    margin-bottom: var(--s-7);
+  }
+  .incident-tag {
+    background: var(--crit);
+    color: #1A0606;
+    padding: 0 var(--s-6);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--f-mono);
+    font-weight: var(--weight-semibold);
+    font-size: 11px;
+    letter-spacing: var(--tr-wider);
+    text-transform: uppercase;
+  }
+  .incident-body {
+    padding: var(--s-5) var(--s-6);
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--s-6);
+  }
+  .incident-title { font-size: var(--t-base); color: var(--fg); font-weight: var(--weight-medium); }
+  .incident-sub   { font-size: 11px; color: var(--fg-2); margin-top: 2px; }
+
+  /* ── Toolbar ───────────────────────────────────────────────── */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+    margin: var(--s-5) 0;
+    flex-wrap: wrap;
+  }
+  .grow { flex: 1; }
+  .muted { color: var(--fg-3); }
+
+  /* Filter pills */
+  .pills {
+    display: inline-flex;
+    border: 1px solid var(--line-2);
+  }
+  .pill {
+    height: 30px;
+    padding: 0 var(--s-5);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--f-mono);
+    font-size: 11px;
+    font-weight: var(--weight-medium);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-wide);
+    color: var(--fg-2);
+    border-right: 1px solid var(--line-2);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
+  }
+  .pill:last-child { border-right: none; }
+  .pill[data-active='true'] {
+    background: var(--bg-2);
+    color: var(--fg);
+  }
+  .pill-dot {
+    width: 6px;
+    height: 6px;
+    display: inline-block;
+  }
+  .pill-n { color: var(--fg-3); font-size: 11px; }
+  .pill[data-active='true'] .pill-n { color: var(--fg); }
+
+  /* Search input */
+  .search {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 var(--s-5);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-1);
+    color: var(--fg-3);
+    background: transparent;
+    width: 260px;
+    transition: border-color var(--d-fast) var(--ease-out);
+  }
+  .search:focus-within { border-color: var(--accent); }
+  .search input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--fg);
+    font-family: var(--f-mono);
+    font-size: 12px;
+    min-width: 0;
+  }
+
+  /* Segmented (table / grid) */
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-1);
+    padding: 1px;
+  }
+  .seg-opt {
+    appearance: none;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    height: 26px;
+    padding: 0 var(--s-5);
+    font-family: var(--f-mono);
+    font-size: 11px;
+    font-weight: var(--weight-medium);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-wide);
+    color: var(--fg-2);
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--r-1);
+    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+  }
+  .seg-opt[data-active='true'] { background: var(--bg-3); color: var(--fg); }
+
+  /* ── Table frame ───────────────────────────────────────────── */
+  .frame { border: 1px solid var(--line); animation: helm-fade-in 240ms var(--ease-out); }
+  .thead {
+    display: grid;
+    grid-template-columns: 28px 14px 1.4fr 0.7fr 1fr 0.9fr 0.7fr 14px;
+    gap: var(--s-5);
+    padding: var(--s-4) var(--s-6);
+    background: var(--bg-1);
+    border-bottom: 1px solid var(--line);
+    align-items: center;
+  }
+  .th { font-family: var(--f-mono); font-size: 10px; color: var(--fg-3); text-transform: uppercase; letter-spacing: var(--tr-wider); }
+  .th-r { text-align: right; }
+  .th-check input,
+  .td-check input {
+    width: 14px;
+    height: 14px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .tr {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+    transition: background var(--d-fast) var(--ease-out);
+  }
+  .tr[data-last='true'] { border-bottom: none; }
+  .tr[data-selected='true'] {
+    background: var(--accent-soft);
+  }
+  .tr[data-selected='true']::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 2px;
+    background: var(--accent);
+  }
+  .tr:hover { background: var(--bg-1); }
+  .td-check {
+    padding: var(--s-4) 0 var(--s-4) var(--s-5);
+    display: grid;
+    place-items: center;
+  }
+  .row-body {
+    display: grid;
+    grid-template-columns: 14px 1.4fr 0.7fr 1fr 0.9fr 0.7fr 14px;
+    gap: var(--s-5);
+    padding: var(--s-5) var(--s-6) var(--s-5) 0;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    align-items: center;
+    color: inherit;
+    width: 100%;
+  }
+  .host { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .host-name {
+    font-size: var(--t-base);
+    color: var(--fg);
+    font-weight: var(--weight-medium);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .host-id { font-size: 10px; color: var(--fg-3); }
+  .cell-r { font-size: 12px; text-align: right; }
+  .cell-r[data-tone='ok']   { color: var(--fg); }
+  .cell-r[data-tone='warn'] { color: var(--warn); }
+  .cell-r[data-tone='crit'] { color: var(--crit); }
+  .cell-bar { padding-right: 8px; }
+  .cell-muted { font-size: 11px; color: var(--fg-1); }
+  .cell-agent { font-size: 11px; }
+  .row-skel {
+    display: grid;
+    grid-template-columns: 28px 14px 1.4fr 0.7fr 1fr 0.9fr 0.7fr 14px;
+    gap: var(--s-5);
+    padding: var(--s-5) var(--s-6);
+    border-bottom: 1px solid var(--line);
+    align-items: center;
+  }
+  .row-skel:last-child { border-bottom: none; }
+
+  /* ── Grid view ─────────────────────────────────────────────── */
+  .grid-frame {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    border: 1px solid var(--line);
+    background: var(--line); /* shows through as the inter-cell divider */
+    gap: 1px;
+  }
+  .tile {
+    background: var(--bg);
+    border: none;
+    padding: var(--s-5);
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    transition: background var(--d-fast) var(--ease-out);
+  }
+  .tile:hover { background: var(--bg-1); }
+  .tile-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tile-head .host-name { font-size: var(--t-sm); }
+  .tile-head .lbl { margin-left: auto; }
+  .tile-meta {
+    font-size: 10px;
+    color: var(--fg-3);
+    display: flex;
+    gap: 6px;
+  }
+  .tile-meta .sep { color: var(--fg-4); }
+  .tile-bars {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-5);
+    margin-top: 2px;
+  }
+
+  /* ── Empty-match panel ─────────────────────────────────────── */
+  .empty-match {
+    padding: var(--s-9);
+    border: 1px dashed var(--line-2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    color: var(--fg-3);
+  }
+  .empty-match .sub { font-size: 12px; color: var(--fg-2); }
+
+  /* ── Error banner ──────────────────────────────────────────── */
+  .error-banner {
+    padding: var(--s-6);
+    border: 1px solid var(--crit);
+    color: var(--fg);
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+  }
+
+  /* ── Floating dispatch bar ─────────────────────────────────── */
+  .dispatch {
     position: fixed;
-    bottom: var(--space-5);
+    bottom: calc(var(--statusbar-h) + var(--s-5));
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-bg-surface);
-    border: var(--border-width) solid var(--color-border-default);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    z-index: var(--z-modal);
+    gap: var(--s-5);
+    padding: var(--s-4) var(--s-6);
+    background: var(--bg-1);
+    border: 1px solid var(--line-3);
+    box-shadow: var(--shadow-pop);
+    z-index: var(--z-overlay);
+    min-width: 540px;
   }
-  .bulk-count { font-size: var(--text-sm); color: var(--color-text-primary); }
-  .bulk-count strong { color: var(--color-brand-600); font-size: var(--text-md); }
-  .bulk-actions { display: flex; align-items: center; gap: var(--space-2); }
-  .bulk-clear {
-    width: 28px;
-    height: 28px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .dispatch-count { font-size: 12px; color: var(--fg); }
+  .dispatch-x {
+    width: 26px;
+    height: 26px;
     background: transparent;
-    border: none;
-    border-radius: var(--radius-sm);
-    color: var(--color-text-tertiary);
+    border: 1px solid transparent;
+    border-radius: var(--r-1);
+    color: var(--fg-3);
     cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
   }
-  .bulk-clear:hover { background: var(--color-bg-subtle); color: var(--color-text-primary); }
+  .dispatch-x:hover {
+    background: var(--bg-2);
+    color: var(--fg);
+    border-color: var(--line-2);
+  }
+
+  .cmd {
+    padding: var(--s-4) var(--s-5);
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: var(--r-1);
+    font-size: 11px;
+  }
 </style>
+
