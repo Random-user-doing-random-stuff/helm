@@ -5,7 +5,7 @@
     value,
     kind,
     thresholds,
-    showValue = true
+    showValue = true,
   }: {
     value: number;
     kind: Kind;
@@ -17,18 +17,14 @@
     cpu: { warn: 70, crit: 90, max: 100, unit: '%' },
     mem: { warn: 75, crit: 92, max: 100, unit: '%' },
     disk: { warn: 80, crit: 95, max: 100, unit: '%' },
-    temp: { warn: 65, crit: 80, max: 100, unit: '°C' }
+    temp: { warn: 65, crit: 80, max: 100, unit: '°C' },
   };
 
   const t = $derived(thresholds ?? defaults[kind]);
   const max = $derived(defaults[kind].max);
   const pct = $derived(Math.min(100, Math.max(0, (value / max) * 100)));
-  const state = $derived(
-    value >= t.crit ? 'crit' : value >= t.warn ? 'warn' : 'ok'
-  );
-  const display = $derived(
-    `${value.toFixed(kind === 'temp' ? 0 : 1)}${defaults[kind].unit}`
-  );
+  const state = $derived(value >= t.crit ? 'crit' : value >= t.warn ? 'warn' : 'ok');
+  const display = $derived(`${value.toFixed(kind === 'temp' ? 0 : 1)}${defaults[kind].unit}`);
 </script>
 
 <div class="gauge" data-state={state}>

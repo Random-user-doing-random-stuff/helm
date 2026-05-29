@@ -9,7 +9,7 @@
     name,
     src,
     size = 'md',
-    title
+    title,
   }: {
     name: string;
     src?: string;
@@ -17,7 +17,7 @@
     title?: string;
   } = $props();
 
-  const px = $derived(({ sm: 20, md: 28, lg: 36, xl: 48 })[size]);
+  const px = $derived({ sm: 20, md: 28, lg: 36, xl: 48 }[size]);
 
   const initials = $derived.by(() => {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -30,7 +30,7 @@
   const tone = $derived.by(() => {
     let h = 0;
     for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
-    return Math.abs(h) % 6 + 1;
+    return (Math.abs(h) % 6) + 1;
   });
 </script>
 
@@ -62,16 +62,30 @@
     flex-shrink: 0;
     user-select: none;
   }
-  .avatar[data-tone='1'] { background: var(--color-viz-1); }
-  .avatar[data-tone='2'] { background: var(--color-viz-2); }
-  .avatar[data-tone='3'] { background: var(--color-viz-3); }
-  .avatar[data-tone='4'] { background: var(--color-viz-4); }
-  .avatar[data-tone='5'] { background: var(--color-viz-5); }
-  .avatar[data-tone='6'] { background: var(--color-viz-6); }
+  .avatar[data-tone='1'] {
+    background: var(--color-viz-1);
+  }
+  .avatar[data-tone='2'] {
+    background: var(--color-viz-2);
+  }
+  .avatar[data-tone='3'] {
+    background: var(--color-viz-3);
+  }
+  .avatar[data-tone='4'] {
+    background: var(--color-viz-4);
+  }
+  .avatar[data-tone='5'] {
+    background: var(--color-viz-5);
+  }
+  .avatar[data-tone='6'] {
+    background: var(--color-viz-6);
+  }
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
-  .initials { line-height: 1; }
+  .initials {
+    line-height: 1;
+  }
 </style>

@@ -6,7 +6,7 @@
     icon,
     title,
     description,
-    actions
+    actions,
   }: {
     icon?: Component<{ size?: number; color?: string; strokeWidth?: number }>;
     title: string;

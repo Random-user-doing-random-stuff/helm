@@ -51,23 +51,29 @@
           const v = document.body.getAttribute('data-density');
           return v === 'compact' ? 'compact' : 'regular';
         })()
-      : 'regular'
+      : 'regular',
   );
   function setDensity(d: 'regular' | 'compact') {
     density = d;
     if (typeof document !== 'undefined') {
       document.body.setAttribute('data-density', d);
-      try { localStorage.setItem('helm.density', d); } catch { /* ignore */ }
+      try {
+        localStorage.setItem('helm.density', d);
+      } catch {
+        /* ignore */
+      }
     }
   }
 
-  function setTheme(t: Theme) { theme.set(t); }
+  function setTheme(t: Theme) {
+    theme.set(t);
+  }
 
   const ACCENTS: { v: Accent; hex: string; label: string }[] = [
     { v: 'lime', hex: '#D4F23F', label: 'LIME' },
     { v: 'azur', hex: '#6AB8FF', label: 'AZUR' },
     { v: 'ambr', hex: '#F2B23F', label: 'AMBR' },
-    { v: 'cor',  hex: '#FF7A5C', label: 'COR' }
+    { v: 'cor', hex: '#FF7A5C', label: 'COR' },
   ];
 
   function signOutEverywhere() {
@@ -90,15 +96,15 @@
   // is recomputed reactively (e.g. MFA reflects me?.totp_enabled once
   // /users/me resolves). Returns '—' until known.
   const areas = $derived([
-    { href: '/settings/alerts',   label: 'ALERT RULES',  meta: 'manage' },
-    { href: '/settings/scripts',  label: 'SCRIPTS',      meta: 'manage' },
-    { href: '/settings/users',    label: 'USERS',        meta: 'manage' },
-    { href: '/settings/tenants',  label: 'TENANT INFO',  meta: 'view' },
+    { href: '/settings/alerts', label: 'ALERT RULES', meta: 'manage' },
+    { href: '/settings/scripts', label: 'SCRIPTS', meta: 'manage' },
+    { href: '/settings/users', label: 'USERS', meta: 'manage' },
+    { href: '/settings/tenants', label: 'TENANT INFO', meta: 'view' },
     {
       href: '/settings/security',
       label: 'MY SECURITY',
-      meta: meLoading ? '—' : me?.totp_enabled ? 'enabled' : 'disabled'
-    }
+      meta: meLoading ? '—' : me?.totp_enabled ? 'enabled' : 'disabled',
+    },
   ]);
 </script>
 
@@ -165,9 +171,9 @@
         value={theme.current}
         ariaLabel="Theme"
         options={[
-          { value: 'dark',   label: 'dark' },
-          { value: 'light',  label: 'light' },
-          { value: 'system', label: 'system' }
+          { value: 'dark', label: 'dark' },
+          { value: 'light', label: 'light' },
+          { value: 'system', label: 'system' },
         ]}
         onchange={(v) => setTheme(v as Theme)}
       />
@@ -183,7 +189,7 @@
         ariaLabel="Density"
         options={[
           { value: 'default', label: 'regular' },
-          { value: 'compact', label: 'compact' }
+          { value: 'compact', label: 'compact' },
         ]}
         onchange={(v) => setDensity(v as 'regular' | 'compact')}
       />
@@ -219,8 +225,8 @@
     <div class="danger-text">
       <strong>Sign out</strong>
       <p>
-        Clears your local token. Server-side session revocation across regions
-        lands with the sessions table (tracked on the 1.0 roadmap).
+        Clears your local token. Server-side session revocation across regions lands with the
+        sessions table (tracked on the 1.0 roadmap).
       </p>
     </div>
     <Button variant="destructive" onclick={signOutEverywhere}>
@@ -259,12 +265,21 @@
     transition: background var(--d-fast) var(--ease-out);
   }
   .row-last,
-  .row[data-last='true'] { border-bottom: none; }
+  .row[data-last='true'] {
+    border-bottom: none;
+  }
 
   /* Link row — same shape, hover tint, accent on the trailing icon. */
-  .row-link { cursor: pointer; }
-  .row-link:hover { background: var(--bg-1); text-decoration: none; }
-  .row-link:hover :global(svg) { color: var(--accent); }
+  .row-link {
+    cursor: pointer;
+  }
+  .row-link:hover {
+    background: var(--bg-1);
+    text-decoration: none;
+  }
+  .row-link:hover :global(svg) {
+    color: var(--accent);
+  }
   .row-link .meta {
     font-size: var(--t-xs);
     color: var(--fg-3);
@@ -280,16 +295,28 @@
     font-size: var(--t-base);
     color: var(--fg);
   }
-  .row .value.mono { font-family: var(--f-mono); }
-  .usage { font-size: var(--t-xs); color: var(--fg-3); }
-  .muted { color: var(--fg-3); }
+  .row .value.mono {
+    font-family: var(--f-mono);
+  }
+  .usage {
+    font-size: var(--t-xs);
+    color: var(--fg-3);
+  }
+  .muted {
+    color: var(--fg-3);
+  }
 
   @media (max-width: 720px) {
     /* Stack the label above the value on narrow viewports. The link
        row keeps its "meta · →" right-aligned via flex inside the
        value cell. */
-    .row { grid-template-columns: 1fr; gap: var(--s-2); }
-    .row-link .value { justify-content: flex-end; }
+    .row {
+      grid-template-columns: 1fr;
+      gap: var(--s-2);
+    }
+    .row-link .value {
+      justify-content: flex-end;
+    }
   }
 
   /* ── Appearance control rows. */
@@ -301,16 +328,30 @@
     border-bottom: 1px solid var(--line);
     align-items: center;
   }
-  .control-last { border-bottom: none; }
-  .control-text { display: flex; flex-direction: column; gap: 4px; }
-  .control-desc { font-size: var(--t-xs); color: var(--fg-3); }
+  .control-last {
+    border-bottom: none;
+  }
+  .control-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .control-desc {
+    font-size: var(--t-xs);
+    color: var(--fg-3);
+  }
   @media (max-width: 720px) {
-    .control { grid-template-columns: 1fr; }
+    .control {
+      grid-template-columns: 1fr;
+    }
   }
 
   /* Segmented control styling moved to <Segmented> DS component. */
 
-  .swatches { display: inline-flex; gap: 6px; }
+  .swatches {
+    display: inline-flex;
+    gap: 6px;
+  }
   .swatch {
     width: 30px;
     height: 30px;
@@ -319,7 +360,9 @@
     padding: 0;
     transition: border-color var(--d-fast) var(--ease-out);
   }
-  .swatch:hover { border-color: var(--fg-2); }
+  .swatch:hover {
+    border-color: var(--fg-2);
+  }
   .swatch[data-active='true'] {
     border-color: var(--fg);
     outline: 1px solid var(--accent);

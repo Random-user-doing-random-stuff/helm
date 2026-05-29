@@ -4,7 +4,9 @@ import Avatar from './Avatar.svelte';
 
 describe('<Avatar>', () => {
   it('uses the name as aria-label', () => {
-    const { getByLabelText } = render(Avatar, { props: { name: 'Sergio Pereira' } });
+    const { getByLabelText } = render(Avatar, {
+      props: { name: 'Sergio Pereira' },
+    });
     expect(getByLabelText('Sergio Pereira')).toBeInTheDocument();
   });
 
@@ -20,7 +22,7 @@ describe('<Avatar>', () => {
 
   it('renders an <img> when src is provided', () => {
     const { container } = render(Avatar, {
-      props: { name: 'A', src: 'https://example.com/a.png' }
+      props: { name: 'A', src: 'https://example.com/a.png' },
     });
     expect(container.querySelector('img')).toHaveAttribute('src', 'https://example.com/a.png');
   });
@@ -33,7 +35,8 @@ describe('<Avatar>', () => {
   it('same name produces the same tone (deterministic)', () => {
     const a = render(Avatar, { props: { name: 'Sergio' } }).container;
     const b = render(Avatar, { props: { name: 'Sergio' } }).container;
-    expect(a.querySelector('.avatar')!.getAttribute('data-tone'))
-      .toBe(b.querySelector('.avatar')!.getAttribute('data-tone'));
+    expect(a.querySelector('.avatar')!.getAttribute('data-tone')).toBe(
+      b.querySelector('.avatar')!.getAttribute('data-tone'),
+    );
   });
 });

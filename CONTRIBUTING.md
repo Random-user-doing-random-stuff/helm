@@ -50,18 +50,18 @@ The squash commit follows [Conventional Commits](https://www.conventionalcommits
 
 **Types:**
 
-| Type | When |
-| --- | --- |
-| `feat` | New user-facing functionality |
-| `fix` | Bug fix |
-| `docs` | Documentation only |
-| `refactor` | No behavior change |
-| `perf` | Performance change |
-| `test` | Adding / fixing tests |
-| `chore` | Tooling, deps, build config |
-| `db` | Schema migration |
-| `proto` | gRPC contract change |
-| `ci` | CI / pipeline changes |
+| Type       | When                          |
+| ---------- | ----------------------------- |
+| `feat`     | New user-facing functionality |
+| `fix`      | Bug fix                       |
+| `docs`     | Documentation only            |
+| `refactor` | No behavior change            |
+| `perf`     | Performance change            |
+| `test`     | Adding / fixing tests         |
+| `chore`    | Tooling, deps, build config   |
+| `db`       | Schema migration              |
+| `proto`    | gRPC contract change          |
+| `ci`       | CI / pipeline changes         |
 
 **Scopes** (optional but encouraged): `agent`, `server`, `cli`, `dashboard`, `proto`, `db`, `deploy`.
 

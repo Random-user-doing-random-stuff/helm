@@ -7,7 +7,7 @@
   let {
     label,
     value,
-    last = false
+    last = false,
   }: {
     label: string;
     value: string;
@@ -25,7 +25,9 @@
     padding: var(--s-4) var(--s-6);
     border-right: 1px solid var(--line);
   }
-  .stat[data-last='true'] { border-right: none; }
+  .stat[data-last='true'] {
+    border-right: none;
+  }
   .stat-value {
     display: block;
     margin-top: var(--s-2);

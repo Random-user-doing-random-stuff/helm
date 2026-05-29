@@ -5,14 +5,16 @@ import KpiCard from './KpiCard.svelte';
 
 describe('<KpiCard>', () => {
   it('renders the label and value', () => {
-    const { getByText } = render(KpiCard, { props: { label: 'Online', value: 12 } });
+    const { getByText } = render(KpiCard, {
+      props: { label: 'Online', value: 12 },
+    });
     expect(getByText('Online')).toBeInTheDocument();
     expect(getByText('12')).toBeInTheDocument();
   });
 
   it('exposes tone via data-tone', () => {
     const { container } = render(KpiCard, {
-      props: { label: 'x', value: 1, tone: 'success' }
+      props: { label: 'x', value: 1, tone: 'success' },
     });
     expect(container.querySelector('.kpi')).toHaveAttribute('data-tone', 'success');
   });
@@ -20,7 +22,7 @@ describe('<KpiCard>', () => {
   it('renders as a button when onclick is provided', () => {
     const onclick = vi.fn();
     const { container } = render(KpiCard, {
-      props: { label: 'x', value: 1, onclick }
+      props: { label: 'x', value: 1, onclick },
     });
     expect(container.querySelector('button.kpi')).toBeInTheDocument();
     expect(container.querySelector('.kpi')).toHaveAttribute('data-interactive', 'true');
@@ -29,7 +31,7 @@ describe('<KpiCard>', () => {
   it('fires onclick when the button is clicked', async () => {
     const onclick = vi.fn();
     const { getByRole } = render(KpiCard, {
-      props: { label: 'x', value: 1, onclick }
+      props: { label: 'x', value: 1, onclick },
     });
     await fireEvent.click(getByRole('button'));
     expect(onclick).toHaveBeenCalledOnce();
@@ -37,7 +39,7 @@ describe('<KpiCard>', () => {
 
   it('renders as an anchor when href is provided', () => {
     const { container } = render(KpiCard, {
-      props: { label: 'x', value: 1, href: '/devices' }
+      props: { label: 'x', value: 1, href: '/devices' },
     });
     const a = container.querySelector('a.kpi');
     expect(a).toBeInTheDocument();
@@ -52,7 +54,7 @@ describe('<KpiCard>', () => {
 
   it('renders icon when provided', () => {
     const { container } = render(KpiCard, {
-      props: { label: 'x', value: 1, icon: CircleCheck }
+      props: { label: 'x', value: 1, icon: CircleCheck },
     });
     expect(container.querySelector('.icon')).toBeInTheDocument();
   });

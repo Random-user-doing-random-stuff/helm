@@ -17,11 +17,11 @@ Use **TimescaleDB on PostgreSQL 16** in a single cluster, with three schemas:
 
 ## Alternatives considered
 
-| Option | Why not |
-| --- | --- |
-| InfluxDB | Separate tooling; cannot JOIN with relational rows |
+| Option     | Why not                                                                           |
+| ---------- | --------------------------------------------------------------------------------- |
+| InfluxDB   | Separate tooling; cannot JOIN with relational rows                                |
 | ClickHouse | Excellent for analytics but inserts are batch-oriented; overkill at <100k devices |
-| Prometheus | Pull-based, doesn't fit intermittent edge connectivity |
+| Prometheus | Pull-based, doesn't fit intermittent edge connectivity                            |
 
 ## Consequences
 

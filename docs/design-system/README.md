@@ -46,43 +46,43 @@ CSS custom properties under `src/lib/tokens/`. Imported all together via `index.
 
 All in `src/lib/components/`. Each exports a single Svelte 5 component.
 
-| Component | Use |
-| --- | --- |
-| `Button` | Actions. Variants: `primary`, `secondary`, `ghost`, `destructive`, `link`. Sizes `sm/md/lg`. |
-| `IconButton` | Icon-only actions. Variants: `ghost`, `subtle`, `danger`. Always carries `label` (a11y). |
-| `Badge` | Status/metadata chips. Tones `neutral/brand/success/warn/danger/info`, variants `solid/subtle/outline`. `mono` flag for hashes/versions. |
-| `StatusDot` | Device state indicator. Auto-pulses on `critical`. Optional `label`. |
-| `MetricGauge` | Horizontal usage bar with threshold colors. `kind` drives the unit + thresholds. |
-| `Icon` | Wraps `@lucide/svelte` icons; standardizes size to the icon scale token. |
-| `Input` | Text/email/password/search/etc. Supports `leading`/`trailing` snippets, `invalid` state, `mono`. |
-| `Select` | Native `<select>` styled to match `Input`. |
-| `Checkbox` | Native, accent color from brand. |
-| `Card` | Section container with optional `title`/`subtitle`/`actions`/`padding`. |
-| `Modal` | Centered dialog. ESC + backdrop click close. Has `title`/`body`/`footer` slots. |
-| `Drawer` | Side panel (right/bottom). Same close semantics as `Modal`. |
-| `Tabs` | Accessible tablist with arrow-key navigation. |
-| `Tooltip` | Hover/focus reveal; auto-positions top/bottom/left/right. |
-| `Spinner` | Loading indicator. Sizes `sm/md/lg`. |
-| `EmptyState` | Centered "nothing here" message with optional icon + actions. |
-| `Kbd` | Renders keyboard chord, e.g. `<Kbd keys={['Cmd','K']} />`. |
-| `Chart` | uPlot wrapper for time-series. Auto-resizes; built-in `pct/temp/bytes/count/rate` units. |
-| `Sparkline` | Tiny inline SVG trend line; no deps. |
-| `KpiCard` | Single big number with label + icon + tone. Clickable. |
-| `ThemeSwitch` | Segmented control for `light` / `dark` / `system`. |
-| `ToastContainer` | Mount once at app root; consumes `toast` store. |
-| `ConfirmDialog` | Modal preset for destructive confirmations. Optional `typeToConfirm` gate. |
-| `FilterBar` | Search input + select chips + Clear. Used by list pages. |
-| `Avatar` | Circular user image / deterministic initials with hash-derived tone. |
-| `ProgressBar` | Determinate or indeterminate progress (rollouts, uploads). |
-| `Banner` | Inline page-level alert. Distinct from `Toast` (transient) and `Modal` (blocking). |
-| `Stepper` | Multi-step flow indicator (TOTP enrollment, install wizard). |
-| `FileUpload` | Drag-and-drop or click-to-select. Returns picked `File[]`. |
-| `TimeRange` | Preset chips (5m → 30d) + custom from/to picker. |
-| `MultiSelect` | Chip-style multi-value picker with filter. |
-| `Combobox` | Single-value search-and-select. Keyboard navigable. |
-| `DataTable` | Sortable columns + pagination. Cell content via snippet. |
-| `Form` | Submit + validation harness. Pair with `FormField` for layout. |
-| `FormField` | Label + control + helper/error wrapper. Use inside `<Form>`. |
+| Component        | Use                                                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`         | Actions. Variants: `primary`, `secondary`, `ghost`, `destructive`, `link`. Sizes `sm/md/lg`.                                             |
+| `IconButton`     | Icon-only actions. Variants: `ghost`, `subtle`, `danger`. Always carries `label` (a11y).                                                 |
+| `Badge`          | Status/metadata chips. Tones `neutral/brand/success/warn/danger/info`, variants `solid/subtle/outline`. `mono` flag for hashes/versions. |
+| `StatusDot`      | Device state indicator. Auto-pulses on `critical`. Optional `label`.                                                                     |
+| `MetricGauge`    | Horizontal usage bar with threshold colors. `kind` drives the unit + thresholds.                                                         |
+| `Icon`           | Wraps `@lucide/svelte` icons; standardizes size to the icon scale token.                                                                 |
+| `Input`          | Text/email/password/search/etc. Supports `leading`/`trailing` snippets, `invalid` state, `mono`.                                         |
+| `Select`         | Native `<select>` styled to match `Input`.                                                                                               |
+| `Checkbox`       | Native, accent color from brand.                                                                                                         |
+| `Card`           | Section container with optional `title`/`subtitle`/`actions`/`padding`.                                                                  |
+| `Modal`          | Centered dialog. ESC + backdrop click close. Has `title`/`body`/`footer` slots.                                                          |
+| `Drawer`         | Side panel (right/bottom). Same close semantics as `Modal`.                                                                              |
+| `Tabs`           | Accessible tablist with arrow-key navigation.                                                                                            |
+| `Tooltip`        | Hover/focus reveal; auto-positions top/bottom/left/right.                                                                                |
+| `Spinner`        | Loading indicator. Sizes `sm/md/lg`.                                                                                                     |
+| `EmptyState`     | Centered "nothing here" message with optional icon + actions.                                                                            |
+| `Kbd`            | Renders keyboard chord, e.g. `<Kbd keys={['Cmd','K']} />`.                                                                               |
+| `Chart`          | uPlot wrapper for time-series. Auto-resizes; built-in `pct/temp/bytes/count/rate` units.                                                 |
+| `Sparkline`      | Tiny inline SVG trend line; no deps.                                                                                                     |
+| `KpiCard`        | Single big number with label + icon + tone. Clickable.                                                                                   |
+| `ThemeSwitch`    | Segmented control for `light` / `dark` / `system`.                                                                                       |
+| `ToastContainer` | Mount once at app root; consumes `toast` store.                                                                                          |
+| `ConfirmDialog`  | Modal preset for destructive confirmations. Optional `typeToConfirm` gate.                                                               |
+| `FilterBar`      | Search input + select chips + Clear. Used by list pages.                                                                                 |
+| `Avatar`         | Circular user image / deterministic initials with hash-derived tone.                                                                     |
+| `ProgressBar`    | Determinate or indeterminate progress (rollouts, uploads).                                                                               |
+| `Banner`         | Inline page-level alert. Distinct from `Toast` (transient) and `Modal` (blocking).                                                       |
+| `Stepper`        | Multi-step flow indicator (TOTP enrollment, install wizard).                                                                             |
+| `FileUpload`     | Drag-and-drop or click-to-select. Returns picked `File[]`.                                                                               |
+| `TimeRange`      | Preset chips (5m → 30d) + custom from/to picker.                                                                                         |
+| `MultiSelect`    | Chip-style multi-value picker with filter.                                                                                               |
+| `Combobox`       | Single-value search-and-select. Keyboard navigable.                                                                                      |
+| `DataTable`      | Sortable columns + pagination. Cell content via snippet.                                                                                 |
+| `Form`           | Submit + validation harness. Pair with `FormField` for layout.                                                                           |
+| `FormField`      | Label + control + helper/error wrapper. Use inside `<Form>`.                                                                             |
 
 ## Stores
 
@@ -101,12 +101,12 @@ All in `src/lib/components/`. Each exports a single Svelte 5 component.
 
 ## Voice
 
-| Context | Tone |
-| --- | --- |
+| Context            | Tone                                                                |
+| ------------------ | ------------------------------------------------------------------- |
 | Errors to the user | Factual, with the actual cause. "Cannot reach device. Error E4012." |
-| Confirmation copy | Direct. "This will reboot 12 production devices." |
-| Empty states | Helpful, with a next step. |
-| Toasts | Past tense for done, present for queued. "Reboot queued." |
+| Confirmation copy  | Direct. "This will reboot 12 production devices."                   |
+| Empty states       | Helpful, with a next step.                                          |
+| Toasts             | Past tense for done, present for queued. "Reboot queued."           |
 
 ## What's deliberately missing
 

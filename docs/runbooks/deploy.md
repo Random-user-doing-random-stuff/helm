@@ -14,10 +14,10 @@ control-plane host plus one or more Raspberry Pi-class agents.
 
 Helm's device identity has **two modes** (see `crates/helm-server/src/ingestion/identify.rs`):
 
-| Mode | How the device is identified | State today |
-|------|------------------------------|-------------|
-| `insecure` | `x-helm-tenant` + `x-helm-hostname` metadata headers; device auto-registers on first connect | ✅ wired — **dev/CI only** |
-| mTLS | client-cert fingerprint stored in `helm.devices.cert_fingerprint` | ✅ wired — `ingestion::serve` negotiates TLS and requires a CA-signed client cert; `bootstrap` provisions the server's leaf |
+| Mode       | How the device is identified                                                                 | State today                                                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `insecure` | `x-helm-tenant` + `x-helm-hostname` metadata headers; device auto-registers on first connect | ✅ wired — **dev/CI only**                                                                                                  |
+| mTLS       | client-cert fingerprint stored in `helm.devices.cert_fingerprint`                            | ✅ wired — `ingestion::serve` negotiates TLS and requires a CA-signed client cert; `bootstrap` provisions the server's leaf |
 
 mTLS is the production mode. Set `HELM_SERVER__INSECURE=false`, enrol each
 device (so it has a CA-signed client cert), and the server will reject any
@@ -37,7 +37,7 @@ expiry and rotates ~7 days before it lapses (fresh keypair → `RotateCert` over
 the current mTLS channel → atomic swap on disk; the new cert is presented on
 the next reconnect). Certs never silently expire under a long-running fleet and
 no operator action is needed. If a device is offline long enough that its cert
-*does* fully expire, mTLS will reject it — re-enrol with a fresh `helmctl
+_does_ fully expire, mTLS will reject it — re-enrol with a fresh `helmctl
 enroll` token.
 
 `insecure` mode remains available for quick dev fleets: agents identify by
@@ -277,12 +277,12 @@ If all four work, the device is fully operational.
 
 ## Troubleshooting
 
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| Agent logs `no client cert and no enrollment token` | not in `insecure` mode, cert missing, token absent | set `insecure = true`, or drop a fresh token at `enrollment_token_path` |
-| Agent logs `unknown tenant dev` | tenant slug doesn't exist | create the tenant, or match `tenant` in `agent.toml` to a real slug |
-| `enroll failed: invalid or expired token` | token reused or past TTL | issue a new one with `helmctl enroll` |
-| Device never appears | server unreachable on `:50051` | check the tailnet IP + that `GRPC_BIND` is `0.0.0.0`, not `127.0.0.1` |
-| `helmctl bootstrap` hangs on "Waiting for Postgres" | DB not up / wrong port | confirm Postgres on the migrator URL's port (compose maps 5433) |
-| Dashboard login fails after rotating secrets | `JWT_SECRET` changed under a live session | re-login; tokens are signed with the current secret |
-| Agent rejected after a long offline period | client cert fully expired before it could auto-rotate | re-enrol with a fresh `helmctl enroll` token |
+| Symptom                                             | Likely cause                                          | Fix                                                                     |
+| --------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| Agent logs `no client cert and no enrollment token` | not in `insecure` mode, cert missing, token absent    | set `insecure = true`, or drop a fresh token at `enrollment_token_path` |
+| Agent logs `unknown tenant dev`                     | tenant slug doesn't exist                             | create the tenant, or match `tenant` in `agent.toml` to a real slug     |
+| `enroll failed: invalid or expired token`           | token reused or past TTL                              | issue a new one with `helmctl enroll`                                   |
+| Device never appears                                | server unreachable on `:50051`                        | check the tailnet IP + that `GRPC_BIND` is `0.0.0.0`, not `127.0.0.1`   |
+| `helmctl bootstrap` hangs on "Waiting for Postgres" | DB not up / wrong port                                | confirm Postgres on the migrator URL's port (compose maps 5433)         |
+| Dashboard login fails after rotating secrets        | `JWT_SECRET` changed under a live session             | re-login; tokens are signed with the current secret                     |
+| Agent rejected after a long offline period          | client cert fully expired before it could auto-rotate | re-enrol with a fresh `helmctl enroll` token                            |

@@ -38,7 +38,7 @@
       threshold: 80,
       window_seconds: 60,
       severity: 'warn',
-      selector: {}
+      selector: {},
     };
   }
 
@@ -72,7 +72,7 @@
       threshold: r.threshold,
       window_seconds: r.window_seconds,
       severity: r.severity,
-      selector: r.selector
+      selector: r.selector,
     };
     editorOpen = true;
   }
@@ -81,8 +81,7 @@
     const errs: Partial<Record<keyof AlertRuleInput, string>> = {};
     if (!v.name.trim()) errs.name = 'Required';
     if (Number.isNaN(v.threshold)) errs.threshold = 'Must be a number';
-    if (v.window_seconds < 1 || v.window_seconds > 3600)
-      errs.window_seconds = 'Between 1 and 3600';
+    if (v.window_seconds < 1 || v.window_seconds > 3600) errs.window_seconds = 'Between 1 and 3600';
     return errs;
   }
 
@@ -90,7 +89,7 @@
     // Coerce description '' → null so it stays NULL in the DB.
     const payload: AlertRuleInput = {
       ...v,
-      description: v.description?.trim() ? v.description : null
+      description: v.description?.trim() ? v.description : null,
     };
     try {
       if (editing) {
@@ -139,12 +138,15 @@
   }
 
   function describe(r: AlertRule) {
-    const metric = ({
-      cpu_pct: 'CPU',
-      mem_pct: 'Memory',
-      disk_pct: 'Disk',
-      temp_cpu_c: 'CPU temp'
-    } as Record<string, string>)[r.metric] ?? r.metric;
+    const metric =
+      (
+        {
+          cpu_pct: 'CPU',
+          mem_pct: 'Memory',
+          disk_pct: 'Disk',
+          temp_cpu_c: 'CPU temp',
+        } as Record<string, string>
+      )[r.metric] ?? r.metric;
     const unit = r.metric === 'temp_cpu_c' ? '°C' : '%';
     return `${metric} ${r.operator} ${r.threshold}${unit} for ${r.window_seconds}s`;
   }
@@ -154,8 +156,8 @@
   <div>
     <h1>Alert rules</h1>
     <p class="muted">
-      Rules evaluated against device metrics every sample. The engine reloads from
-      the database every 30 s, so changes here propagate without restart.
+      Rules evaluated against device metrics every sample. The engine reloads from the database
+      every 30 s, so changes here propagate without restart.
     </p>
   </div>
   <Button onclick={openCreate}>
@@ -213,7 +215,11 @@
       {#snippet body({ errors, submitting })}
         <div class="form-grid">
           <FormField label="Name" required error={errors.name}>
-            <Input bind:value={formValues.name} invalid={!!errors.name} placeholder="High CPU on prod" />
+            <Input
+              bind:value={formValues.name}
+              invalid={!!errors.name}
+              placeholder="High CPU on prod"
+            />
           </FormField>
           <FormField label="Severity">
             <Select
@@ -222,7 +228,7 @@
                 { value: 'info', label: 'info' },
                 { value: 'warn', label: 'warn' },
                 { value: 'error', label: 'error' },
-                { value: 'critical', label: 'critical' }
+                { value: 'critical', label: 'critical' },
               ]}
             />
           </FormField>
@@ -233,7 +239,7 @@
                 { value: 'cpu_pct', label: 'CPU %' },
                 { value: 'mem_pct', label: 'Memory %' },
                 { value: 'disk_pct', label: 'Disk %' },
-                { value: 'temp_cpu_c', label: 'CPU temperature °C' }
+                { value: 'temp_cpu_c', label: 'CPU temperature °C' },
               ]}
             />
           </FormField>
@@ -245,27 +251,39 @@
                 { value: '>=', label: '≥ (greater or equal)' },
                 { value: '<', label: '< (less than)' },
                 { value: '<=', label: '≤ (less or equal)' },
-                { value: '==', label: '= (equals)' }
+                { value: '==', label: '= (equals)' },
               ]}
             />
           </FormField>
           <FormField label="Threshold" required error={errors.threshold}>
             <Input
-              bind:value={() => String(formValues.threshold), (v) => (formValues.threshold = Number(v))}
+              bind:value={
+                () => String(formValues.threshold), (v) => (formValues.threshold = Number(v))
+              }
               type="number"
               invalid={!!errors.threshold}
             />
           </FormField>
-          <FormField label="Window (seconds)" hint="Must hold for at least N seconds" error={errors.window_seconds}>
+          <FormField
+            label="Window (seconds)"
+            hint="Must hold for at least N seconds"
+            error={errors.window_seconds}
+          >
             <Input
-              bind:value={() => String(formValues.window_seconds), (v) => (formValues.window_seconds = parseInt(v, 10))}
+              bind:value={
+                () => String(formValues.window_seconds),
+                (v) => (formValues.window_seconds = parseInt(v, 10))
+              }
               type="number"
               invalid={!!errors.window_seconds}
             />
           </FormField>
           <div class="form-full">
             <FormField label="Description" hint="Optional — shown in the rule list">
-              <Input bind:value={formValues.description as string} placeholder="What does this catch?" />
+              <Input
+                bind:value={formValues.description as string}
+                placeholder="What does this catch?"
+              />
             </FormField>
           </div>
           <div class="form-full">
@@ -299,17 +317,37 @@
     gap: var(--space-4);
     margin-bottom: var(--space-6);
   }
-  h1 { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); }
-  .muted { color: var(--color-text-tertiary); font-size: var(--text-sm); margin: var(--space-1) 0 0; max-width: 540px; }
-  .center { display: flex; justify-content: center; padding: var(--space-12); }
-  .rules { display: flex; flex-direction: column; gap: var(--space-3); }
+  h1 {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+  }
+  .muted {
+    color: var(--color-text-tertiary);
+    font-size: var(--text-sm);
+    margin: var(--space-1) 0 0;
+    max-width: 540px;
+  }
+  .center {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-12);
+  }
+  .rules {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
   .rule {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-4);
   }
-  .rule-main { flex: 1; min-width: 0; }
+  .rule-main {
+    flex: 1;
+    min-width: 0;
+  }
   .rule-header {
     display: flex;
     align-items: center;
@@ -325,7 +363,10 @@
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
   }
-  .small { font-size: var(--text-xs); margin-top: var(--space-1); }
+  .small {
+    font-size: var(--text-xs);
+    margin-top: var(--space-1);
+  }
   .rule-actions {
     display: flex;
     gap: var(--space-1);
@@ -337,7 +378,9 @@
     grid-template-columns: 1fr 1fr;
     gap: var(--space-3) var(--space-4);
   }
-  .form-full { grid-column: 1 / -1; }
+  .form-full {
+    grid-column: 1 / -1;
+  }
   .form-footer {
     display: flex;
     justify-content: flex-end;

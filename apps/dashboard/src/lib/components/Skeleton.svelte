@@ -29,20 +29,13 @@
     height,
     rounded,
     decorative = true,
-    class: klass = ''
+    class: klass = '',
   }: Props = $props();
 
   const h = $derived(
-    variant === 'circle' ? width : (height ?? (variant === 'text' ? '1em' : '24px'))
+    variant === 'circle' ? width : (height ?? (variant === 'text' ? '1em' : '24px')),
   );
-  const r = $derived(
-    rounded ??
-      (variant === 'circle'
-        ? 'full'
-        : variant === 'text'
-          ? 'sm'
-          : 'md')
-  );
+  const r = $derived(rounded ?? (variant === 'circle' ? 'full' : variant === 'text' ? 'sm' : 'md'));
 </script>
 
 <span
@@ -65,11 +58,22 @@
     animation: helm-blink 1.6s var(--ease-in-out) infinite;
     vertical-align: middle;
   }
-  .sk[data-rounded='sm'] { border-radius: var(--r-1); }
-  .sk[data-rounded='md'] { border-radius: var(--r-1); }
-  .sk[data-rounded='lg'] { border-radius: var(--r-2); }
-  .sk[data-rounded='full'] { border-radius: var(--r-pill); }
+  .sk[data-rounded='sm'] {
+    border-radius: var(--r-1);
+  }
+  .sk[data-rounded='md'] {
+    border-radius: var(--r-1);
+  }
+  .sk[data-rounded='lg'] {
+    border-radius: var(--r-2);
+  }
+  .sk[data-rounded='full'] {
+    border-radius: var(--r-pill);
+  }
   @media (prefers-reduced-motion: reduce) {
-    .sk { animation: none; opacity: 0.85; }
+    .sk {
+      animation: none;
+      opacity: 0.85;
+    }
   }
 </style>

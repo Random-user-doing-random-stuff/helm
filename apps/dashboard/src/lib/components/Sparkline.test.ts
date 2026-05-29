@@ -15,7 +15,7 @@ describe('<Sparkline>', () => {
     // height, not raw width/height attributes, so we assert on the
     // viewBox which is the contract callers depend on.
     const { container } = render(Sparkline, {
-      props: { data: [1, 2, 3], width: 80, height: 16 }
+      props: { data: [1, 2, 3], width: 80, height: 16 },
     });
     const svg = container.querySelector('svg')!;
     expect(svg.getAttribute('viewBox')).toBe('0 0 80 16');

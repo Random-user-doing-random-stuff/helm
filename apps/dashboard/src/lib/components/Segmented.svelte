@@ -16,7 +16,7 @@
     value = $bindable<string>(''),
     size = 'md',
     ariaLabel,
-    onchange
+    onchange,
   }: {
     options: Option[];
     value?: string;
@@ -54,8 +54,8 @@
       data-active={active}
       tabindex={active ? 0 : -1}
       onclick={() => pick(opt.value)}
-      onkeydown={(e) => onKey(e, i)}
-    >{opt.label}</button>
+      onkeydown={(e) => onKey(e, i)}>{opt.label}</button
+    >
   {/each}
 </div>
 
@@ -81,8 +81,16 @@
       background var(--d-fast) var(--ease-out),
       color var(--d-fast) var(--ease-out);
   }
-  .seg[data-size='sm'] .seg-opt { height: 24px; padding: 0 var(--s-4); font-size: var(--t-2xs); }
-  .seg[data-size='md'] .seg-opt { height: 26px; padding: 0 var(--s-5); font-size: var(--t-xs); }
+  .seg[data-size='sm'] .seg-opt {
+    height: 24px;
+    padding: 0 var(--s-4);
+    font-size: var(--t-2xs);
+  }
+  .seg[data-size='md'] .seg-opt {
+    height: 26px;
+    padding: 0 var(--s-5);
+    font-size: var(--t-xs);
+  }
   .seg-opt[data-active='true'] {
     background: var(--bg-3);
     color: var(--fg);

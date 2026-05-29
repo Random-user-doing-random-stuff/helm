@@ -25,7 +25,7 @@
     rowKey = (r: T, i: number) => String(i),
     pageSize = 50,
     cell,
-    onrowclick
+    onrowclick,
   }: {
     columns: Column<T>[];
     rows: T[];
@@ -85,7 +85,11 @@
         {#each columns as col (col.id)}
           <th
             data-align={col.align ?? 'left'}
-            aria-sort={sortId === col.id ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+            aria-sort={sortId === col.id
+              ? sortDir === 'asc'
+                ? 'ascending'
+                : 'descending'
+              : 'none'}
             style:width={col.width}
           >
             {#if col.sortable !== false}
@@ -132,7 +136,11 @@
         <button type="button" disabled={page === 0} onclick={() => page--}>‹</button>
         <span class="page mono">{page + 1} / {totalPages}</span>
         <button type="button" disabled={page >= totalPages - 1} onclick={() => page++}>›</button>
-        <button type="button" disabled={page >= totalPages - 1} onclick={() => (page = totalPages - 1)}>»</button>
+        <button
+          type="button"
+          disabled={page >= totalPages - 1}
+          onclick={() => (page = totalPages - 1)}>»</button
+        >
       </div>
     </nav>
   {/if}
@@ -150,12 +158,17 @@
     border-collapse: collapse;
     font-size: var(--text-sm);
   }
-  th, td {
+  th,
+  td {
     text-align: left;
     padding: var(--row-padding-y) var(--row-padding-x);
     border-bottom: var(--border-width) solid var(--color-border-default);
   }
-  th[data-align='right'], td[data-align='right'] { text-align: right; font-variant-numeric: tabular-nums; }
+  th[data-align='right'],
+  td[data-align='right'] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
 
   th {
     background: var(--color-bg-subtle);
@@ -182,12 +195,24 @@
     gap: var(--space-1);
     padding: 0;
   }
-  .sort:hover { color: var(--color-text-primary); }
+  .sort:hover {
+    color: var(--color-text-primary);
+  }
 
-  tr:last-child td { border-bottom: none; }
-  tbody tr[data-clickable='true'] { cursor: pointer; transition: background var(--duration-fast); }
-  tbody tr[data-clickable='true']:hover td { background: var(--color-bg-subtle); }
-  tbody tr:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: -2px; }
+  tr:last-child td {
+    border-bottom: none;
+  }
+  tbody tr[data-clickable='true'] {
+    cursor: pointer;
+    transition: background var(--duration-fast);
+  }
+  tbody tr[data-clickable='true']:hover td {
+    background: var(--color-bg-subtle);
+  }
+  tbody tr:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: -2px;
+  }
 
   .pager {
     display: flex;
@@ -199,7 +224,11 @@
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
   }
-  .controls { display: flex; align-items: center; gap: var(--space-1); }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
   .controls button {
     appearance: none;
     background: transparent;
@@ -210,7 +239,16 @@
     border-radius: var(--radius-sm);
     font: inherit;
   }
-  .controls button:hover:not(:disabled) { background: var(--color-bg-muted); color: var(--color-text-primary); }
-  .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
-  .page { color: var(--color-text-primary); padding: 0 var(--space-2); }
+  .controls button:hover:not(:disabled) {
+    background: var(--color-bg-muted);
+    color: var(--color-text-primary);
+  }
+  .controls button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .page {
+    color: var(--color-text-primary);
+    padding: 0 var(--space-2);
+  }
 </style>

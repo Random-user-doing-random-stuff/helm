@@ -17,9 +17,9 @@
  */
 export function focusTrap(node: HTMLElement) {
   // ── 1. Remember what had focus, restore on teardown ─────────────
-  const previouslyFocused = (typeof document !== 'undefined'
-    ? document.activeElement
-    : null) as HTMLElement | null;
+  const previouslyFocused = (
+    typeof document !== 'undefined' ? document.activeElement : null
+  ) as HTMLElement | null;
 
   // ── 2. Move focus into the trapped region ───────────────────────
   // The order: data-autofocus wins, otherwise the first tabbable, then
@@ -29,14 +29,12 @@ export function focusTrap(node: HTMLElement) {
     const selector =
       'a[href], button:not(:disabled), textarea:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
     return Array.from(node.querySelectorAll<HTMLElement>(selector)).filter(
-      (el) => el.offsetParent !== null || el.getClientRects().length > 0
+      (el) => el.offsetParent !== null || el.getClientRects().length > 0,
     );
   }
 
   const initialTarget =
-    node.querySelector<HTMLElement>('[data-autofocus]') ??
-    focusables()[0] ??
-    node;
+    node.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0] ?? node;
   // Defer so the node is in the document and measurable.
   queueMicrotask(() => initialTarget?.focus({ preventScroll: true }));
 
@@ -70,6 +68,6 @@ export function focusTrap(node: HTMLElement) {
       if (previouslyFocused && document.contains(previouslyFocused)) {
         previouslyFocused.focus({ preventScroll: true });
       }
-    }
+    },
   };
 }

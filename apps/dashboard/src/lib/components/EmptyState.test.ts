@@ -5,13 +5,15 @@ import EmptyState from './EmptyState.svelte';
 
 describe('<EmptyState>', () => {
   it('renders the title in an h3', () => {
-    const { getByRole } = render(EmptyState, { props: { title: 'Nothing here' } });
+    const { getByRole } = render(EmptyState, {
+      props: { title: 'Nothing here' },
+    });
     expect(getByRole('heading', { level: 3 })).toHaveTextContent('Nothing here');
   });
 
   it('renders the optional description', () => {
     const { getByText } = render(EmptyState, {
-      props: { title: 'Empty', description: 'Try a filter' }
+      props: { title: 'Empty', description: 'Try a filter' },
     });
     expect(getByText('Try a filter')).toBeInTheDocument();
   });
@@ -25,8 +27,10 @@ describe('<EmptyState>', () => {
     const { getByText } = render(EmptyState, {
       props: {
         title: 'Empty',
-        actions: createRawSnippet(() => ({ render: () => '<button>Add</button>' }))
-      }
+        actions: createRawSnippet(() => ({
+          render: () => '<button>Add</button>',
+        })),
+      },
     });
     expect(getByText('Add')).toBeInTheDocument();
   });

@@ -16,7 +16,7 @@
     placeholder = 'Search…',
     selects = [] as SelectFilter[],
     onreset,
-    onselect
+    onselect,
   }: {
     query?: string;
     placeholder?: string;
@@ -73,7 +73,11 @@
     margin-bottom: var(--space-4);
     flex-wrap: wrap;
   }
-  .search { flex: 1; min-width: 220px; max-width: 380px; }
+  .search {
+    flex: 1;
+    min-width: 220px;
+    max-width: 380px;
+  }
   .clear {
     appearance: none;
     background: transparent;
@@ -85,7 +89,10 @@
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
   }
-  .clear:hover { background: var(--color-bg-subtle); color: var(--color-text-primary); }
+  .clear:hover {
+    background: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
   .x {
     appearance: none;
     background: transparent;
@@ -94,5 +101,7 @@
     cursor: pointer;
     padding: 0;
   }
-  .x:hover { color: var(--color-text-primary); }
+  .x:hover {
+    color: var(--color-text-primary);
+  }
 </style>

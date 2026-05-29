@@ -27,13 +27,13 @@ flows.
 
 ## What gets tested where
 
-| Layer | Where | What it proves |
-| --- | --- | --- |
-| **Rust unit** | `#[cfg(test)] mod tests` next to the code | Pure functions, parsers, signers, encoders/decoders. No I/O. |
-| **Rust integration** | `crates/<crate>/tests/*.rs` | Storage repos round-trip against a real Postgres. Gated by `HELM_TEST_DATABASE_URL` env var; tests are `#[ignore]`'d by default and run via `cargo test -- --ignored`. |
-| **Cross-crate** | `crates/helm-server/tests/cross.rs` | Server ↔ agent contracts that *must* match byte-for-byte (canonical signing bytes, gRPC enum mappings). Failure here = silent breakage in production. |
-| **Vitest (dashboard)** | `src/**/*.{test,spec}.ts` | Store reducers (toast queue, theme), component output (StatusDot color by status, MetricGauge threshold class). |
-| **Playwright (dashboard)** | `apps/dashboard/tests/e2e/*.spec.ts` | Happy-path user flows: login, fleet renders with fake-fleet, device detail charts paint, command dispatch goes through. |
+| Layer                      | Where                                     | What it proves                                                                                                                                                         |
+| -------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rust unit**              | `#[cfg(test)] mod tests` next to the code | Pure functions, parsers, signers, encoders/decoders. No I/O.                                                                                                           |
+| **Rust integration**       | `crates/<crate>/tests/*.rs`               | Storage repos round-trip against a real Postgres. Gated by `HELM_TEST_DATABASE_URL` env var; tests are `#[ignore]`'d by default and run via `cargo test -- --ignored`. |
+| **Cross-crate**            | `crates/helm-server/tests/cross.rs`       | Server ↔ agent contracts that _must_ match byte-for-byte (canonical signing bytes, gRPC enum mappings). Failure here = silent breakage in production.                  |
+| **Vitest (dashboard)**     | `src/**/*.{test,spec}.ts`                 | Store reducers (toast queue, theme), component output (StatusDot color by status, MetricGauge threshold class).                                                        |
+| **Playwright (dashboard)** | `apps/dashboard/tests/e2e/*.spec.ts`      | Happy-path user flows: login, fleet renders with fake-fleet, device detail charts paint, command dispatch goes through.                                                |
 
 ## Rules
 

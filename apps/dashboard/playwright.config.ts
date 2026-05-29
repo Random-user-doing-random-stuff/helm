@@ -13,13 +13,13 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'on-first-retry',
-    screenshot: 'only-on-failure'
+    screenshot: 'only-on-failure',
   },
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] }
-    }
+      use: { ...devices['Desktop Chrome'] },
+    },
   ],
   // Start the SvelteKit preview server before tests, expect the dev backend
   // (helm-server) to be already running on :8080. Vite proxies /api and /ws.
@@ -27,6 +27,6 @@ export default defineConfig({
     command: 'pnpm build && pnpm preview --port 4173',
     port: PORT,
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000
-  }
+    timeout: 120_000,
+  },
 });

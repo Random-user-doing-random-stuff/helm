@@ -17,7 +17,7 @@
     label,
     unit = '%',
     showValue = true,
-    ticked = true
+    ticked = true,
   }: {
     value: number | null;
     max?: number;
@@ -29,14 +29,15 @@
   } = $props();
 
   const empty = $derived(value == null);
-  const pct = $derived(
-    value == null ? 0 : Math.min(100, Math.max(0, (value / max) * 100))
-  );
+  const pct = $derived(value == null ? 0 : Math.min(100, Math.max(0, (value / max) * 100)));
   const color = $derived(
-    tone === 'ok'   ? 'var(--ok)' :
-    tone === 'warn' ? 'var(--warn)' :
-    tone === 'crit' ? 'var(--crit)' :
-                       'var(--fg-3)'
+    tone === 'ok'
+      ? 'var(--ok)'
+      : tone === 'warn'
+        ? 'var(--warn)'
+        : tone === 'crit'
+          ? 'var(--crit)'
+          : 'var(--fg-3)',
   );
 </script>
 
@@ -62,14 +63,23 @@
 </div>
 
 <style>
-  .wrap { display: flex; flex-direction: column; gap: var(--s-2); }
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+  }
   .row {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
   }
-  .val { font-size: var(--t-sm); color: var(--fg); }
-  .val[data-empty='true'] { color: var(--fg-3); }
+  .val {
+    font-size: var(--t-sm);
+    color: var(--fg);
+  }
+  .val[data-empty='true'] {
+    color: var(--fg-3);
+  }
   .bar {
     position: relative;
     height: 4px;

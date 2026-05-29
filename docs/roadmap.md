@@ -6,12 +6,12 @@
 
 ## Milestones
 
-| Tag | Definition of done |
-| --- | --- |
-| **EA** | 3 friends each enrol a real Pi, see metrics live, dispatch commands, create alert rules via UI. No SQL hand-edits. (~2–3 weeks focused.) |
-| **1.0** | Deployable for a small org (≤ 500 devices). On-call runbook, DR drilled, threat model reviewed externally. (~6–10 weeks past EA.) |
-| **1.5** | 10k devices / tenant, HA database, anomaly detection. |
-| **2.0+** | Ecosystem (mobile, marketplace, white-label). Reconsider when real users ask. |
+| Tag      | Definition of done                                                                                                                       |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **EA**   | 3 friends each enrol a real Pi, see metrics live, dispatch commands, create alert rules via UI. No SQL hand-edits. (~2–3 weeks focused.) |
+| **1.0**  | Deployable for a small org (≤ 500 devices). On-call runbook, DR drilled, threat model reviewed externally. (~6–10 weeks past EA.)        |
+| **1.5**  | 10k devices / tenant, HA database, anomaly detection.                                                                                    |
+| **2.0+** | Ecosystem (mobile, marketplace, white-label). Reconsider when real users ask.                                                            |
 
 Effort: **S** = 1–2 days · **M** = 3–7 days · **L** = 2–3 weeks · **XL** = a month+
 
@@ -34,7 +34,7 @@ See [`docs/handoff.md`](handoff.md). Short version:
 - [x] **1.0 · M** — `/settings/scripts`: CRUD for pre-approved scripts (for `run_script`)
 - [x] **1.0 · M** — `/settings/users`: invite, change role, deactivate
 - [x] **1.0 · S** — `/settings/tenants`: read-only view of the current tenant (device usage, plan)
-       — a real switcher needs `user_tenants` (see Server below)
+      — a real switcher needs `user_tenants` (see Server below)
 - [x] **EA · S** — `+error.svelte`: 404 / 500 pages with `<EmptyState>`
 - [x] **EA · S** — Login redirect: return to the original URL instead of `/`
 - [x] **EA · S** — Loading skeletons in lists (replace `<Spinner>` in fleet/device)
@@ -144,7 +144,7 @@ executor on a real Pi) and a GitHub setting (branch protection). The
 substantive backlog, in the order it pays off:
 
 1. **Real `run_script`** — agent SHA-256 match against `/etc/fleet/scripts/`
-   - the `script_hash` proto field. Completes the feature whose UI already ships.
+    - the `script_hash` proto field. Completes the feature whose UI already ships.
 2. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
    there's real traffic to debug blind.
 3. **Hardening** — graceful SIGTERM shutdown + per-device rate limiting.
@@ -158,23 +158,23 @@ un-rotated cert now means a locked-out device.)
 
 Kept for reference. Weeks 1–4 shipped; week 5 onward is the live work.
 
-| Week | Focus | Status |
-| --- | --- | --- |
-| 1 | Alert rules CRUD UI (frontend + backend) + `Form` component | ✅ |
-| 2 | TOTP enrollment UI + login redirect + 404 page | ✅ |
-| 3 | Enrollment e2e test (blocks EA — load-bearing) | ✅ |
-| 4 | Deploy guide + bulk commands; test with a friend on a real Pi | ✅ guide + commands; ⏳ real-Pi test |
-| 5 | EA week: 2 friends onboarded, watch what breaks | ⏳ |
-| 6–7 | Cert rotation + Prometheus export — what you'll want the moment there's real traffic | ⏳ |
-| 8 | Kick off the external threat-model review | ⏳ |
+| Week | Focus                                                                                | Status                               |
+| ---- | ------------------------------------------------------------------------------------ | ------------------------------------ |
+| 1    | Alert rules CRUD UI (frontend + backend) + `Form` component                          | ✅                                   |
+| 2    | TOTP enrollment UI + login redirect + 404 page                                       | ✅                                   |
+| 3    | Enrollment e2e test (blocks EA — load-bearing)                                       | ✅                                   |
+| 4    | Deploy guide + bulk commands; test with a friend on a real Pi                        | ✅ guide + commands; ⏳ real-Pi test |
+| 5    | EA week: 2 friends onboarded, watch what breaks                                      | ⏳                                   |
+| 6–7  | Cert rotation + Prometheus export — what you'll want the moment there's real traffic | ⏳                                   |
+| 8    | Kick off the external threat-model review                                            | ⏳                                   |
 
 ## Open decisions (block work)
 
-1. **`update_agent` delivery:** GitHub Releases vs S3 vs self-served. *Recommendation: GitHub Releases until someone needs air-gapped.*
-2. **Multi-tenant separation:** shared DB with RLS vs DB-per-tenant. *Recommendation: shared + RLS until 1.5.*
-3. **Hosted vs self-hosted only:** *Recommendation: self-hosted only until 1.0.*
-4. **Agent telemetry / phone-home:** *Recommendation: opt-in, off by default.*
-5. **Keep the AGPL license?** *Recommendation: yes. Add a CLA only if a paying customer appears.*
+1. **`update_agent` delivery:** GitHub Releases vs S3 vs self-served. _Recommendation: GitHub Releases until someone needs air-gapped._
+2. **Multi-tenant separation:** shared DB with RLS vs DB-per-tenant. _Recommendation: shared + RLS until 1.5._
+3. **Hosted vs self-hosted only:** _Recommendation: self-hosted only until 1.0._
+4. **Agent telemetry / phone-home:** _Recommendation: opt-in, off by default._
+5. **Keep the AGPL license?** _Recommendation: yes. Add a CLA only if a paying customer appears._
 
 ## Cut / defer (opinion)
 

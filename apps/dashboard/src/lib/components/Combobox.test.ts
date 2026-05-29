@@ -5,13 +5,13 @@ import Combobox from './Combobox.svelte';
 const opts = [
   { value: 'a', label: 'Alpha' },
   { value: 'b', label: 'Bravo' },
-  { value: 'c', label: 'Charlie' }
+  { value: 'c', label: 'Charlie' },
 ];
 
 describe('<Combobox>', () => {
   it('shows the selected option label in the input', () => {
     const { container } = render(Combobox, {
-      props: { options: opts, value: 'b' }
+      props: { options: opts, value: 'b' },
     });
     expect((container.querySelector('input') as HTMLInputElement).value).toBe('Bravo');
   });
@@ -35,7 +35,7 @@ describe('<Combobox>', () => {
   it('clicking an option selects it and fires onchange', async () => {
     const onchange = vi.fn();
     const { container, getByText } = render(Combobox, {
-      props: { options: opts, onchange }
+      props: { options: opts, onchange },
     });
     await fireEvent.focus(container.querySelector('input')!);
     await fireEvent.click(getByText('Charlie'));
@@ -45,14 +45,16 @@ describe('<Combobox>', () => {
   it('clear button resets the value', async () => {
     const onchange = vi.fn();
     const { getByLabelText } = render(Combobox, {
-      props: { options: opts, value: 'a', onchange }
+      props: { options: opts, value: 'a', onchange },
     });
     await fireEvent.click(getByLabelText('Clear'));
     expect(onchange).toHaveBeenCalledWith('');
   });
 
   it('shows "No matches" when query has no results', async () => {
-    const { container, findByText } = render(Combobox, { props: { options: opts } });
+    const { container, findByText } = render(Combobox, {
+      props: { options: opts },
+    });
     const input = container.querySelector('input') as HTMLInputElement;
     await fireEvent.focus(input);
     await fireEvent.input(input, { target: { value: 'zzz' } });
@@ -61,7 +63,9 @@ describe('<Combobox>', () => {
 
   it('ArrowDown + Enter selects the highlighted option', async () => {
     const onchange = vi.fn();
-    const { container } = render(Combobox, { props: { options: opts, onchange } });
+    const { container } = render(Combobox, {
+      props: { options: opts, onchange },
+    });
     const input = container.querySelector('input') as HTMLInputElement;
     await fireEvent.focus(input);
     await fireEvent.keyDown(input, { key: 'ArrowDown' });

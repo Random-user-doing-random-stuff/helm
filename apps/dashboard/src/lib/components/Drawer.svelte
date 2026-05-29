@@ -10,7 +10,7 @@
     title,
     onclose,
     body,
-    footer
+    footer,
   }: {
     open?: boolean;
     side?: Side;
@@ -39,7 +39,14 @@
 
 {#if open}
   <div class="backdrop" data-side={side} onclick={onBackdrop} role="presentation">
-    <div class="drawer" data-side={side} aria-modal="true" role="dialog" tabindex="-1" use:focusTrap>
+    <div
+      class="drawer"
+      data-side={side}
+      aria-modal="true"
+      role="dialog"
+      tabindex="-1"
+      use:focusTrap
+    >
       {#if title}
         <header>
           <h2>{title}</h2>
@@ -60,8 +67,12 @@
     z-index: var(--z-overlay);
     display: flex;
   }
-  .backdrop[data-side='right'] { justify-content: flex-end; }
-  .backdrop[data-side='bottom'] { align-items: flex-end; }
+  .backdrop[data-side='right'] {
+    justify-content: flex-end;
+  }
+  .backdrop[data-side='bottom'] {
+    align-items: flex-end;
+  }
 
   .drawer {
     background: var(--color-bg-surface);
@@ -86,8 +97,14 @@
     border-bottom: none;
   }
   @keyframes slide {
-    from { transform: translateX(20px); opacity: 0 }
-    to { transform: none; opacity: 1 }
+    from {
+      transform: translateX(20px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
   }
 
   header {
@@ -112,8 +129,15 @@
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
   }
-  .close:hover { background: var(--color-bg-subtle); color: var(--color-text-primary); }
-  .body { flex: 1; overflow: auto; padding: var(--space-5); }
+  .close:hover {
+    background: var(--color-bg-subtle);
+    color: var(--color-text-primary);
+  }
+  .body {
+    flex: 1;
+    overflow: auto;
+    padding: var(--space-5);
+  }
   footer {
     display: flex;
     justify-content: flex-end;
@@ -124,6 +148,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .drawer { animation: none; }
+    .drawer {
+      animation: none;
+    }
   }
 </style>

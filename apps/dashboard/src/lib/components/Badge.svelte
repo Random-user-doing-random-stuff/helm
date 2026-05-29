@@ -24,7 +24,7 @@
     mono = true,
     dot = false,
     icon,
-    children
+    children,
   }: {
     tone?: Tone;
     size?: Size;
@@ -35,11 +35,15 @@
   } = $props();
 
   const normalised = $derived<CartTone>(
-    tone === 'success'  ? 'ok' :
-    tone === 'danger'   ? 'crit' :
-    tone === 'neutral'  ? 'neu' :
-    tone === 'brand'    ? 'accent' :
-                          tone
+    tone === 'success'
+      ? 'ok'
+      : tone === 'danger'
+        ? 'crit'
+        : tone === 'neutral'
+          ? 'neu'
+          : tone === 'brand'
+            ? 'accent'
+            : tone,
   );
 </script>
 
@@ -62,8 +66,16 @@
     line-height: 1;
     white-space: nowrap;
   }
-  .badge[data-size='sm'] { height: 18px; padding: 0 6px; font-size: 10px; }
-  .badge[data-size='md'] { height: 20px; padding: 0 8px; font-size: 11px; }
+  .badge[data-size='sm'] {
+    height: 18px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+  .badge[data-size='md'] {
+    height: 20px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
 
   .badge[data-mono='true'] {
     font-family: var(--f-mono);
@@ -74,12 +86,36 @@
   /* Each tone: tinted bg + matching fg + softer-tinted border. The
      border alpha is roughly the bg alpha × 3, which keeps it visible on
      either theme without overpowering. */
-  .badge[data-tone='ok']     { background: var(--ok-soft);     color: var(--ok);     border-color: rgba(108, 227, 168, 0.30); }
-  .badge[data-tone='warn']   { background: var(--warn-soft);   color: var(--warn);   border-color: rgba(242, 178, 63, 0.30); }
-  .badge[data-tone='crit']   { background: var(--crit-soft);   color: var(--crit);   border-color: rgba(255, 89, 69, 0.30); }
-  .badge[data-tone='info']   { background: var(--info-soft);   color: var(--info);   border-color: rgba(106, 184, 255, 0.30); }
-  .badge[data-tone='neu']    { background: transparent;        color: var(--fg-1);   border-color: var(--line-2); }
-  .badge[data-tone='accent'] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-edge); }
+  .badge[data-tone='ok'] {
+    background: var(--ok-soft);
+    color: var(--ok);
+    border-color: rgba(108, 227, 168, 0.3);
+  }
+  .badge[data-tone='warn'] {
+    background: var(--warn-soft);
+    color: var(--warn);
+    border-color: rgba(242, 178, 63, 0.3);
+  }
+  .badge[data-tone='crit'] {
+    background: var(--crit-soft);
+    color: var(--crit);
+    border-color: rgba(255, 89, 69, 0.3);
+  }
+  .badge[data-tone='info'] {
+    background: var(--info-soft);
+    color: var(--info);
+    border-color: rgba(106, 184, 255, 0.3);
+  }
+  .badge[data-tone='neu'] {
+    background: transparent;
+    color: var(--fg-1);
+    border-color: var(--line-2);
+  }
+  .badge[data-tone='accent'] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent-edge);
+  }
 
   .dot {
     width: 5px;

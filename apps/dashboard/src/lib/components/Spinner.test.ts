@@ -16,7 +16,7 @@ describe('<Spinner>', () => {
   it.each([
     ['sm', '14px'],
     ['md', '18px'],
-    ['lg', '24px']
+    ['lg', '24px'],
   ] as const)('size=%s renders the matching pixel dimensions', (size, px) => {
     const { container } = render(Spinner, { props: { size } });
     const el = container.querySelector('.spinner') as HTMLElement;

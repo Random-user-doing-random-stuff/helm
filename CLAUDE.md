@@ -9,12 +9,12 @@ It has: project state, user profile (Portuguese, Windows, has `act`+docker), kno
 ## Layout
 
 - `crates/` — Rust workspace
-  - `helm-core` — shared types, errors, ids, telemetry init
-  - `helm-proto` — generated from `proto/` via `tonic-build` + vendored `protoc`. **Never hand-edit.**
-  - `helm-agent` — edge binary
-  - `helm-server` — central server
-  - `helm-cli` — `helmctl` admin tool (bootstrap, enroll, migrate, fake-fleet)
-  - `helm-testkit` — fixtures/mocks
+    - `helm-core` — shared types, errors, ids, telemetry init
+    - `helm-proto` — generated from `proto/` via `tonic-build` + vendored `protoc`. **Never hand-edit.**
+    - `helm-agent` — edge binary
+    - `helm-server` — central server
+    - `helm-cli` — `helmctl` admin tool (bootstrap, enroll, migrate, fake-fleet)
+    - `helm-testkit` — fixtures/mocks
 - `apps/dashboard` — SvelteKit 5 with runes
 - `proto/helm/v1/` — `.proto` sources
 - `db/migrations/` — sqlx migrations, forward-only in prod

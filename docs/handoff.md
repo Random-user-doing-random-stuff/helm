@@ -38,7 +38,7 @@ If you read **two**, also read [`docs/testing.md`](testing.md).
   so. If something might not work, say so instead of claiming success.
 - **Verify before declaring done.** They've called out that "tests pass"
   doesn't mean "feature works." Run the thing. Use `act` for CI, `docker
-  ps` for postgres, `cargo test` for tests.
+ps` for postgres, `cargo test` for tests.
 - **Tests pyramid, not 100% coverage.** "Would I be scared to delete this?"
   is the heuristic. See `docs/testing.md`. They explicitly asked about
   this — don't recite religion, but do test the load-bearing stuff.
@@ -118,8 +118,8 @@ dc016d1 test(ds): contract tests for every primitive + dev gallery
   for now.
 - **Cert rotation.** No automatic rotation 7 days before expiry yet.
 - **TOTP setup flow.** TOTP verification works (`auth::password::verify`
-  - login flow checks `totp_enabled`), but there's no UI to enroll a new
-  TOTP device.
+    - login flow checks `totp_enabled`), but there's no UI to enroll a new
+      TOTP device.
 - **Map view.** Deferred.
 - **Storybook.** `/dev/gallery` was chosen as the lighter alternative.
   Reconsider when components > 50.
@@ -170,12 +170,12 @@ dc016d1 test(ds): contract tests for every primitive + dev gallery
    tolerated. Specifically, you can't combine a selector and an at-rule
    in a selector list:
 
-   ```css
-   /* BAD — lightningcss says "Invalid empty selector" */
-   [data-theme='dark'], @media (prefers-color-scheme: dark) { … }
-   ```
+    ```css
+    /* BAD — lightningcss says "Invalid empty selector" */
+    [data-theme='dark'], @media (prefers-color-scheme: dark) { … }
+    ```
 
-   Use two separate blocks. Vite 8 also tightens this.
+    Use two separate blocks. Vite 8 also tightens this.
 
 3. **`jsdom`'s `fireEvent.click` bypasses the disabled state.** The
    browser prevents click events on `disabled` buttons; jsdom dispatches
@@ -209,11 +209,11 @@ dc016d1 test(ds): contract tests for every primitive + dev gallery
    server silently disagree on signatures.
 
 9. **OpenAPI: three steps to add an endpoint**, easy to miss step 3:
-   - `#[utoipa::path(...)]` on the handler.
-   - `#[derive(ToSchema)]` on DTOs, `IntoParams` on query structs.
-   - Register in `paths(...)` AND `components(schemas(...))` in
-     `crates/helm-server/src/api/openapi.rs`. Forgetting this third step
-     means the endpoint works at runtime but is invisible in `/docs`.
+    - `#[utoipa::path(...)]` on the handler.
+    - `#[derive(ToSchema)]` on DTOs, `IntoParams` on query structs.
+    - Register in `paths(...)` AND `components(schemas(...))` in
+      `crates/helm-server/src/api/openapi.rs`. Forgetting this third step
+      means the endpoint works at runtime but is invisible in `/docs`.
 
 10. **Audit log is append-only via DB triggers.** `UPDATE` and `DELETE`
     on `helm.audit_log` return an error; the application role
@@ -312,13 +312,13 @@ ship it as its own PR.
    already in schema). MapLibre + clustering.
 
 3. **Mutation testing in CI** as a weekly run (not gating). Use
-    `mutants.out/outcomes.json` parsing to post a comment on missed
-    mutants.
+   `mutants.out/outcomes.json` parsing to post a comment on missed
+   mutants.
 
 4. **Postgres 18 + pg17 latest in CI matrix.** Currently 16 + 17.
 
 5. **`run_script` proper implementation.** Pre-provisioned scripts by
-    SHA-256. Need to define the `/etc/fleet/scripts/` provisioning story.
+   SHA-256. Need to define the `/etc/fleet/scripts/` provisioning story.
 
 ---
 

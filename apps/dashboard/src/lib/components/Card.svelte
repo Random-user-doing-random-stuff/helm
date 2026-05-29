@@ -26,7 +26,7 @@
     title,
     subtitle,
     actions,
-    children
+    children,
   }: {
     padding?: Padding;
     variant?: Variant;
@@ -91,10 +91,22 @@
     letter-spacing: var(--tr-wide);
     color: var(--fg-3);
   }
-  .actions { display: flex; gap: var(--s-3); flex-shrink: 0; }
+  .actions {
+    display: flex;
+    gap: var(--s-3);
+    flex-shrink: 0;
+  }
 
-  .card[data-padding='none'] .body { padding: 0; }
-  .card[data-padding='sm'] .body { padding: var(--s-5); }
-  .card[data-padding='md'] .body { padding: var(--s-6); }
-  .card[data-padding='lg'] .body { padding: var(--s-7); }
+  .card[data-padding='none'] .body {
+    padding: 0;
+  }
+  .card[data-padding='sm'] .body {
+    padding: var(--s-5);
+  }
+  .card[data-padding='md'] .body {
+    padding: var(--s-6);
+  }
+  .card[data-padding='lg'] .body {
+    padding: var(--s-7);
+  }
 </style>

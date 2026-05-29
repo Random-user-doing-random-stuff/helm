@@ -9,7 +9,7 @@
 
   let {
     steps,
-    current
+    current,
   }: {
     steps: Step[];
     /** id of the current step. Steps before it are "complete". */
@@ -60,7 +60,9 @@
     flex: 1;
     min-width: 0;
   }
-  .step:last-child { flex: 0 0 auto; }
+  .step:last-child {
+    flex: 0 0 auto;
+  }
 
   .bullet {
     width: 28px;
@@ -75,7 +77,9 @@
     background: var(--color-bg-muted);
     color: var(--color-text-tertiary);
     border: var(--border-width) solid transparent;
-    transition: background var(--duration-base), color var(--duration-base);
+    transition:
+      background var(--duration-base),
+      color var(--duration-base);
   }
   .step[data-state='active'] .bullet {
     background: var(--color-brand-600);

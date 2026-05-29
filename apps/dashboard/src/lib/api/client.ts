@@ -33,7 +33,15 @@ export type AuditEntry = {
 export type CommandHistory = {
   id: string;
   kind: string;
-  status: 'pending' | 'dispatched' | 'acked' | 'running' | 'succeeded' | 'failed' | 'timeout' | 'cancelled';
+  status:
+    | 'pending'
+    | 'dispatched'
+    | 'acked'
+    | 'running'
+    | 'succeeded'
+    | 'failed'
+    | 'timeout'
+    | 'cancelled';
   exit_code: number | null;
   created_at: string;
   completed_at: string | null;
@@ -63,7 +71,7 @@ export type CommandKind =
 export class HelmClient {
   constructor(
     private baseUrl: string = '/api/v1',
-    private token: string | null = null
+    private token: string | null = null,
   ) {}
 
   setToken(t: string | null) {
@@ -101,16 +109,13 @@ export class HelmClient {
     }
     const res = await fetch(`${this.baseUrl}${path}`, {
       ...init,
-      headers: { ...this.headers(), ...(init.headers ?? {}) }
+      headers: { ...this.headers(), ...(init.headers ?? {}) },
     });
     if (!res.ok) {
       // 401 / 403 outside the auth endpoints: token is bad. Notify the
       // hook (auth store clears the token), then throw the usual error so
       // callers can also react if they care.
-      if (
-        (res.status === 401 || res.status === 403) &&
-        !path.startsWith('/auth/')
-      ) {
+      if ((res.status === 401 || res.status === 403) && !path.startsWith('/auth/')) {
         this.onUnauthorized?.();
       }
       const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -126,12 +131,16 @@ export class HelmClient {
   async login(email: string, password: string, totp_code?: string) {
     return this.req<{ access_token: string; expires_in: number }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password, totp_code })
+      body: JSON.stringify({ email, password, totp_code }),
     });
   }
 
-  listDevices() { return this.req<Device[]>('/devices'); }
-  getDevice(id: string) { return this.req<Device>(`/devices/${id}`); }
+  listDevices() {
+    return this.req<Device[]>('/devices');
+  }
+  getDevice(id: string) {
+    return this.req<Device>(`/devices/${id}`);
+  }
 
   getMetrics(id: string, windowMinutes = 60) {
     return this.req<MetricsSeries>(`/devices/${id}/metrics?window_minutes=${windowMinutes}`);
@@ -141,10 +150,19 @@ export class HelmClient {
     return this.req<CommandHistory[]>(`/devices/${id}/commands`);
   }
 
-  issueCommand(id: string, kind: CommandKind, payload: Record<string, unknown> = {}, timeoutSeconds = 60) {
+  issueCommand(
+    id: string,
+    kind: CommandKind,
+    payload: Record<string, unknown> = {},
+    timeoutSeconds = 60,
+  ) {
     return this.req<{ command_id: string; status: string }>(`/devices/${id}/commands`, {
       method: 'POST',
-      body: JSON.stringify({ kind, payload, timeout_seconds: timeoutSeconds })
+      body: JSON.stringify({
+        kind,
+        payload,
+        timeout_seconds: timeoutSeconds,
+      }),
     });
   }
 
@@ -152,7 +170,7 @@ export class HelmClient {
     deviceIds: string[],
     kind: CommandKind,
     payload: Record<string, unknown> = {},
-    timeoutSeconds = 60
+    timeoutSeconds = 60,
   ) {
     return this.req<BulkCommandResp>('/commands/bulk', {
       method: 'POST',
@@ -160,8 +178,8 @@ export class HelmClient {
         device_ids: deviceIds,
         kind,
         payload,
-        timeout_seconds: timeoutSeconds
-      })
+        timeout_seconds: timeoutSeconds,
+      }),
     });
   }
 
@@ -184,13 +202,13 @@ export class HelmClient {
   createAlertRule(input: AlertRuleInput) {
     return this.req<AlertRule>('/alert-rules', {
       method: 'POST',
-      body: JSON.stringify(input)
+      body: JSON.stringify(input),
     });
   }
   updateAlertRule(id: string, input: AlertRuleInput) {
     return this.req<AlertRule>(`/alert-rules/${id}`, {
       method: 'PUT',
-      body: JSON.stringify(input)
+      body: JSON.stringify(input),
     });
   }
   deleteAlertRule(id: string) {
@@ -199,7 +217,7 @@ export class HelmClient {
   setAlertRuleEnabled(id: string, enabled: boolean) {
     return this.req<void>(`/alert-rules/${id}/enabled`, {
       method: 'PATCH',
-      body: JSON.stringify({ enabled })
+      body: JSON.stringify({ enabled }),
     });
   }
 
@@ -209,21 +227,20 @@ export class HelmClient {
     return this.req<{ enabled: boolean; pending: boolean }>('/security/totp/status');
   }
   totpSetup() {
-    return this.req<{ provisioning_url: string; qr_png_base64: string }>(
-      '/security/totp/setup',
-      { method: 'POST' }
-    );
+    return this.req<{ provisioning_url: string; qr_png_base64: string }>('/security/totp/setup', {
+      method: 'POST',
+    });
   }
   totpEnable(code: string) {
     return this.req<void>('/security/totp/enable', {
       method: 'POST',
-      body: JSON.stringify({ code })
+      body: JSON.stringify({ code }),
     });
   }
   totpDisable(password: string, code: string) {
     return this.req<void>('/security/totp/disable', {
       method: 'POST',
-      body: JSON.stringify({ password, code })
+      body: JSON.stringify({ password, code }),
     });
   }
 
@@ -243,12 +260,15 @@ export class HelmClient {
     return this.req<User>('/users/me');
   }
   inviteUser(input: InviteUserInput) {
-    return this.req<User>('/users', { method: 'POST', body: JSON.stringify(input) });
+    return this.req<User>('/users', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   }
   setUserRole(id: string, role: User['role']) {
     return this.req<User>(`/users/${id}/role`, {
       method: 'PATCH',
-      body: JSON.stringify({ role })
+      body: JSON.stringify({ role }),
     });
   }
   deactivateUser(id: string) {
@@ -260,7 +280,7 @@ export class HelmClient {
   resetUserPassword(id: string, password: string) {
     return this.req<void>(`/users/${id}/password`, {
       method: 'POST',
-      body: JSON.stringify({ password })
+      body: JSON.stringify({ password }),
     });
   }
 
@@ -274,12 +294,15 @@ export class HelmClient {
     return this.req<Script>(`/scripts/${id}`);
   }
   createScript(input: ScriptInput) {
-    return this.req<Script>('/scripts', { method: 'POST', body: JSON.stringify(input) });
+    return this.req<Script>('/scripts', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   }
   updateScript(id: string, input: ScriptInput) {
     return this.req<Script>(`/scripts/${id}`, {
       method: 'PUT',
-      body: JSON.stringify(input)
+      body: JSON.stringify(input),
     });
   }
   archiveScript(id: string) {

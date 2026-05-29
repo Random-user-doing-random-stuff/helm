@@ -52,18 +52,18 @@ Re-running the script is safe (everything is idempotent).
 
 ## Components
 
-| Path | What |
-| --- | --- |
-| `crates/helm-agent` | Rust agent for each device (offline buffer, mTLS, command exec) |
-| `crates/helm-server` | Rust server (tonic gRPC + axum HTTP/WS) |
-| `crates/helm-cli` | `helmctl` admin tool — bootstrap, enrollment, fake-fleet |
-| `crates/helm-core` | Shared types, errors, ID newtypes, telemetry |
-| `crates/helm-proto` | Generated gRPC types (auto from `proto/`) |
-| `apps/dashboard` | SvelteKit 5 web UI (runes + design tokens) |
-| `db/migrations` | PostgreSQL + TimescaleDB schema (forward-only in prod) |
-| `proto/helm/v1` | gRPC contract (source of truth) |
-| `deploy/compose` | docker-compose for Postgres + full stack |
-| `docs/` | ADRs, architecture, threat model, runbooks |
+| Path                 | What                                                            |
+| -------------------- | --------------------------------------------------------------- |
+| `crates/helm-agent`  | Rust agent for each device (offline buffer, mTLS, command exec) |
+| `crates/helm-server` | Rust server (tonic gRPC + axum HTTP/WS)                         |
+| `crates/helm-cli`    | `helmctl` admin tool — bootstrap, enrollment, fake-fleet        |
+| `crates/helm-core`   | Shared types, errors, ID newtypes, telemetry                    |
+| `crates/helm-proto`  | Generated gRPC types (auto from `proto/`)                       |
+| `apps/dashboard`     | SvelteKit 5 web UI (runes + design tokens)                      |
+| `db/migrations`      | PostgreSQL + TimescaleDB schema (forward-only in prod)          |
+| `proto/helm/v1`      | gRPC contract (source of truth)                                 |
+| `deploy/compose`     | docker-compose for Postgres + full stack                        |
+| `docs/`              | ADRs, architecture, threat model, runbooks                      |
 
 ## Dev vs prod modes
 

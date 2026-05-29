@@ -4,7 +4,9 @@ import StatusDot from './StatusDot.svelte';
 
 describe('<StatusDot>', () => {
   it('exposes its status via aria-label', () => {
-    const { getByLabelText } = render(StatusDot, { props: { status: 'online' } });
+    const { getByLabelText } = render(StatusDot, {
+      props: { status: 'online' },
+    });
     expect(getByLabelText('Online')).toBeInTheDocument();
   });
 
@@ -15,14 +17,18 @@ describe('<StatusDot>', () => {
   });
 
   it('renders the human label when label=true', () => {
-    const { getByText } = render(StatusDot, { props: { status: 'degraded', label: true } });
+    const { getByText } = render(StatusDot, {
+      props: { status: 'degraded', label: true },
+    });
     expect(getByText('Degraded')).toBeInTheDocument();
   });
 
   it('pulses critical by default and skips pulse for online', () => {
     // Cartography StatusDot renders the pulse as a child `.halo` element,
     // not a class on the dot itself — so we assert on the halo's presence.
-    const { container, rerender } = render(StatusDot, { props: { status: 'critical' } });
+    const { container, rerender } = render(StatusDot, {
+      props: { status: 'critical' },
+    });
     expect(container.querySelector('.dot .halo')).toBeInTheDocument();
     rerender({ status: 'online' });
     expect(container.querySelector('.dot .halo')).not.toBeInTheDocument();

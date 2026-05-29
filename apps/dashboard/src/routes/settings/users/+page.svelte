@@ -31,7 +31,7 @@
     { value: 'viewer', label: 'viewer' },
     { value: 'operator', label: 'operator' },
     { value: 'admin', label: 'admin' },
-    { value: 'owner', label: 'owner' }
+    { value: 'owner', label: 'owner' },
   ];
 
   // ── Invite modal state ──
@@ -79,7 +79,7 @@
     try {
       const u = await helm.inviteUser({
         ...v,
-        full_name: v.full_name?.trim() ? v.full_name : null
+        full_name: v.full_name?.trim() ? v.full_name : null,
       });
       toast.success('User invited', u.email);
       inviteOpen = false;
@@ -158,7 +158,11 @@
   }
 
   function roleTone(role: UserRole): 'brand' | 'info' | 'neutral' {
-    return role === 'owner' || role === 'admin' ? 'brand' : role === 'operator' ? 'info' : 'neutral';
+    return role === 'owner' || role === 'admin'
+      ? 'brand'
+      : role === 'operator'
+        ? 'info'
+        : 'neutral';
   }
 </script>
 
@@ -167,9 +171,9 @@
     <a href="/settings" class="back">← Settings</a>
     <h1>Users</h1>
     <p class="muted">
-      Manage who has access to this tenant. Admins can invite, change roles, reset
-      passwords and deactivate accounts. You can't change your own role or deactivate
-      yourself — and the last remaining admin can't be demoted.
+      Manage who has access to this tenant. Admins can invite, change roles, reset passwords and
+      deactivate accounts. You can't change your own role or deactivate yourself — and the last
+      remaining admin can't be demoted.
     </p>
   </div>
   <Button onclick={() => (inviteOpen = true)}>
@@ -209,7 +213,9 @@
               {/if}
               <div class="meta muted">
                 Joined {new Date(u.created_at).toLocaleDateString()}
-                {#if u.last_login_at}· Last seen {new Date(u.last_login_at).toLocaleString()}{:else}· Never signed in{/if}
+                {#if u.last_login_at}· Last seen {new Date(
+                    u.last_login_at,
+                  ).toLocaleString()}{:else}· Never signed in{/if}
               </div>
             </div>
           </div>
@@ -248,7 +254,12 @@
       {#snippet body({ errors, submitting })}
         <div class="form-grid">
           <FormField label="Email" required error={errors.email}>
-            <Input bind:value={inviteValues.email} type="email" invalid={!!errors.email} placeholder="name@example.com" />
+            <Input
+              bind:value={inviteValues.email}
+              type="email"
+              invalid={!!errors.email}
+              placeholder="name@example.com"
+            />
           </FormField>
           <FormField label="Full name" hint="Optional">
             <Input bind:value={inviteValues.full_name as string} placeholder="Jane Doe" />
@@ -256,7 +267,12 @@
           <FormField label="Role">
             <Select bind:value={inviteValues.role} options={ROLES} />
           </FormField>
-          <FormField label="Initial password" required error={errors.password} hint="At least 8 characters. The recipient should change it on first login.">
+          <FormField
+            label="Initial password"
+            required
+            error={errors.password}
+            hint="At least 8 characters. The recipient should change it on first login."
+          >
             <Input bind:value={inviteValues.password} type="password" invalid={!!errors.password} />
           </FormField>
         </div>
@@ -299,11 +315,30 @@
     gap: var(--space-4);
     margin-bottom: var(--space-6);
   }
-  .back { color: var(--color-text-secondary); font-size: var(--text-sm); text-decoration: none; }
-  .back:hover { color: var(--color-text-primary); }
-  h1 { margin: var(--space-1) 0 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); }
-  .muted { color: var(--color-text-tertiary); font-size: var(--text-sm); margin: var(--space-2) 0 0; max-width: 640px; }
-  .rows { display: flex; flex-direction: column; gap: var(--space-3); }
+  .back {
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    text-decoration: none;
+  }
+  .back:hover {
+    color: var(--color-text-primary);
+  }
+  h1 {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+  }
+  .muted {
+    color: var(--color-text-tertiary);
+    font-size: var(--text-sm);
+    margin: var(--space-2) 0 0;
+    max-width: 640px;
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
   .row {
     display: flex;
     justify-content: space-between;
@@ -311,18 +346,37 @@
     gap: var(--space-4);
     flex-wrap: wrap;
   }
-  .row[data-inactive='true'] { opacity: 0.6; }
-  .who { display: flex; gap: var(--space-3); min-width: 0; flex: 1; align-items: center; }
-  .who-text { min-width: 0; }
+  .row[data-inactive='true'] {
+    opacity: 0.6;
+  }
+  .who {
+    display: flex;
+    gap: var(--space-3);
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+  }
+  .who-text {
+    min-width: 0;
+  }
   .who-line {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     flex-wrap: wrap;
   }
-  .who-line strong { color: var(--color-text-primary); }
-  .email { font-size: var(--text-xs); color: var(--color-text-secondary); margin-top: 2px; }
-  .meta { font-size: var(--text-xs); margin-top: 2px; }
+  .who-line strong {
+    color: var(--color-text-primary);
+  }
+  .email {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    margin-top: 2px;
+  }
+  .meta {
+    font-size: var(--text-xs);
+    margin-top: 2px;
+  }
   .actions {
     display: flex;
     align-items: center;

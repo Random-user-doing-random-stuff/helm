@@ -11,7 +11,7 @@
   let {
     size = 28,
     color = 'currentColor',
-    accent = 'var(--accent)'
+    accent = 'var(--accent)',
   }: {
     size?: number;
     color?: string;

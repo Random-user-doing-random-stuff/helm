@@ -27,7 +27,7 @@
     size = 'md',
     disabled = false,
     placeholder,
-    onchange
+    onchange,
   }: {
     value?: string;
     options: Option[];
@@ -63,7 +63,7 @@
   });
 
   const selectedLabel = $derived(
-    options.find((o) => o.value === value)?.label ?? placeholder ?? ''
+    options.find((o) => o.value === value)?.label ?? placeholder ?? '',
   );
 
   function toggle() {
@@ -218,9 +218,16 @@
       background var(--d-fast) var(--ease-out),
       box-shadow var(--d-fast) var(--ease-out);
   }
-  .wrap[data-size='sm'] .control { height: 28px; font-size: var(--t-sm); }
-  .wrap[data-size='md'] .control { height: 32px; }
-  .wrap[data-size='lg'] .control { height: 38px; }
+  .wrap[data-size='sm'] .control {
+    height: 28px;
+    font-size: var(--t-sm);
+  }
+  .wrap[data-size='md'] .control {
+    height: 32px;
+  }
+  .wrap[data-size='lg'] .control {
+    height: 38px;
+  }
 
   .control:hover:not(:disabled) {
     border-color: var(--line-3);
@@ -239,7 +246,9 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .control[data-placeholder='true'] .value { color: var(--fg-3); }
+  .control[data-placeholder='true'] .value {
+    color: var(--fg-3);
+  }
   .control:disabled,
   .wrap[data-disabled='true'] .control {
     background: var(--bg-2);
@@ -261,7 +270,10 @@
     display: inline-flex;
     transition: transform var(--d-fast) var(--ease-out);
   }
-  .control[data-open='true'] .chev { transform: rotate(180deg); color: var(--accent); }
+  .control[data-open='true'] .chev {
+    transform: rotate(180deg);
+    color: var(--accent);
+  }
 
   .dropdown {
     position: absolute;
@@ -279,8 +291,12 @@
     overflow: auto;
     animation: helm-fade-in 120ms var(--ease-out);
   }
-  .dropdown[data-placement='bottom'] { top: calc(100% + 4px); }
-  .dropdown[data-placement='top']    { bottom: calc(100% + 4px); }
+  .dropdown[data-placement='bottom'] {
+    top: calc(100% + 4px);
+  }
+  .dropdown[data-placement='top'] {
+    bottom: calc(100% + 4px);
+  }
   .option {
     display: flex;
     align-items: center;
@@ -291,8 +307,12 @@
     color: var(--fg);
     cursor: pointer;
   }
-  .option[data-highlighted='true'] { background: var(--bg-2); }
-  .option[aria-selected='true']    { color: var(--accent); }
+  .option[data-highlighted='true'] {
+    background: var(--bg-2);
+  }
+  .option[aria-selected='true'] {
+    color: var(--accent);
+  }
   .check {
     width: 14px;
     display: inline-flex;
@@ -301,5 +321,8 @@
     color: var(--accent);
     flex-shrink: 0;
   }
-  .opt-label { flex: 1; min-width: 0; }
+  .opt-label {
+    flex: 1;
+    min-width: 0;
+  }
 </style>

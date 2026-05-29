@@ -6,10 +6,10 @@ Helm runs privileged code on edge devices. A vulnerability here can mean someone
 
 While the project is pre-1.0, only the latest release on `main` is supported. After 1.0 we will publish a support matrix here.
 
-| Version | Supported |
-| --- | --- |
-| `main` (HEAD) | ✅ |
-| Tagged releases < latest | ❌ |
+| Version                  | Supported |
+| ------------------------ | --------- |
+| `main` (HEAD)            | ✅        |
+| Tagged releases < latest | ❌        |
 
 ## Reporting a vulnerability
 
@@ -29,12 +29,12 @@ Please include:
 
 ## Response timeline
 
-| Stage | Target |
-| --- | --- |
-| Acknowledge receipt | within 48 hours |
-| Initial assessment | within 7 days |
-| Patch or mitigation plan | within 30 days for High/Critical; 90 days for Low/Medium |
-| Public disclosure | coordinated with the reporter; typically after a fix ships |
+| Stage                    | Target                                                     |
+| ------------------------ | ---------------------------------------------------------- |
+| Acknowledge receipt      | within 48 hours                                            |
+| Initial assessment       | within 7 days                                              |
+| Patch or mitigation plan | within 30 days for High/Critical; 90 days for Low/Medium   |
+| Public disclosure        | coordinated with the reporter; typically after a fix ships |
 
 We follow a **90-day disclosure deadline** by default. Critical issues may have shorter or longer windows depending on severity and patch complexity.
 

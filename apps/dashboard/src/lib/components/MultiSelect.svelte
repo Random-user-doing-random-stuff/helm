@@ -12,7 +12,7 @@
     options,
     selected = $bindable<string[]>([]),
     placeholder = 'Select…',
-    onchange
+    onchange,
   }: {
     options: Option[];
     selected?: string[];
@@ -31,11 +31,11 @@
       if (selected.includes(o.value)) return false;
       if (!query) return true;
       return o.label.toLowerCase().includes(query.toLowerCase());
-    })
+    }),
   );
 
   const selectedOpts = $derived(
-    selected.map((v) => options.find((o) => o.value === v)).filter(Boolean) as Option[]
+    selected.map((v) => options.find((o) => o.value === v)).filter(Boolean) as Option[],
   );
 
   function toggle(value: string) {
@@ -124,7 +124,9 @@
 </div>
 
 <style>
-  .wrap { position: relative; }
+  .wrap {
+    position: relative;
+  }
   .control {
     display: flex;
     align-items: center;
@@ -160,7 +162,9 @@
     padding: 0;
     display: inline-flex;
   }
-  .chip button:hover { color: var(--color-status-critical); }
+  .chip button:hover {
+    color: var(--color-status-critical);
+  }
   input {
     flex: 1;
     min-width: 80px;
@@ -171,7 +175,10 @@
     font-size: var(--text-sm);
     color: var(--color-text-primary);
   }
-  .chev { color: var(--color-text-tertiary); flex-shrink: 0; }
+  .chev {
+    color: var(--color-text-tertiary);
+    flex-shrink: 0;
+  }
   .dropdown {
     position: absolute;
     top: calc(100% + 4px);
@@ -195,7 +202,8 @@
     cursor: pointer;
     color: var(--color-text-primary);
   }
-  .option:hover, .option:focus-visible {
+  .option:hover,
+  .option:focus-visible {
     background: var(--color-bg-subtle);
   }
 </style>

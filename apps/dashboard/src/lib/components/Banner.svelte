@@ -15,7 +15,7 @@
     dismissible = false,
     ondismiss,
     children,
-    actions
+    actions,
   }: {
     kind?: Kind;
     title?: string;
@@ -26,7 +26,7 @@
   } = $props();
 
   const icon = $derived(
-    { info: Info, success: CircleCheck, warn: AlertTriangle, error: CircleAlert }[kind]
+    { info: Info, success: CircleCheck, warn: AlertTriangle, error: CircleAlert }[kind],
   );
 
   const role = $derived(kind === 'error' ? 'alert' : 'status');
@@ -59,18 +59,44 @@
     border-radius: var(--r-1);
     border: 1px solid transparent;
   }
-  .banner[data-kind='info']    { background: var(--info-soft); border-color: rgba(106, 184, 255, 0.30); }
-  .banner[data-kind='success'] { background: var(--ok-soft);   border-color: rgba(108, 227, 168, 0.30); }
-  .banner[data-kind='warn']    { background: var(--warn-soft); border-color: rgba(242, 178, 63, 0.30); }
-  .banner[data-kind='error']   { background: var(--crit-soft); border-color: rgba(255, 89, 69, 0.30); }
+  .banner[data-kind='info'] {
+    background: var(--info-soft);
+    border-color: rgba(106, 184, 255, 0.3);
+  }
+  .banner[data-kind='success'] {
+    background: var(--ok-soft);
+    border-color: rgba(108, 227, 168, 0.3);
+  }
+  .banner[data-kind='warn'] {
+    background: var(--warn-soft);
+    border-color: rgba(242, 178, 63, 0.3);
+  }
+  .banner[data-kind='error'] {
+    background: var(--crit-soft);
+    border-color: rgba(255, 89, 69, 0.3);
+  }
 
-  .icon { flex-shrink: 0; margin-top: 2px; }
-  .banner[data-kind='info']    .icon { color: var(--info); }
-  .banner[data-kind='success'] .icon { color: var(--ok); }
-  .banner[data-kind='warn']    .icon { color: var(--warn); }
-  .banner[data-kind='error']   .icon { color: var(--crit); }
+  .icon {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .banner[data-kind='info'] .icon {
+    color: var(--info);
+  }
+  .banner[data-kind='success'] .icon {
+    color: var(--ok);
+  }
+  .banner[data-kind='warn'] .icon {
+    color: var(--warn);
+  }
+  .banner[data-kind='error'] .icon {
+    color: var(--crit);
+  }
 
-  .body { flex: 1; min-width: 0; }
+  .body {
+    flex: 1;
+    min-width: 0;
+  }
   strong {
     display: block;
     font-size: var(--t-base);
@@ -100,7 +126,12 @@
     padding: var(--s-2);
     border-radius: var(--r-1);
     flex-shrink: 0;
-    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
   }
-  .dismiss:hover { background: var(--bg-2); color: var(--fg); }
+  .dismiss:hover {
+    background: var(--bg-2);
+    color: var(--fg);
+  }
 </style>

@@ -26,7 +26,7 @@
     loading = false,
     fullWidth = false,
     onclick,
-    children
+    children,
   }: {
     variant?: Variant;
     size?: Size;
@@ -70,7 +70,9 @@
       border-color var(--d-fast) var(--ease-out),
       color var(--d-fast) var(--ease-out);
   }
-  button[data-fullwidth='true'] { width: 100%; }
+  button[data-fullwidth='true'] {
+    width: 100%;
+  }
 
   button[data-size='sm'] {
     height: 26px;
@@ -179,6 +181,8 @@
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>

@@ -24,7 +24,7 @@ describe('<Skeleton>', () => {
 
   it('block variant uses caller height', () => {
     const { container } = render(Skeleton, {
-      props: { variant: 'block', height: '120px' }
+      props: { variant: 'block', height: '120px' },
     });
     const el = container.querySelector('.sk') as HTMLElement;
     expect(el.style.height).toBe('120px');
@@ -32,7 +32,7 @@ describe('<Skeleton>', () => {
 
   it('circle variant forces height = width and rounded=full', () => {
     const { container } = render(Skeleton, {
-      props: { variant: 'circle', width: '32px' }
+      props: { variant: 'circle', width: '32px' },
     });
     const el = container.querySelector('.sk') as HTMLElement;
     expect(el.style.height).toBe('32px');

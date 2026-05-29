@@ -19,7 +19,7 @@
     height = 32,
     stroke,
     tone = 'ok',
-    gridded = true
+    gridded = true,
   }: {
     data?: number[];
     values?: number[];
@@ -34,12 +34,17 @@
 
   const toneColor = $derived(
     stroke ??
-      (tone === 'ok'     ? 'var(--ok)' :
-       tone === 'warn'   ? 'var(--warn)' :
-       tone === 'crit'   ? 'var(--crit)' :
-       tone === 'info'   ? 'var(--info)' :
-       tone === 'accent' ? 'var(--accent)' :
-                            'var(--fg-2)')
+      (tone === 'ok'
+        ? 'var(--ok)'
+        : tone === 'warn'
+          ? 'var(--warn)'
+          : tone === 'crit'
+            ? 'var(--crit)'
+            : tone === 'info'
+              ? 'var(--info)'
+              : tone === 'accent'
+                ? 'var(--accent)'
+                : 'var(--fg-2)'),
   );
 
   const computed = $derived.by(() => {
@@ -47,13 +52,16 @@
     const min = Math.min(...series);
     const max = Math.max(...series);
     const range = Math.max(1, max - min);
-    const w = width, h = height;
+    const w = width,
+      h = height;
     const points: [number, number][] = series.map((v, i) => {
       const x = (i / (series.length - 1)) * w;
       const y = h - ((v - min) / range) * (h - 4) - 2;
       return [x, y];
     });
-    const path = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    const path = points
+      .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`)
+      .join(' ');
     return { path, last: points[points.length - 1] };
   });
 </script>
@@ -69,7 +77,15 @@
   aria-hidden="true"
 >
   {#if gridded}
-    <line x1="0" y1={height / 2} x2={width} y2={height / 2} stroke="var(--line)" stroke-width="0.5" stroke-dasharray="2 2" />
+    <line
+      x1="0"
+      y1={height / 2}
+      x2={width}
+      y2={height / 2}
+      stroke="var(--line)"
+      stroke-width="0.5"
+      stroke-dasharray="2 2"
+    />
     <line x1="0" y1="0" x2="0" y2={height} stroke="var(--line)" stroke-width="0.5" />
     <line x1={width} y1="0" x2={width} y2={height} stroke="var(--line)" stroke-width="0.5" />
   {/if}

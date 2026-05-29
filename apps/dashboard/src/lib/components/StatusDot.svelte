@@ -6,7 +6,7 @@
     status,
     size = 'md',
     pulse,
-    label = false
+    label = false,
   }: {
     status: Status;
     size?: Size;
@@ -19,20 +19,14 @@
     degraded: 'Degraded',
     critical: 'Critical',
     offline: 'Offline',
-    unknown: 'Unknown'
+    unknown: 'Unknown',
   };
 
   const shouldPulse = $derived(pulse ?? status === 'critical');
 </script>
 
 <span class="wrap">
-  <span
-    class="dot"
-    data-status={status}
-    data-size={size}
-    role="status"
-    aria-label={labels[status]}
-  >
+  <span class="dot" data-status={status} data-size={size} role="status" aria-label={labels[status]}>
     {#if shouldPulse}<span class="halo" aria-hidden="true"></span>{/if}
   </span>
   {#if label}
@@ -64,14 +58,31 @@
     vertical-align: middle;
     border-radius: 50%;
   }
-  .dot[data-size='sm'] { width: 7px;  height: 7px; }
-  .dot[data-size='md'] { width: 9px;  height: 9px; }
-  .dot[data-size='lg'] { width: 12px; height: 12px; }
+  .dot[data-size='sm'] {
+    width: 7px;
+    height: 7px;
+  }
+  .dot[data-size='md'] {
+    width: 9px;
+    height: 9px;
+  }
+  .dot[data-size='lg'] {
+    width: 12px;
+    height: 12px;
+  }
 
-  .dot[data-status='online']   { background: var(--ok); }
-  .dot[data-status='degraded'] { background: var(--warn); }
-  .dot[data-status='critical'] { background: var(--crit); }
-  .dot[data-status='offline']  { background: var(--neu); }
+  .dot[data-status='online'] {
+    background: var(--ok);
+  }
+  .dot[data-status='degraded'] {
+    background: var(--warn);
+  }
+  .dot[data-status='critical'] {
+    background: var(--crit);
+  }
+  .dot[data-status='offline'] {
+    background: var(--neu);
+  }
 
   /* Unknown = diamond. We square the corners and rotate 45deg. */
   .dot[data-status='unknown'] {
@@ -94,6 +105,9 @@
     color: var(--fg-1);
   }
   @media (prefers-reduced-motion: reduce) {
-    .halo { animation: none; opacity: 0.4; }
+    .halo {
+      animation: none;
+      opacity: 0.4;
+    }
   }
 </style>

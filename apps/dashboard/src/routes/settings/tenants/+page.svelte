@@ -22,10 +22,10 @@
   });
 
   const utilization = $derived(
-    tenant ? Math.min(1, tenant.device_count / Math.max(1, tenant.max_devices)) : 0
+    tenant ? Math.min(1, tenant.device_count / Math.max(1, tenant.max_devices)) : 0,
   );
   const utilTone = $derived<'success' | 'warn' | 'danger'>(
-    utilization < 0.7 ? 'success' : utilization < 0.9 ? 'warn' : 'danger'
+    utilization < 0.7 ? 'success' : utilization < 0.9 ? 'warn' : 'danger',
   );
 </script>
 
@@ -51,9 +51,12 @@
   <div class="cards">
     <Card title={tenant.name} subtitle={`slug: ${tenant.slug}`}>
       <dl>
-        <dt>Plan</dt><dd><Badge tone="brand">{tenant.plan}</Badge></dd>
-        <dt>Tenant ID</dt><dd class="mono">{tenant.id}</dd>
-        <dt>Created</dt><dd>{new Date(tenant.created_at).toLocaleString()}</dd>
+        <dt>Plan</dt>
+        <dd><Badge tone="brand">{tenant.plan}</Badge></dd>
+        <dt>Tenant ID</dt>
+        <dd class="mono">{tenant.id}</dd>
+        <dt>Created</dt>
+        <dd>{new Date(tenant.created_at).toLocaleString()}</dd>
       </dl>
     </Card>
 
@@ -61,7 +64,11 @@
       <div class="usage">
         <ProgressBar value={tenant.device_count} max={tenant.max_devices} tone={utilTone} />
         <p class="muted small">
-          {tenant.max_devices - tenant.device_count} slot{tenant.max_devices - tenant.device_count === 1 ? '' : 's'} remaining
+          {tenant.max_devices - tenant.device_count} slot{tenant.max_devices -
+            tenant.device_count ===
+          1
+            ? ''
+            : 's'} remaining
           {#if utilization >= 0.9}— close to quota{/if}
         </p>
       </div>
@@ -70,12 +77,32 @@
 {/if}
 
 <style>
-  .title-row { margin-bottom: var(--space-6); }
-  .back { color: var(--color-text-secondary); font-size: var(--text-sm); text-decoration: none; }
-  .back:hover { color: var(--color-text-primary); }
-  h1 { margin: var(--space-1) 0 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); }
-  .muted { color: var(--color-text-tertiary); font-size: var(--text-sm); margin: var(--space-2) 0 0; max-width: 600px; }
-  .small { font-size: var(--text-xs); margin: var(--space-2) 0 0; }
+  .title-row {
+    margin-bottom: var(--space-6);
+  }
+  .back {
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    text-decoration: none;
+  }
+  .back:hover {
+    color: var(--color-text-primary);
+  }
+  h1 {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+  }
+  .muted {
+    color: var(--color-text-tertiary);
+    font-size: var(--text-sm);
+    margin: var(--space-2) 0 0;
+    max-width: 600px;
+  }
+  .small {
+    font-size: var(--text-xs);
+    margin: var(--space-2) 0 0;
+  }
   .cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
@@ -88,7 +115,16 @@
     margin: 0;
     font-size: var(--text-sm);
   }
-  dt { color: var(--color-text-tertiary); }
-  dd { margin: 0; color: var(--color-text-primary); }
-  .usage { display: flex; flex-direction: column; gap: var(--space-2); }
+  dt {
+    color: var(--color-text-tertiary);
+  }
+  dd {
+    margin: 0;
+    color: var(--color-text-primary);
+  }
+  .usage {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
 </style>

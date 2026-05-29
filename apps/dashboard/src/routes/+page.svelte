@@ -19,7 +19,14 @@
   import Segmented from '$lib/components/Segmented.svelte';
   import SearchInput from '$lib/components/SearchInput.svelte';
   import {
-    Server, Search, Plus, Download, ChevronRight, X, AlertTriangle, ArrowRight
+    Server,
+    Search,
+    Plus,
+    Download,
+    ChevronRight,
+    X,
+    AlertTriangle,
+    ArrowRight,
   } from '@lucide/svelte';
 
   // Devices come from the shared `fleet` store — the global +layout
@@ -72,7 +79,13 @@
   }
 
   function dotStatus(s: CartStatus): 'online' | 'degraded' | 'critical' | 'unknown' {
-    return s === 'ok' ? 'online' : s === 'warn' ? 'degraded' : s === 'crit' ? 'critical' : 'unknown';
+    return s === 'ok'
+      ? 'online'
+      : s === 'warn'
+        ? 'degraded'
+        : s === 'crit'
+          ? 'critical'
+          : 'unknown';
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -91,17 +104,23 @@
   const liveDevices = $derived(devices.filter((d) => carto(d) === 'ok' || carto(d) === 'warn'));
 
   const avgCpu = $derived.by(() => {
-    const samples = liveDevices.map((d) => live.metrics[d.id]?.cpu).filter((v): v is number => v != null);
+    const samples = liveDevices
+      .map((d) => live.metrics[d.id]?.cpu)
+      .filter((v): v is number => v != null);
     if (samples.length === 0) return null;
     return Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
   });
   const peakCpu = $derived.by(() => {
-    const samples = liveDevices.map((d) => live.metrics[d.id]?.cpu).filter((v): v is number => v != null);
+    const samples = liveDevices
+      .map((d) => live.metrics[d.id]?.cpu)
+      .filter((v): v is number => v != null);
     if (samples.length === 0) return null;
     return Math.round(Math.max(...samples));
   });
   const avgMem = $derived.by(() => {
-    const samples = liveDevices.map((d) => live.metrics[d.id]?.mem).filter((v): v is number => v != null);
+    const samples = liveDevices
+      .map((d) => live.metrics[d.id]?.mem)
+      .filter((v): v is number => v != null);
     if (samples.length === 0) return null;
     return Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
   });
@@ -128,7 +147,9 @@
     return devices.filter((d) => {
       if (statusFilter !== 'all' && carto(d) !== statusFilter) return false;
       if (q) {
-        const hay = `${d.hostname} ${d.agent_version ?? ''} ${Object.entries(d.tags).map(([k, v]) => `${k}=${v}`).join(' ')}`.toLowerCase();
+        const hay = `${d.hostname} ${d.agent_version ?? ''} ${Object.entries(d.tags)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -138,23 +159,31 @@
   // ─────────────────────────────────────────────────────────────────
   // Multi-select / bulk dispatch (kept).
   // ─────────────────────────────────────────────────────────────────
-  const selectedIds = $derived(Object.entries(selected).filter(([, v]) => v).map(([k]) => k));
+  const selectedIds = $derived(
+    Object.entries(selected)
+      .filter(([, v]) => v)
+      .map(([k]) => k),
+  );
   const selectedCount = $derived(selectedIds.length);
   const allVisibleSelected = $derived(filtered.length > 0 && filtered.every((d) => selected[d.id]));
 
   function toggleAllVisible(checked: boolean) {
     const next = { ...selected };
-    for (const d of filtered) if (checked) next[d.id] = true; else delete next[d.id];
+    for (const d of filtered)
+      if (checked) next[d.id] = true;
+      else delete next[d.id];
     selected = next;
   }
-  function clearSelection() { selected = {}; }
+  function clearSelection() {
+    selected = {};
+  }
 
   const BULK_COMMANDS: { kind: CommandKind; label: string; destructive: boolean }[] = [
     { kind: 'collect_diagnostics', label: 'Collect diagnostics', destructive: false },
     { kind: 'clear_tmp', label: 'Clear /tmp', destructive: false },
     { kind: 'restart_service', label: 'Restart service', destructive: false },
     { kind: 'reboot', label: 'Reboot', destructive: true },
-    { kind: 'shutdown', label: 'Shutdown', destructive: true }
+    { kind: 'shutdown', label: 'Shutdown', destructive: true },
   ];
   const bulkChoice = $derived(BULK_COMMANDS.find((c) => c.kind === bulkKind));
 
@@ -259,7 +288,8 @@
     </div>
     <div class="incident-body">
       <div class="incident-title">
-        {counts.crit} {counts.crit === 1 ? 'node' : 'nodes'} unreachable
+        {counts.crit}
+        {counts.crit === 1 ? 'node' : 'nodes'} unreachable
       </div>
       <div class="incident-sub num">heartbeat lost</div>
     </div>
@@ -278,13 +308,7 @@
   <!-- Filter pills (ALL / OK / DEG / CRIT / UNK). Hairline group, mono
        labels with the count baked in. -->
   <div class="pills">
-    {#each [
-      { v: 'all',  l: 'ALL',  c: devices.length, dot: null },
-      { v: 'ok',   l: 'OK',   c: counts.ok,  dot: 'var(--ok)' },
-      { v: 'warn', l: 'DEG',  c: counts.warn, dot: 'var(--warn)' },
-      { v: 'crit', l: 'CRIT', c: counts.crit, dot: 'var(--crit)' },
-      { v: 'unk',  l: 'UNK',  c: counts.unk,  dot: 'var(--neu)' }
-    ] as p (p.v)}
+    {#each [{ v: 'all', l: 'ALL', c: devices.length, dot: null }, { v: 'ok', l: 'OK', c: counts.ok, dot: 'var(--ok)' }, { v: 'warn', l: 'DEG', c: counts.warn, dot: 'var(--warn)' }, { v: 'crit', l: 'CRIT', c: counts.crit, dot: 'var(--crit)' }, { v: 'unk', l: 'UNK', c: counts.unk, dot: 'var(--neu)' }] as p (p.v)}
       <button
         type="button"
         class="pill"
@@ -307,7 +331,7 @@
     ariaLabel="View mode"
     options={[
       { value: 'table', label: 'TABLE' },
-      { value: 'grid',  label: 'GRID' }
+      { value: 'grid', label: 'GRID' },
     ]}
   />
 
@@ -402,7 +426,9 @@
         data-selected={isSelected}
         tabindex="0"
         onclick={() => goto(`/devices/${d.id}`)}
-        onkeydown={(e) => { if (e.key === 'Enter') goto(`/devices/${d.id}`); }}
+        onkeydown={(e) => {
+          if (e.key === 'Enter') goto(`/devices/${d.id}`);
+        }}
       >
         <div class="td-check" role="gridcell" aria-colindex={1}>
           <input
@@ -413,7 +439,8 @@
             onchange={(e) => {
               const c = (e.currentTarget as HTMLInputElement).checked;
               const next = { ...selected };
-              if (c) next[d.id] = true; else delete next[d.id];
+              if (c) next[d.id] = true;
+              else delete next[d.id];
               selected = next;
             }}
           />
@@ -429,9 +456,15 @@
           {cpu == null ? '—' : `${Math.round(cpu)}%`}
         </span>
         <div class="cell-bar" role="gridcell" aria-colindex={5}>
-          <MetricBar value={mem == null ? null : Math.round(mem)} tone={memTone(mem)} ticked={false} />
+          <MetricBar
+            value={mem == null ? null : Math.round(mem)}
+            tone={memTone(mem)}
+            ticked={false}
+          />
         </div>
-        <span class="num cell-muted" role="gridcell" aria-colindex={6}>{formatLastSeen(d.last_seen_at)}</span>
+        <span class="num cell-muted" role="gridcell" aria-colindex={6}
+          >{formatLastSeen(d.last_seen_at)}</span
+        >
         <span class="cell-agent" role="gridcell" aria-colindex={7}>
           {#if d.agent_version}
             <Badge tone="neu" mono>{d.agent_version}</Badge>
@@ -457,7 +490,16 @@
         <div class="tile-head">
           <StatusDot status={dotStatus(st)} size="sm" />
           <span class="host-name mono">{d.hostname}</span>
-          <span class="lbl" style:color="var(--{st === 'ok' ? 'ok' : st === 'warn' ? 'warn' : st === 'crit' ? 'crit' : 'neu'})">
+          <span
+            class="lbl"
+            style:color="var(--{st === 'ok'
+              ? 'ok'
+              : st === 'warn'
+                ? 'warn'
+                : st === 'crit'
+                  ? 'crit'
+                  : 'neu'})"
+          >
             {st.toUpperCase()}
           </span>
         </div>
@@ -467,8 +509,16 @@
           <span>{d.agent_version ?? '—'}</span>
         </div>
         <div class="tile-bars" style:opacity={dead ? 0.4 : 1}>
-          <MetricBar value={dead ? null : (cpu == null ? null : Math.round(cpu))} tone={cpuTone(cpu)} label="CPU" />
-          <MetricBar value={dead ? null : (mem == null ? null : Math.round(mem))} tone={memTone(mem)} label="MEM" />
+          <MetricBar
+            value={dead ? null : cpu == null ? null : Math.round(cpu)}
+            tone={cpuTone(cpu)}
+            label="CPU"
+          />
+          <MetricBar
+            value={dead ? null : mem == null ? null : Math.round(mem)}
+            tone={memTone(mem)}
+            label="MEM"
+          />
         </div>
       </button>
     {/each}
@@ -546,8 +596,16 @@
     align-items: center;
     gap: var(--s-6);
   }
-  .incident-title { font-size: var(--t-base); color: var(--fg); font-weight: var(--weight-medium); }
-  .incident-sub   { font-size: 11px; color: var(--fg-2); margin-top: 2px; }
+  .incident-title {
+    font-size: var(--t-base);
+    color: var(--fg);
+    font-weight: var(--weight-medium);
+  }
+  .incident-sub {
+    font-size: 11px;
+    color: var(--fg-2);
+    margin-top: 2px;
+  }
 
   /* ── Toolbar ───────────────────────────────────────────────── */
   .toolbar {
@@ -557,8 +615,12 @@
     margin: var(--s-5) 0;
     flex-wrap: wrap;
   }
-  .grow { flex: 1; }
-  .muted { color: var(--fg-3); }
+  .grow {
+    flex: 1;
+  }
+  .muted {
+    color: var(--fg-3);
+  }
 
   /* Filter pills */
   .pills {
@@ -585,7 +647,9 @@
       background var(--d-fast) var(--ease-out),
       color var(--d-fast) var(--ease-out);
   }
-  .pill:last-child { border-right: none; }
+  .pill:last-child {
+    border-right: none;
+  }
   .pill[data-active='true'] {
     background: var(--bg-2);
     color: var(--fg);
@@ -595,8 +659,13 @@
     height: 6px;
     display: inline-block;
   }
-  .pill-n { color: var(--fg-3); font-size: 11px; }
-  .pill[data-active='true'] .pill-n { color: var(--fg); }
+  .pill-n {
+    color: var(--fg-3);
+    font-size: 11px;
+  }
+  .pill[data-active='true'] .pill-n {
+    color: var(--fg);
+  }
 
   /* Search input + segmented styles moved to <SearchInput> + <Segmented>
      DS components. Anything left here is page-specific. */
@@ -614,7 +683,10 @@
        8. chevron         (18px)
      `gap` provides the breathing room the previous broken layout was
      missing (checkbox and status dot were rendering ~2px apart). */
-  .frame { border: 1px solid var(--line); animation: helm-fade-in 240ms var(--ease-out); }
+  .frame {
+    border: 1px solid var(--line);
+    animation: helm-fade-in 240ms var(--ease-out);
+  }
 
   .thead,
   .tr,
@@ -636,14 +708,25 @@
     background: transparent;
     transition: background var(--d-fast) var(--ease-out);
   }
-  .tr:hover { background: var(--bg-1); }
-  .tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .tr[data-last='true'] { border-bottom: none; }
-  .tr[data-selected='true'] { background: var(--accent-soft); }
+  .tr:hover {
+    background: var(--bg-1);
+  }
+  .tr:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .tr[data-last='true'] {
+    border-bottom: none;
+  }
+  .tr[data-selected='true'] {
+    background: var(--accent-soft);
+  }
   .tr[data-selected='true']::before {
     content: '';
     position: absolute;
-    left: 0; top: 0; bottom: 0;
+    left: 0;
+    top: 0;
+    bottom: 0;
     width: 2px;
     background: var(--accent);
   }
@@ -655,8 +738,12 @@
     text-transform: uppercase;
     letter-spacing: var(--tr-wider);
   }
-  .th-r { text-align: right; }
-  .th-status { /* status header has no label */ }
+  .th-r {
+    text-align: right;
+  }
+  .th-status {
+    /* status header has no label */
+  }
 
   .th-check,
   .td-check {
@@ -693,20 +780,50 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .host-id { font-size: 10px; color: var(--fg-3); }
+  .host-id {
+    font-size: 10px;
+    color: var(--fg-3);
+  }
 
-  .cell-r { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  .cell-r[data-tone='ok']   { color: var(--fg); }
-  .cell-r[data-tone='warn'] { color: var(--warn); }
-  .cell-r[data-tone='crit'] { color: var(--crit); }
-  .cell-bar { min-width: 0; }
-  .cell-muted { font-size: 11px; color: var(--fg-1); }
-  .cell-agent { font-size: 11px; }
-  .cell-chev { display: inline-flex; align-items: center; color: var(--fg-3); }
-  .tr:hover .cell-chev { color: var(--accent); }
+  .cell-r {
+    font-size: 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .cell-r[data-tone='ok'] {
+    color: var(--fg);
+  }
+  .cell-r[data-tone='warn'] {
+    color: var(--warn);
+  }
+  .cell-r[data-tone='crit'] {
+    color: var(--crit);
+  }
+  .cell-bar {
+    min-width: 0;
+  }
+  .cell-muted {
+    font-size: 11px;
+    color: var(--fg-1);
+  }
+  .cell-agent {
+    font-size: 11px;
+  }
+  .cell-chev {
+    display: inline-flex;
+    align-items: center;
+    color: var(--fg-3);
+  }
+  .tr:hover .cell-chev {
+    color: var(--accent);
+  }
 
-  .row-skel { border-bottom: 1px solid var(--line); }
-  .row-skel:last-child { border-bottom: none; }
+  .row-skel {
+    border-bottom: 1px solid var(--line);
+  }
+  .row-skel:last-child {
+    border-bottom: none;
+  }
 
   /* ── Grid view ─────────────────────────────────────────────── */
   .grid-frame {
@@ -728,21 +845,29 @@
     position: relative;
     transition: background var(--d-fast) var(--ease-out);
   }
-  .tile:hover { background: var(--bg-1); }
+  .tile:hover {
+    background: var(--bg-1);
+  }
   .tile-head {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  .tile-head .host-name { font-size: var(--t-sm); }
-  .tile-head .lbl { margin-left: auto; }
+  .tile-head .host-name {
+    font-size: var(--t-sm);
+  }
+  .tile-head .lbl {
+    margin-left: auto;
+  }
   .tile-meta {
     font-size: 10px;
     color: var(--fg-3);
     display: flex;
     gap: 6px;
   }
-  .tile-meta .sep { color: var(--fg-4); }
+  .tile-meta .sep {
+    color: var(--fg-4);
+  }
   .tile-bars {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -760,7 +885,10 @@
     gap: 10px;
     color: var(--fg-3);
   }
-  .empty-match .sub { font-size: 12px; color: var(--fg-2); }
+  .empty-match .sub {
+    font-size: 12px;
+    color: var(--fg-2);
+  }
 
   /* ── Error banner ──────────────────────────────────────────── */
   .error-banner {
@@ -788,7 +916,10 @@
     z-index: var(--z-overlay);
     min-width: 540px;
   }
-  .dispatch-count { font-size: 12px; color: var(--fg); }
+  .dispatch-count {
+    font-size: 12px;
+    color: var(--fg);
+  }
   .dispatch-x {
     width: 26px;
     height: 26px;
@@ -799,7 +930,10 @@
     cursor: pointer;
     display: grid;
     place-items: center;
-    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out);
   }
   .dispatch-x:hover {
     background: var(--bg-2);
@@ -815,4 +949,3 @@
     font-size: 11px;
   }
 </style>
-

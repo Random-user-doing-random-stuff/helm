@@ -5,7 +5,11 @@ import ConfirmDialog from './ConfirmDialog.svelte';
 describe('<ConfirmDialog>', () => {
   it('renders title and body when open', () => {
     const { getByRole, getByText } = render(ConfirmDialog, {
-      props: { open: true, title: 'Reboot?', body: 'This will reboot the device.' }
+      props: {
+        open: true,
+        title: 'Reboot?',
+        body: 'This will reboot the device.',
+      },
     });
     expect(getByRole('dialog')).toBeInTheDocument();
     expect(getByText('Reboot?')).toBeInTheDocument();
@@ -15,7 +19,7 @@ describe('<ConfirmDialog>', () => {
   it('confirm button is enabled when no typeToConfirm guard', async () => {
     const onconfirm = vi.fn();
     const { getByText } = render(ConfirmDialog, {
-      props: { open: true, title: 'OK?', body: 'ok', onconfirm }
+      props: { open: true, title: 'OK?', body: 'ok', onconfirm },
     });
     const btn = getByText('Confirm') as HTMLButtonElement;
     expect(btn).not.toBeDisabled();
@@ -30,8 +34,8 @@ describe('<ConfirmDialog>', () => {
         title: 'Delete?',
         body: 'Type the magic word.',
         typeToConfirm: 'DELETE',
-        destructive: true
-      }
+        destructive: true,
+      },
     });
     const confirm = getByText('Confirm') as HTMLButtonElement;
     expect(confirm).toBeDisabled();
@@ -48,7 +52,7 @@ describe('<ConfirmDialog>', () => {
     const onconfirm = vi.fn();
     const oncancel = vi.fn();
     const { getByText } = render(ConfirmDialog, {
-      props: { open: true, title: 'X', body: 'y', onconfirm, oncancel }
+      props: { open: true, title: 'X', body: 'y', onconfirm, oncancel },
     });
     await fireEvent.click(getByText('Cancel'));
     expect(oncancel).toHaveBeenCalledOnce();

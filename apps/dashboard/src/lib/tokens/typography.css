@@ -10,68 +10,71 @@
 
 :root {
   --f-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
-  --f-sans:    'IBM Plex Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --f-mono:    'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+  --f-sans:
+    'IBM Plex Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    sans-serif;
+  --f-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
 
   /* Cartography size scale (px). Body sits at 13 — denser than the Helm-1
      scale by one notch, in keeping with Bloomberg / Datadog. Display tier
      opens up dramatically (40 → 56 → 88) for editorial H1s. */
   --t-2xs: 10px;
-  --t-xs:  11px;
-  --t-sm:  12px;
-  --t-base:13px;
-  --t-md:  14px;
-  --t-lg:  16px;
-  --t-xl:  20px;
+  --t-xs: 11px;
+  --t-sm: 12px;
+  --t-base: 13px;
+  --t-md: 14px;
+  --t-lg: 16px;
+  --t-xl: 20px;
   --t-2xl: 28px;
   --t-3xl: 40px;
   --t-4xl: 56px;
   --t-display: 88px;
 
   --tr-tight: -0.02em;
-  --tr-norm:  0;
-  --tr-wide:  0.06em;
-  --tr-wider: 0.14em;   /* the all-caps "stamp" tracking */
+  --tr-norm: 0;
+  --tr-wide: 0.06em;
+  --tr-wider: 0.14em; /* the all-caps "stamp" tracking */
 
-  --weight-regular:  400;
-  --weight-medium:   500;
+  --weight-regular: 400;
+  --weight-medium: 500;
   --weight-semibold: 600;
-  --weight-bold:     700;
+  --weight-bold: 700;
 
   /* ─────────────────────────────────────────────────────────────
    * Legacy aliases — older components still read --font-sans / --text-* /
    * --leading-* / --tracking-*. Map them onto the cartography scale.
    * ───────────────────────────────────────────────────────────── */
 
-  --font-sans:    var(--f-sans);
-  --font-mono:    var(--f-mono);
+  --font-sans: var(--f-sans);
+  --font-mono: var(--f-mono);
   --font-display: var(--f-display);
 
   --text-2xs: var(--t-2xs);
-  --text-xs:  var(--t-xs);
-  --text-sm:  var(--t-sm);
-  --text-base:var(--t-base);
-  --text-md:  var(--t-md);
-  --text-lg:  var(--t-lg);
-  --text-xl:  var(--t-xl);
+  --text-xs: var(--t-xs);
+  --text-sm: var(--t-sm);
+  --text-base: var(--t-base);
+  --text-md: var(--t-md);
+  --text-lg: var(--t-lg);
+  --text-xl: var(--t-xl);
   --text-2xl: var(--t-2xl);
   --text-3xl: var(--t-3xl);
   --text-4xl: var(--t-4xl);
 
-  --leading-2xs:  14px;
-  --leading-xs:   16px;
-  --leading-sm:   18px;
+  --leading-2xs: 14px;
+  --leading-xs: 16px;
+  --leading-sm: 18px;
   --leading-base: 20px;
-  --leading-md:   22px;
-  --leading-lg:   24px;
-  --leading-xl:   28px;
-  --leading-2xl:  34px;
-  --leading-3xl:  44px;
-  --leading-4xl:  60px;
+  --leading-md: 22px;
+  --leading-lg: 24px;
+  --leading-xl: 28px;
+  --leading-2xl: 34px;
+  --leading-3xl: 44px;
+  --leading-4xl: 60px;
 
   --tracking-tighter: -0.025em;
-  --tracking-tight:   var(--tr-tight);
-  --tracking-normal:  var(--tr-norm);
-  --tracking-wide:    var(--tr-wide);
-  --tracking-wider:   var(--tr-wider);
+  --tracking-tight: var(--tr-tight);
+  --tracking-normal: var(--tr-norm);
+  --tracking-wide: var(--tr-wide);
+  --tracking-wider: var(--tr-wider);
 }

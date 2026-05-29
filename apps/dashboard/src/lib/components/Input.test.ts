@@ -5,7 +5,7 @@ import Input from './Input.svelte';
 describe('<Input>', () => {
   it('renders with placeholder and value', () => {
     const { getByPlaceholderText } = render(Input, {
-      props: { value: 'hello', placeholder: 'type…' }
+      props: { value: 'hello', placeholder: 'type…' },
     });
     const el = getByPlaceholderText('type…') as HTMLInputElement;
     expect(el).toBeInTheDocument();
@@ -38,7 +38,7 @@ describe('<Input>', () => {
 
   it('passes type and autocomplete through', () => {
     const { container } = render(Input, {
-      props: { type: 'email', autocomplete: 'email' }
+      props: { type: 'email', autocomplete: 'email' },
     });
     expect(container.querySelector('input')).toHaveAttribute('type', 'email');
     expect(container.querySelector('input')).toHaveAttribute('autocomplete', 'email');

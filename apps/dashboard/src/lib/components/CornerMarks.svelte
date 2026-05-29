@@ -12,7 +12,7 @@
    */
   let {
     label,
-    children
+    children,
   }: {
     label?: string;
     children: Snippet;
@@ -31,16 +31,38 @@
 </div>
 
 <style>
-  .cm { position: relative; }
+  .cm {
+    position: relative;
+  }
   .mk {
     position: absolute;
     width: 8px;
     height: 8px;
   }
-  .mk.tl { top: -1px; left:  -1px; border-top:    1px solid var(--line-3); border-left:  1px solid var(--line-3); }
-  .mk.tr { top: -1px; right: -1px; border-top:    1px solid var(--line-3); border-right: 1px solid var(--line-3); }
-  .mk.bl { bottom: -1px; left:  -1px; border-bottom: 1px solid var(--line-3); border-left:  1px solid var(--line-3); }
-  .mk.br { bottom: -1px; right: -1px; border-bottom: 1px solid var(--line-3); border-right: 1px solid var(--line-3); }
+  .mk.tl {
+    top: -1px;
+    left: -1px;
+    border-top: 1px solid var(--line-3);
+    border-left: 1px solid var(--line-3);
+  }
+  .mk.tr {
+    top: -1px;
+    right: -1px;
+    border-top: 1px solid var(--line-3);
+    border-right: 1px solid var(--line-3);
+  }
+  .mk.bl {
+    bottom: -1px;
+    left: -1px;
+    border-bottom: 1px solid var(--line-3);
+    border-left: 1px solid var(--line-3);
+  }
+  .mk.br {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 1px solid var(--line-3);
+    border-right: 1px solid var(--line-3);
+  }
   .cm-label {
     position: absolute;
     top: -7px;

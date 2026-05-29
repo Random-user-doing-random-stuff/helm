@@ -5,7 +5,7 @@ import FilterBar from './FilterBar.svelte';
 describe('<FilterBar>', () => {
   it('renders search input with the given placeholder', () => {
     const { getByPlaceholderText } = render(FilterBar, {
-      props: { placeholder: 'Search…' }
+      props: { placeholder: 'Search…' },
     });
     expect(getByPlaceholderText('Search…')).toBeInTheDocument();
   });
@@ -28,17 +28,19 @@ describe('<FilterBar>', () => {
             value: '',
             options: [
               { value: 'online', label: 'Online' },
-              { value: 'offline', label: 'Offline' }
-            ]
-          }
-        ]
-      }
+              { value: 'offline', label: 'Offline' },
+            ],
+          },
+        ],
+      },
     });
     expect(getAllByRole('combobox')).toHaveLength(1);
   });
 
   it('Clear button appears only when there are active filters', async () => {
-    const { container, queryByText, rerender } = render(FilterBar, { props: { query: '' } });
+    const { container, queryByText, rerender } = render(FilterBar, {
+      props: { query: '' },
+    });
     expect(queryByText('Clear')).toBeNull();
     rerender({ query: 'something' });
     expect(container.querySelector('input[type=search]')).toBeInTheDocument();
@@ -56,12 +58,12 @@ describe('<FilterBar>', () => {
             value: '',
             options: [
               { value: 'online', label: 'Online' },
-              { value: 'offline', label: 'Offline' }
-            ]
-          }
+              { value: 'offline', label: 'Offline' },
+            ],
+          },
         ],
-        onselect
-      }
+        onselect,
+      },
     });
     await fireEvent.click(getByRole('combobox'));
     await fireEvent.click(getByText('Online'));

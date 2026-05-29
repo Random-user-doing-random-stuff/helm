@@ -11,7 +11,7 @@
     variant = 'ghost',
     size = 'md',
     disabled = false,
-    onclick
+    onclick,
   }: {
     icon: Component<{ size?: number; color?: string; strokeWidth?: number }>;
     label: string;
@@ -47,12 +47,23 @@
     background: transparent;
     color: var(--color-text-secondary);
     cursor: pointer;
-    transition: background var(--duration-fast), color var(--duration-fast);
+    transition:
+      background var(--duration-fast),
+      color var(--duration-fast);
     padding: 0;
   }
-  .iconbtn[data-size='sm'] { width: 24px; height: 24px; }
-  .iconbtn[data-size='md'] { width: 32px; height: 32px; }
-  .iconbtn[data-size='lg'] { width: 40px; height: 40px; }
+  .iconbtn[data-size='sm'] {
+    width: 24px;
+    height: 24px;
+  }
+  .iconbtn[data-size='md'] {
+    width: 32px;
+    height: 32px;
+  }
+  .iconbtn[data-size='lg'] {
+    width: 40px;
+    height: 40px;
+  }
 
   .iconbtn[data-variant='ghost']:hover:not(:disabled) {
     background: var(--color-bg-subtle);

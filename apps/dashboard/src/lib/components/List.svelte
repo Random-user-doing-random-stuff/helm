@@ -14,7 +14,7 @@
    * block (a chart, a panel, a form), use Card.
    */
   let {
-    children
+    children,
   }: {
     children: Snippet;
   } = $props();

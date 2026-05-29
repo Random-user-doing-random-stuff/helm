@@ -19,7 +19,7 @@
     tone,
     sub,
     spark,
-    index
+    index,
   }: {
     label: string;
     value: number | string;
@@ -31,10 +31,13 @@
   } = $props();
 
   const valColor = $derived(
-    tone === 'ok'   ? 'var(--ok)' :
-    tone === 'warn' ? 'var(--warn)' :
-    tone === 'crit' ? 'var(--crit)' :
-                       'var(--fg)'
+    tone === 'ok'
+      ? 'var(--ok)'
+      : tone === 'warn'
+        ? 'var(--warn)'
+        : tone === 'crit'
+          ? 'var(--crit)'
+          : 'var(--fg)',
   );
 </script>
 
@@ -61,7 +64,9 @@
     background: var(--bg);
     overflow: hidden;
   }
-  .cell:last-child { border-right: none; }
+  .cell:last-child {
+    border-right: none;
+  }
   .idx {
     position: absolute;
     top: var(--s-4);

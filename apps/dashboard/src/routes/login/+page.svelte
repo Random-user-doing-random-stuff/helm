@@ -141,8 +141,8 @@
           <span class="prefix">// </span>Steer the fleet.
         </h1>
         <p class="tagline">
-          Real-time telemetry, signed commands, and append-only audit for
-          Raspberry Pi fleets. Built for one operator on a Tuesday afternoon.
+          Real-time telemetry, signed commands, and append-only audit for Raspberry Pi fleets. Built
+          for one operator on a Tuesday afternoon.
         </p>
 
         <!-- Telemetry snapshot — chart-paper inside, accent values. These
@@ -290,9 +290,7 @@
         </Button>
 
         {#if step === 'mfa'}
-          <button type="button" class="back" onclick={backToCreds}>
-            ← Back to credentials
-          </button>
+          <button type="button" class="back" onclick={backToCreds}> ← Back to credentials </button>
         {/if}
 
         <footer class="form-foot">
@@ -326,10 +324,22 @@
     font-size: 9px;
     z-index: 2;
   }
-  .tl { top: 14px; left: 14px; }
-  .tr { top: 14px; right: 14px; }
-  .bl { bottom: 14px; left: 14px; }
-  .br { bottom: 14px; right: 14px; }
+  .tl {
+    top: 14px;
+    left: 14px;
+  }
+  .tr {
+    top: 14px;
+    right: 14px;
+  }
+  .bl {
+    bottom: 14px;
+    left: 14px;
+  }
+  .br {
+    bottom: 14px;
+    right: 14px;
+  }
 
   .grid {
     position: absolute;
@@ -341,11 +351,17 @@
      stays the same fixed width so credentials don't reflow. Below 700px
      we stack — there isn't room for both at that point. */
   @media (max-width: 1100px) {
-    .grid { grid-template-columns: 1fr 420px; }
+    .grid {
+      grid-template-columns: 1fr 420px;
+    }
   }
   @media (max-width: 700px) {
-    .grid { grid-template-columns: 1fr; }
-    .left { display: none; }
+    .grid {
+      grid-template-columns: 1fr;
+    }
+    .left {
+      display: none;
+    }
   }
 
   /* ── Left panel ───────────────────────────────────────────── */
@@ -370,14 +386,19 @@
     font-weight: var(--weight-medium);
     letter-spacing: -0.03em;
   }
-  .brand-stamp { margin-left: 6px; color: var(--fg-3); }
+  .brand-stamp {
+    margin-left: 6px;
+    color: var(--fg-3);
+  }
 
   .lede {
     flex: 1;
     display: flex;
     align-items: center;
   }
-  .lede > div { max-width: 620px; }
+  .lede > div {
+    max-width: 620px;
+  }
   .lede h1 {
     margin: 0;
     /* The design hard-codes 96px; we go fluid below 1100px so the
@@ -385,12 +406,18 @@
     font-size: 96px;
   }
   @media (max-width: 1100px) {
-    .lede h1 { font-size: 72px; }
+    .lede h1 {
+      font-size: 72px;
+    }
   }
   @media (max-width: 900px) {
-    .lede h1 { font-size: 56px; }
+    .lede h1 {
+      font-size: 56px;
+    }
   }
-  .prefix { color: var(--fg-3); }
+  .prefix {
+    color: var(--fg-3);
+  }
   .tagline {
     margin: 28px 0 0;
     font-family: var(--f-sans);
@@ -410,12 +437,16 @@
     padding: 16px 18px;
     border-right: 1px solid var(--line);
   }
-  .snap-last { border-right: none; }
+  .snap-last {
+    border-right: none;
+  }
   .snap-cell .metric {
     font-size: 28px;
     margin-top: 8px;
   }
-  .snap-cell .metric.accent { color: var(--accent); }
+  .snap-cell .metric.accent {
+    color: var(--accent);
+  }
   .sub {
     display: block;
     font-size: 11px;
@@ -437,8 +468,12 @@
     flex-direction: column;
     position: relative;
   }
-  .form-head { margin-bottom: 24px; }
-  .form-head .dim { color: var(--fg-3); }
+  .form-head {
+    margin-bottom: 24px;
+  }
+  .form-head .dim {
+    color: var(--fg-3);
+  }
   .form-title {
     margin: 10px 0 0;
     font-size: 28px;
@@ -455,20 +490,33 @@
     gap: 14px;
     flex: 1;
   }
-  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
   .field-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
   }
-  .field-head-l { display: flex; gap: 8px; align-items: baseline; }
-  .faint { color: var(--fg-4); }
+  .field-head-l {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .faint {
+    color: var(--fg-4);
+  }
 
   .forgot {
     color: var(--fg-3);
     text-decoration: none;
   }
-  .forgot:hover { color: var(--accent); text-decoration: none; }
+  .forgot:hover {
+    color: var(--accent);
+    text-decoration: none;
+  }
 
   .input {
     display: flex;
@@ -497,7 +545,9 @@
     box-shadow: 0 0 0 3px var(--crit-soft);
     color: var(--crit);
   }
-  .field-err { color: var(--crit); }
+  .field-err {
+    color: var(--crit);
+  }
   .input input {
     flex: 1;
     background: transparent;
@@ -520,7 +570,10 @@
     font-family: var(--f-mono);
   }
 
-  .spacer { flex: 1; min-height: 12px; }
+  .spacer {
+    flex: 1;
+    min-height: 12px;
+  }
 
   .back {
     background: transparent;
@@ -534,7 +587,9 @@
     align-self: flex-start;
     padding: 0;
   }
-  .back:hover { color: var(--fg); }
+  .back:hover {
+    color: var(--fg);
+  }
 
   .form-foot {
     display: flex;
@@ -549,11 +604,17 @@
     letter-spacing: var(--tr-wide);
     text-transform: uppercase;
   }
-  .footer-dot { display: inline-flex; align-items: center; gap: 6px; }
+  .footer-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
   .cdot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
   }
-  .cdot.ok { background: var(--ok); }
+  .cdot.ok {
+    background: var(--ok);
+  }
 </style>

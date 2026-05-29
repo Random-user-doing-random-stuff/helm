@@ -12,20 +12,20 @@
     isNotFound
       ? 'Page not found'
       : status === 401
-      ? 'Not signed in'
-      : status === 403
-      ? 'Not allowed'
-      : 'Something went wrong'
+        ? 'Not signed in'
+        : status === 403
+          ? 'Not allowed'
+          : 'Something went wrong',
   );
 
   const description = $derived(
     isNotFound
       ? "The URL you opened doesn't match any route we know about."
       : status === 401
-      ? 'Sign in and try again.'
-      : status === 403
-      ? "Your role doesn't have access to this page. Ask an admin if you think that's wrong."
-      : message ?? 'An unexpected error occurred. Try again, or head back to the fleet.'
+        ? 'Sign in and try again.'
+        : status === 403
+          ? "Your role doesn't have access to this page. Ask an admin if you think that's wrong."
+          : (message ?? 'An unexpected error occurred. Try again, or head back to the fleet.'),
   );
 </script>
 

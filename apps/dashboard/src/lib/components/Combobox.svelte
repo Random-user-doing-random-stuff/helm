@@ -12,7 +12,7 @@
     value = $bindable<string>(''),
     placeholder = 'Select…',
     clearable = true,
-    onchange
+    onchange,
   }: {
     options: Option[];
     value?: string;
@@ -34,7 +34,7 @@
     options.filter((o) => {
       if (!query) return true;
       return o.label.toLowerCase().includes(query.toLowerCase());
-    })
+    }),
   );
 
   function pick(opt: Option) {
@@ -109,8 +109,8 @@
         onclick={(e) => {
           e.stopPropagation();
           clear();
-        }}
-      ><Icon icon={X} size="xs" /></button>
+        }}><Icon icon={X} size="xs" /></button
+      >
     {/if}
     <span class="chev" aria-hidden="true"><Icon icon={ChevronDown} size="sm" /></span>
   </div>
@@ -143,7 +143,9 @@
 </div>
 
 <style>
-  .wrap { position: relative; }
+  .wrap {
+    position: relative;
+  }
   .control {
     display: flex;
     align-items: center;
@@ -168,7 +170,8 @@
     color: var(--color-text-primary);
     min-width: 0;
   }
-  .clear, .chev {
+  .clear,
+  .chev {
     color: var(--color-text-tertiary);
     flex-shrink: 0;
   }
@@ -181,9 +184,13 @@
     border-radius: var(--radius-sm);
     display: inline-flex;
   }
-  .clear:hover { background: var(--color-bg-subtle); color: var(--color-status-critical); }
+  .clear:hover {
+    background: var(--color-bg-subtle);
+    color: var(--color-status-critical);
+  }
 
-  .dropdown, .empty {
+  .dropdown,
+  .empty {
     position: absolute;
     top: calc(100% + 4px);
     left: 0;
@@ -194,8 +201,18 @@
     box-shadow: var(--shadow-md);
     z-index: var(--z-dropdown);
   }
-  .dropdown { margin: 0; padding: var(--space-1); list-style: none; max-height: 240px; overflow: auto; }
-  .empty { padding: var(--space-3); color: var(--color-text-tertiary); font-size: var(--text-sm); }
+  .dropdown {
+    margin: 0;
+    padding: var(--space-1);
+    list-style: none;
+    max-height: 240px;
+    overflow: auto;
+  }
+  .empty {
+    padding: var(--space-3);
+    color: var(--color-text-tertiary);
+    font-size: var(--text-sm);
+  }
   .option {
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
@@ -203,6 +220,11 @@
     cursor: pointer;
     color: var(--color-text-primary);
   }
-  .option[data-highlighted='true'] { background: var(--color-bg-subtle); }
-  .option[aria-selected='true'] { background: var(--color-brand-50); color: var(--color-brand-700); }
+  .option[data-highlighted='true'] {
+    background: var(--color-bg-subtle);
+  }
+  .option[aria-selected='true'] {
+    background: var(--color-brand-50);
+    color: var(--color-brand-700);
+  }
 </style>

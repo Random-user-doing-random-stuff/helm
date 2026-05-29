@@ -4,7 +4,7 @@
   let {
     label,
     placement = 'top',
-    children
+    children,
   }: {
     label: string;
     placement?: 'top' | 'bottom' | 'left' | 'right';

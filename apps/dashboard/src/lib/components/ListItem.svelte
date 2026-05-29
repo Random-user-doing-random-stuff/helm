@@ -16,7 +16,7 @@
   let {
     state = 'default',
     onclick,
-    children
+    children,
   }: {
     state?: State;
     onclick?: (e: MouseEvent) => void;
@@ -27,13 +27,7 @@
 </script>
 
 {#if interactive}
-  <button
-    type="button"
-    class="row"
-    data-state={state}
-    data-interactive="true"
-    onclick={onclick}
-  >
+  <button type="button" class="row" data-state={state} data-interactive="true" {onclick}>
     {@render children()}
   </button>
 {:else}
@@ -59,12 +53,16 @@
   }
   /* Top-of-stack row shouldn't have a top divider — the wrapping
      <List>'s own border already draws that hairline. */
-  .row:first-child { border-top: none; }
+  .row:first-child {
+    border-top: none;
+  }
 
   .row[data-interactive='true'] {
     cursor: pointer;
   }
-  .row[data-interactive='true']:hover { background: var(--bg-1); }
+  .row[data-interactive='true']:hover {
+    background: var(--bg-1);
+  }
   .row[data-interactive='true']:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
@@ -83,5 +81,7 @@
     background: var(--accent);
   }
 
-  .row[data-state='muted'] { opacity: 0.45; }
+  .row[data-state='muted'] {
+    opacity: 0.45;
+  }
 </style>

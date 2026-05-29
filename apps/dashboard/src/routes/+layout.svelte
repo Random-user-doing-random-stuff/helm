@@ -15,8 +15,15 @@
   import Kbd from '$lib/components/Kbd.svelte';
   import CommandPalette from '$lib/components/CommandPalette.svelte';
   import {
-    LayoutGrid, Siren, ScrollText, Compass, Settings2,
-    Search, Bell, User, LogOut
+    LayoutGrid,
+    Siren,
+    ScrollText,
+    Compass,
+    Settings2,
+    Search,
+    Bell,
+    User,
+    LogOut,
   } from '@lucide/svelte';
 
   let { children } = $props();
@@ -116,16 +123,46 @@
   // Nav — index-numbered like a chart legend.
   // ─────────────────────────────────────────────────────────────────
   const nav = [
-    { id: 'fleet',    href: '/',            n: '01', label: 'Fleet',    icon: LayoutGrid,
-      match: (p: string) => p === '/' || p.startsWith('/devices') },
-    { id: 'alerts',   href: '/alerts',      n: '02', label: 'Alerts',   icon: Siren,
-      match: (p: string) => p.startsWith('/alerts') },
-    { id: 'audit',    href: '/audit',       n: '03', label: 'Audit',    icon: ScrollText,
-      match: (p: string) => p.startsWith('/audit') },
-    { id: 'system',   href: '/dev/gallery', n: '04', label: 'System',   icon: Compass,
-      match: (p: string) => p.startsWith('/dev/gallery') },
-    { id: 'settings', href: '/settings',    n: '05', label: 'Settings', icon: Settings2,
-      match: (p: string) => p.startsWith('/settings') }
+    {
+      id: 'fleet',
+      href: '/',
+      n: '01',
+      label: 'Fleet',
+      icon: LayoutGrid,
+      match: (p: string) => p === '/' || p.startsWith('/devices'),
+    },
+    {
+      id: 'alerts',
+      href: '/alerts',
+      n: '02',
+      label: 'Alerts',
+      icon: Siren,
+      match: (p: string) => p.startsWith('/alerts'),
+    },
+    {
+      id: 'audit',
+      href: '/audit',
+      n: '03',
+      label: 'Audit',
+      icon: ScrollText,
+      match: (p: string) => p.startsWith('/audit'),
+    },
+    {
+      id: 'system',
+      href: '/dev/gallery',
+      n: '04',
+      label: 'System',
+      icon: Compass,
+      match: (p: string) => p.startsWith('/dev/gallery'),
+    },
+    {
+      id: 'settings',
+      href: '/settings',
+      n: '05',
+      label: 'Settings',
+      icon: Settings2,
+      match: (p: string) => p.startsWith('/settings'),
+    },
   ];
 
   const isLogin = $derived($page.url.pathname.startsWith('/login'));
@@ -139,16 +176,26 @@
 
   function metaFor(path: string): RouteMeta {
     if (path === '/' || path === '') return { stamp: '01 FLEET', title: 'Fleet', tail: ['fleet'] };
-    if (path.startsWith('/devices')) return { stamp: '01 FLEET', title: 'Device', tail: ['fleet', 'device'] };
-    if (path.startsWith('/alerts')) return { stamp: '02 ALERTS', title: 'Alerts', tail: ['alerts'] };
-    if (path.startsWith('/audit')) return { stamp: '03 AUDIT', title: 'Audit log', tail: ['audit'] };
-    if (path.startsWith('/dev/gallery')) return { stamp: '04 SYSTEM', title: 'Design system', tail: ['system'] };
-    if (path.startsWith('/settings/alerts')) return { stamp: '05 SETTINGS', title: 'Alert rules', tail: ['settings', 'alerts'] };
-    if (path.startsWith('/settings/security')) return { stamp: '05 SETTINGS', title: 'Security', tail: ['settings', 'security'] };
-    if (path.startsWith('/settings/users')) return { stamp: '05 SETTINGS', title: 'Users', tail: ['settings', 'users'] };
-    if (path.startsWith('/settings/scripts')) return { stamp: '05 SETTINGS', title: 'Scripts', tail: ['settings', 'scripts'] };
-    if (path.startsWith('/settings/tenants')) return { stamp: '05 SETTINGS', title: 'Tenant', tail: ['settings', 'tenants'] };
-    if (path.startsWith('/settings')) return { stamp: '05 SETTINGS', title: 'Settings', tail: ['settings'] };
+    if (path.startsWith('/devices'))
+      return { stamp: '01 FLEET', title: 'Device', tail: ['fleet', 'device'] };
+    if (path.startsWith('/alerts'))
+      return { stamp: '02 ALERTS', title: 'Alerts', tail: ['alerts'] };
+    if (path.startsWith('/audit'))
+      return { stamp: '03 AUDIT', title: 'Audit log', tail: ['audit'] };
+    if (path.startsWith('/dev/gallery'))
+      return { stamp: '04 SYSTEM', title: 'Design system', tail: ['system'] };
+    if (path.startsWith('/settings/alerts'))
+      return { stamp: '05 SETTINGS', title: 'Alert rules', tail: ['settings', 'alerts'] };
+    if (path.startsWith('/settings/security'))
+      return { stamp: '05 SETTINGS', title: 'Security', tail: ['settings', 'security'] };
+    if (path.startsWith('/settings/users'))
+      return { stamp: '05 SETTINGS', title: 'Users', tail: ['settings', 'users'] };
+    if (path.startsWith('/settings/scripts'))
+      return { stamp: '05 SETTINGS', title: 'Scripts', tail: ['settings', 'scripts'] };
+    if (path.startsWith('/settings/tenants'))
+      return { stamp: '05 SETTINGS', title: 'Tenant', tail: ['settings', 'tenants'] };
+    if (path.startsWith('/settings'))
+      return { stamp: '05 SETTINGS', title: 'Settings', tail: ['settings'] };
     return { stamp: 'HELM', title: 'Helm', tail: [] };
   }
 
@@ -172,7 +219,7 @@
   // WS status change event, which only fires on TRANSITIONS).
   // ─────────────────────────────────────────────────────────────────
   const missionCells = $derived(fleet.cells);
-  const cellCounts   = $derived(fleet.counts);
+  const cellCounts = $derived(fleet.counts);
 
   // ─────────────────────────────────────────────────────────────────
   // StatusBar real data. `lat` = seconds since the last live event;
@@ -249,7 +296,14 @@
             <span class="mission-empty stamp">awaiting telemetry…</span>
           {:else}
             {#each missionCells as c (c.id)}
-              {@const word = c.status === 'ok' ? 'online' : c.status === 'warn' ? 'degraded' : c.status === 'crit' ? 'critical' : 'unknown'}
+              {@const word =
+                c.status === 'ok'
+                  ? 'online'
+                  : c.status === 'warn'
+                    ? 'degraded'
+                    : c.status === 'crit'
+                      ? 'critical'
+                      : 'unknown'}
               <button
                 class="mc"
                 data-status={c.status}
@@ -262,9 +316,16 @@
         </div>
         <div class="mission-counts num">
           <span><span class="cdot" style="background: var(--ok);"></span> {cellCounts.ok} OK</span>
-          <span><span class="cdot" style="background: var(--warn);"></span> {cellCounts.warn} DEG</span>
-          <span><span class="cdot" style="background: var(--crit);"></span> {cellCounts.crit} CRIT</span>
-          <span style="color: var(--fg-3);">N=<span style="color: var(--fg);">{cellCounts.total}</span></span>
+          <span
+            ><span class="cdot" style="background: var(--warn);"></span> {cellCounts.warn} DEG</span
+          >
+          <span
+            ><span class="cdot" style="background: var(--crit);"></span>
+            {cellCounts.crit} CRIT</span
+          >
+          <span style="color: var(--fg-3);"
+            >N=<span style="color: var(--fg);">{cellCounts.total}</span></span
+          >
         </div>
       </div>
 
@@ -276,7 +337,7 @@
             {#each crumbs as c, i (i)}
               {@const href = crumbHref(c, i)}
               {#if href}
-                <a class="stamp crumb crumb-link" href={href}>{c}</a>
+                <a class="stamp crumb crumb-link" {href}>{c}</a>
               {:else}
                 <span class="stamp crumb">{c}</span>
               {/if}
@@ -335,7 +396,8 @@
       <!-- ── StatusBar (terminal footer) ─────────────────────────── -->
       <footer class="statusbar">
         <span>
-          <span class="cdot" style="background: {live.connected ? 'var(--ok)' : 'var(--crit)'};"></span>
+          <span class="cdot" style="background: {live.connected ? 'var(--ok)' : 'var(--crit)'};"
+          ></span>
           CONN:{live.connected ? 'OPEN' : 'DOWN'}
         </span>
         <span class="sep">/</span>
@@ -344,7 +406,9 @@
           <span class="sep">/</span>
           <span>PLAN:{tenant.current.plan.toUpperCase()}</span>
           <span class="sep">/</span>
-          <span>NODES:<span style="color: var(--fg-1);">{cellCounts.ok}/{cellCounts.total}</span></span>
+          <span
+            >NODES:<span style="color: var(--fg-1);">{cellCounts.ok}/{cellCounts.total}</span></span
+          >
         {/if}
         <span class="grow"></span>
         <span>
@@ -376,8 +440,12 @@
     z-index: 1;
   }
   @media (max-width: 768px) {
-    .app { grid-template-columns: 1fr; }
-    .rail { display: none; }
+    .app {
+      grid-template-columns: 1fr;
+    }
+    .rail {
+      display: none;
+    }
   }
   .col {
     display: flex;
@@ -510,14 +578,20 @@
     cursor: pointer;
     transition: transform var(--d-fast) var(--ease-out);
   }
-  .mc:hover { transform: scaleY(1.4); }
+  .mc:hover {
+    transform: scaleY(1.4);
+  }
   .mc:focus-visible {
     transform: scaleY(1.6);
     outline: 1px solid var(--accent);
     outline-offset: 1px;
   }
-  .mc[data-status='ok']   { background: var(--ok); }
-  .mc[data-status='warn'] { background: var(--warn); }
+  .mc[data-status='ok'] {
+    background: var(--ok);
+  }
+  .mc[data-status='warn'] {
+    background: var(--warn);
+  }
   /* Crit gets a slower 2s blink to be noticeable at fleet-overview
      distance without being distracting at the operator's desk. Warn
      no longer blinks — the colour is enough. Both gated on
@@ -526,9 +600,14 @@
     background: var(--crit);
     animation: helm-blink 2s var(--ease-in-out) infinite;
   }
-  .mc[data-status='unk']  { background: var(--neu); opacity: 0.5; }
+  .mc[data-status='unk'] {
+    background: var(--neu);
+    opacity: 0.5;
+  }
   @media (prefers-reduced-motion: reduce) {
-    .mc[data-status='crit'] { animation: none; }
+    .mc[data-status='crit'] {
+      animation: none;
+    }
   }
 
   .mission-counts {
@@ -557,7 +636,9 @@
     gap: 18px;
     flex-wrap: wrap;
   }
-  .topbar-text { min-width: 0; }
+  .topbar-text {
+    min-width: 0;
+  }
   .topbar-crumbs {
     display: flex;
     align-items: center;
@@ -565,14 +646,21 @@
     margin-bottom: 6px;
     flex-wrap: wrap;
   }
-  .crumb { color: var(--fg-2); }
+  .crumb {
+    color: var(--fg-2);
+  }
   .crumb-link {
     color: var(--fg-2);
     text-decoration: none;
     transition: color var(--d-fast) var(--ease-out);
   }
-  .crumb-link:hover { color: var(--accent); text-decoration: none; }
-  .crumb-sep { color: var(--fg-4); }
+  .crumb-link:hover {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .crumb-sep {
+    color: var(--fg-4);
+  }
   .topbar-title {
     font-size: var(--t-3xl);
     letter-spacing: -0.025em;
@@ -600,20 +688,30 @@
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    transition: background var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
   }
   .cmd-launcher:hover {
     background: var(--bg-1);
     border-color: var(--line-2);
     color: var(--fg);
   }
-  .cmd-kbd { display: inline-flex; gap: 3px; }
+  .cmd-kbd {
+    display: inline-flex;
+    gap: 3px;
+  }
   /* Below ~900 px the topbar gets crowded; collapse the launcher to
      icon-only so the bell + account + sign-out actions still fit on
      one row. ⌘K still opens it. */
   @media (max-width: 900px) {
-    .cmd-launcher span { display: none; }
-    .cmd-launcher { padding: 0 var(--s-4); }
+    .cmd-launcher span {
+      display: none;
+    }
+    .cmd-launcher {
+      padding: 0 var(--s-4);
+    }
   }
 
   /* IconButton variants — small hairline square */
@@ -629,7 +727,10 @@
     display: grid;
     place-items: center;
     text-decoration: none;
-    transition: background var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
   }
   .iconbtn:hover {
     background: var(--bg-1);
@@ -665,7 +766,10 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: background var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
   }
   .signout:hover {
     border-color: var(--accent);
@@ -694,10 +798,16 @@
     letter-spacing: var(--tr-wide);
     text-transform: uppercase;
   }
-  .statusbar .sep { color: var(--fg-4); }
-  .statusbar .grow { flex: 1; }
+  .statusbar .sep {
+    color: var(--fg-4);
+  }
+  .statusbar .grow {
+    flex: 1;
+  }
 
-  main.bare { padding: 0; }
+  main.bare {
+    padding: 0;
+  }
 
   /* Skip link — hidden until keyboard focus reveals it at the top-left,
      over everything else. Click / Enter jumps focus past the rail and
@@ -720,5 +830,7 @@
     transform: translateY(-200%);
     transition: transform var(--d-fast) var(--ease-out);
   }
-  .skip:focus { transform: translateY(0); }
+  .skip:focus {
+    transform: translateY(0);
+  }
 </style>

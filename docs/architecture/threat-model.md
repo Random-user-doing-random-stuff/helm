@@ -11,13 +11,13 @@ Targets and the most relevant attacks, scoped to the MVP.
 
 ## Adversaries
 
-| Adversary | Capability | What we defend against |
-| --- | --- | --- |
-| Network attacker | Sniff, MITM | mTLS end-to-end |
-| Compromised server | Full server state | Allow-list compiled in agent; signed commands |
-| Compromised admin laptop | Steal JWT | Short token TTL; TOTP for destructive ops |
-| Compromised device | Forge data | Per-device cert; rate limits; audit |
-| Insider with DB access | Read or alter | Append-only audit; hash chain; RLS |
+| Adversary                | Capability        | What we defend against                        |
+| ------------------------ | ----------------- | --------------------------------------------- |
+| Network attacker         | Sniff, MITM       | mTLS end-to-end                               |
+| Compromised server       | Full server state | Allow-list compiled in agent; signed commands |
+| Compromised admin laptop | Steal JWT         | Short token TTL; TOTP for destructive ops     |
+| Compromised device       | Forge data        | Per-device cert; rate limits; audit           |
+| Insider with DB access   | Read or alter     | Append-only audit; hash chain; RLS            |
 
 ## Surfaces & mitigations
 

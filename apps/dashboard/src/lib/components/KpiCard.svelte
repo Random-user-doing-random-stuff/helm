@@ -10,7 +10,7 @@
     icon,
     tone = 'neutral',
     href,
-    onclick
+    onclick,
   }: {
     label: string;
     value: string | number;
@@ -29,9 +29,9 @@
   data-tone={tone}
   data-interactive={!!(href || onclick)}
   role={onclick && !href ? 'button' : undefined}
-  href={href}
+  {href}
   type={Tag === 'button' ? 'button' : undefined}
-  onclick={onclick}
+  {onclick}
 >
   {#if icon}
     <span class="icon"><Icon {icon} size="md" /></span>
@@ -63,7 +63,9 @@
   }
   .kpi[data-interactive='true'] {
     cursor: pointer;
-    transition: background var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out);
   }
   .kpi[data-interactive='true']:hover {
     background: var(--bg-1);
@@ -79,13 +81,33 @@
     justify-content: center;
     flex-shrink: 0;
   }
-  .kpi[data-tone='neutral'] .icon { background: var(--bg-2);       color: var(--fg-1); }
-  .kpi[data-tone='success'] .icon { background: var(--ok-soft);    color: var(--ok); }
-  .kpi[data-tone='warn']    .icon { background: var(--warn-soft);  color: var(--warn); }
-  .kpi[data-tone='danger']  .icon { background: var(--crit-soft);  color: var(--crit); }
-  .kpi[data-tone='info']    .icon { background: var(--info-soft);  color: var(--info); }
+  .kpi[data-tone='neutral'] .icon {
+    background: var(--bg-2);
+    color: var(--fg-1);
+  }
+  .kpi[data-tone='success'] .icon {
+    background: var(--ok-soft);
+    color: var(--ok);
+  }
+  .kpi[data-tone='warn'] .icon {
+    background: var(--warn-soft);
+    color: var(--warn);
+  }
+  .kpi[data-tone='danger'] .icon {
+    background: var(--crit-soft);
+    color: var(--crit);
+  }
+  .kpi[data-tone='info'] .icon {
+    background: var(--info-soft);
+    color: var(--info);
+  }
 
-  .text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
   .label {
     font-family: var(--f-mono);
     font-size: 10px;

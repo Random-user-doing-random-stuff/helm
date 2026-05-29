@@ -108,7 +108,7 @@ class LiveStore {
       this.metrics[evt.device_id] = {
         cpu: evt.cpu_pct,
         mem: evt.mem_pct,
-        ts: evt.ts
+        ts: evt.ts,
       };
     } else if (evt.type === 'status') {
       this.statuses[evt.device_id] = evt.status;

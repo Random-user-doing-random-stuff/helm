@@ -5,13 +5,13 @@ import MultiSelect from './MultiSelect.svelte';
 const opts = [
   { value: 'prod', label: 'Production' },
   { value: 'stage', label: 'Staging' },
-  { value: 'dev', label: 'Development' }
+  { value: 'dev', label: 'Development' },
 ];
 
 describe('<MultiSelect>', () => {
   it('shows placeholder when empty', () => {
     const { getByPlaceholderText } = render(MultiSelect, {
-      props: { options: opts, placeholder: 'Pick envs…' }
+      props: { options: opts, placeholder: 'Pick envs…' },
     });
     expect(getByPlaceholderText('Pick envs…')).toBeInTheDocument();
   });
@@ -36,7 +36,7 @@ describe('<MultiSelect>', () => {
   it('clicking an option adds it as a chip and removes from dropdown', async () => {
     const onchange = vi.fn();
     const { container, getByText } = render(MultiSelect, {
-      props: { options: opts, onchange }
+      props: { options: opts, onchange },
     });
     await fireEvent.focus(container.querySelector('input')!);
     await fireEvent.click(getByText('Production'));
@@ -46,7 +46,7 @@ describe('<MultiSelect>', () => {
 
   it('Backspace on empty input removes the last chip', async () => {
     const { container } = render(MultiSelect, {
-      props: { options: opts, selected: ['prod', 'stage'] }
+      props: { options: opts, selected: ['prod', 'stage'] },
     });
     const input = container.querySelector('input') as HTMLInputElement;
     await fireEvent.keyDown(input, { key: 'Backspace' });
@@ -55,7 +55,7 @@ describe('<MultiSelect>', () => {
 
   it('chip remove button removes that specific chip', async () => {
     const { container, getByLabelText } = render(MultiSelect, {
-      props: { options: opts, selected: ['prod', 'stage'] }
+      props: { options: opts, selected: ['prod', 'stage'] },
     });
     await fireEvent.click(getByLabelText('Remove Production'));
     expect(container.querySelectorAll('.chip')).toHaveLength(1);

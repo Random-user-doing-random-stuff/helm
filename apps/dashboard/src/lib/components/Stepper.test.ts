@@ -5,7 +5,7 @@ import Stepper from './Stepper.svelte';
 const steps = [
   { id: 'a', label: 'Account' },
   { id: 'b', label: 'Verify' },
-  { id: 'c', label: 'Done' }
+  { id: 'c', label: 'Done' },
 ];
 
 describe('<Stepper>', () => {

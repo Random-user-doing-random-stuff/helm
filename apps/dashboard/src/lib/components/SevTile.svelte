@@ -15,7 +15,7 @@
     tone,
     index,
     on,
-    onclick
+    onclick,
   }: {
     label: string;
     count: number;
@@ -26,9 +26,7 @@
   } = $props();
 
   const color = $derived(
-    tone === 'crit' ? 'var(--crit)' :
-    tone === 'warn' ? 'var(--warn)' :
-                       'var(--info)'
+    tone === 'crit' ? 'var(--crit)' : tone === 'warn' ? 'var(--warn)' : 'var(--info)',
   );
 </script>
 
@@ -56,21 +54,36 @@
     gap: 10px;
     transition: background var(--d-fast) var(--ease-out);
   }
-  .tile:last-child { border-right: none; }
-  .tile[data-on='true'] { background: var(--bg-1); }
+  .tile:last-child {
+    border-right: none;
+  }
+  .tile[data-on='true'] {
+    background: var(--bg-1);
+  }
   .tile-idx {
     position: absolute;
     top: var(--s-4);
     right: var(--s-5);
     color: var(--fg-4);
   }
-  .tile-head { display: flex; align-items: center; gap: 8px; }
-  .tile-swatch { display: inline-block; width: 8px; height: 8px; }
+  .tile-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tile-swatch {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+  }
   .tile-value {
     font-size: var(--t-3xl);
     font-weight: var(--weight-medium);
     font-variant-numeric: tabular-nums;
     line-height: 1;
   }
-  .tile-sub { font-size: 11px; color: var(--fg-3); }
+  .tile-sub {
+    font-size: 11px;
+    color: var(--fg-3);
+  }
 </style>

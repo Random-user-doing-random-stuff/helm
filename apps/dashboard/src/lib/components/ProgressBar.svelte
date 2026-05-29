@@ -11,7 +11,7 @@
     label,
     tone = 'brand',
     showValue = true,
-    indeterminate = false
+    indeterminate = false,
   }: {
     value: number;
     max?: number;
@@ -21,9 +21,7 @@
     indeterminate?: boolean;
   } = $props();
 
-  const pct = $derived(
-    Math.max(0, Math.min(100, max <= 0 ? 0 : (value / max) * 100))
-  );
+  const pct = $derived(Math.max(0, Math.min(100, max <= 0 ? 0 : (value / max) * 100)));
   const displayValue = $derived(`${Math.round(pct)}%`);
 </script>
 
@@ -49,7 +47,9 @@
 </div>
 
 <style>
-  .wrap { display: block; }
+  .wrap {
+    display: block;
+  }
   .row {
     display: flex;
     justify-content: space-between;
@@ -77,19 +77,34 @@
     border-radius: inherit;
     transition: width var(--duration-base) var(--ease-out);
   }
-  .bar[data-tone='brand'] .fill { background: var(--color-brand-600); }
-  .bar[data-tone='success'] .fill { background: var(--color-status-online); }
-  .bar[data-tone='warn'] .fill { background: var(--color-status-degraded); }
-  .bar[data-tone='danger'] .fill { background: var(--color-status-critical); }
+  .bar[data-tone='brand'] .fill {
+    background: var(--color-brand-600);
+  }
+  .bar[data-tone='success'] .fill {
+    background: var(--color-status-online);
+  }
+  .bar[data-tone='warn'] .fill {
+    background: var(--color-status-degraded);
+  }
+  .bar[data-tone='danger'] .fill {
+    background: var(--color-status-critical);
+  }
 
   .bar[data-indeterminate='true'] .fill {
     animation: slide 1.5s var(--ease-in-out) infinite;
   }
   @keyframes slide {
-    0% { transform: translateX(-100%); }
-    100% { transform: translateX(250%); }
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(250%);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .bar[data-indeterminate='true'] .fill { animation: none; opacity: 0.6; }
+    .bar[data-indeterminate='true'] .fill {
+      animation: none;
+      opacity: 0.6;
+    }
   }
 </style>

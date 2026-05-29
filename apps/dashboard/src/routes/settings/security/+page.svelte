@@ -87,7 +87,7 @@
     { id: 'idle', label: 'Start' },
     { id: 'scan', label: 'Scan QR' },
     { id: 'verify', label: 'Verify code' },
-    { id: 'done', label: 'Enabled' }
+    { id: 'done', label: 'Enabled' },
   ];
 </script>
 
@@ -99,7 +99,10 @@
 {#if loading}
   <div class="center"><Spinner size="lg" /></div>
 {:else}
-  <Card title="Two-factor authentication (TOTP)" subtitle="An authenticator app code on every login.">
+  <Card
+    title="Two-factor authentication (TOTP)"
+    subtitle="An authenticator app code on every login."
+  >
     <div class="status">
       {#if status.enabled}
         <Icon icon={ShieldCheck} size="lg" />
@@ -112,7 +115,9 @@
         <Icon icon={ShieldOff} size="lg" />
         <div>
           <strong>TOTP is not enabled</strong>
-          <p class="muted">Anyone with your password can sign in. Recommended for owner / admin accounts.</p>
+          <p class="muted">
+            Anyone with your password can sign in. Recommended for owner / admin accounts.
+          </p>
         </div>
         <Badge tone="warn">disabled</Badge>
       {/if}
@@ -124,10 +129,15 @@
 
         <div class="step-body">
           {#if step === 'idle'}
-            <p class="muted">Click below to generate a secret. Scan the QR with an authenticator app (1Password, Aegis, Google Authenticator, Authy…), then enter the code it shows to confirm.</p>
+            <p class="muted">
+              Click below to generate a secret. Scan the QR with an authenticator app (1Password,
+              Aegis, Google Authenticator, Authy…), then enter the code it shows to confirm.
+            </p>
             <Button onclick={startSetup}>Start TOTP setup</Button>
           {:else if step === 'scan' && qr}
-            <p class="muted">Scan this QR with your authenticator app. Already scanned? Click <em>Next</em>.</p>
+            <p class="muted">
+              Scan this QR with your authenticator app. Already scanned? Click <em>Next</em>.
+            </p>
             <div class="qr">
               <img src="data:image/png;base64,{qr.qr_png_base64}" alt="TOTP enrollment QR code" />
               <details>
@@ -175,8 +185,7 @@
   destructive
   confirmLabel="Disable"
   onconfirm={disable}
->
-</ConfirmDialog>
+></ConfirmDialog>
 
 {#if disableOpen}
   <!-- Inputs for disable flow rendered inside the confirm dialog via a side
@@ -199,10 +208,24 @@
     align-items: baseline;
     margin-bottom: var(--space-6);
   }
-  h1 { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); }
-  .back { color: var(--color-text-secondary); font-size: var(--text-sm); text-decoration: none; }
-  .back:hover { color: var(--color-text-primary); }
-  .center { display: flex; justify-content: center; padding: var(--space-12); }
+  h1 {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+  }
+  .back {
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    text-decoration: none;
+  }
+  .back:hover {
+    color: var(--color-text-primary);
+  }
+  .center {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-12);
+  }
   .status {
     display: flex;
     align-items: center;
@@ -211,10 +234,23 @@
     border-bottom: var(--border-width) solid var(--color-border-default);
     margin-bottom: var(--space-4);
   }
-  .status strong { display: block; font-size: var(--text-md); }
-  .status .muted { color: var(--color-text-tertiary); font-size: var(--text-sm); margin: var(--space-1) 0 0; }
-  .status > div { flex: 1; }
-  .setup { display: flex; flex-direction: column; gap: var(--space-4); }
+  .status strong {
+    display: block;
+    font-size: var(--text-md);
+  }
+  .status .muted {
+    color: var(--color-text-tertiary);
+    font-size: var(--text-sm);
+    margin: var(--space-1) 0 0;
+  }
+  .status > div {
+    flex: 1;
+  }
+  .setup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
   .step-body {
     display: flex;
     flex-direction: column;
@@ -237,7 +273,11 @@
     gap: var(--space-2);
     border: var(--border-width) solid var(--color-border-default);
   }
-  .qr img { width: 180px; height: 180px; image-rendering: pixelated; }
+  .qr img {
+    width: 180px;
+    height: 180px;
+    image-rendering: pixelated;
+  }
   .qr details summary {
     color: var(--color-text-secondary);
     font-size: var(--text-xs);
@@ -253,7 +293,11 @@
     color: var(--color-text-primary);
     margin-top: var(--space-1);
   }
-  .actions { display: flex; gap: var(--space-2); justify-content: flex-end; }
+  .actions {
+    display: flex;
+    gap: var(--space-2);
+    justify-content: flex-end;
+  }
   .disable-fields {
     max-width: 360px;
     margin-top: var(--space-3);

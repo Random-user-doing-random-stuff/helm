@@ -48,13 +48,28 @@
     animation: helm-slide-up var(--d-base) var(--ease-out);
   }
 
-  .toast[data-kind='info']     { background: var(--info-soft); border-color: rgba(106, 184, 255, 0.40); }
-  .toast[data-kind='success']  { background: var(--ok-soft);   border-color: rgba(108, 227, 168, 0.40); }
-  .toast[data-kind='warn']     { background: var(--warn-soft); border-color: rgba(242, 178, 63, 0.40); }
+  .toast[data-kind='info'] {
+    background: var(--info-soft);
+    border-color: rgba(106, 184, 255, 0.4);
+  }
+  .toast[data-kind='success'] {
+    background: var(--ok-soft);
+    border-color: rgba(108, 227, 168, 0.4);
+  }
+  .toast[data-kind='warn'] {
+    background: var(--warn-soft);
+    border-color: rgba(242, 178, 63, 0.4);
+  }
   .toast[data-kind='error'],
-  .toast[data-kind='critical'] { background: var(--crit-soft); border-color: rgba(255, 89, 69, 0.40); }
+  .toast[data-kind='critical'] {
+    background: var(--crit-soft);
+    border-color: rgba(255, 89, 69, 0.4);
+  }
 
-  .text { flex: 1; min-width: 0; }
+  .text {
+    flex: 1;
+    min-width: 0;
+  }
   strong {
     display: block;
     color: var(--fg);
@@ -81,9 +96,13 @@
     border-radius: var(--r-1);
     transition: color var(--d-fast) var(--ease-out);
   }
-  .close:hover { color: var(--fg); }
+  .close:hover {
+    color: var(--fg);
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    .toast { animation: none; }
+    .toast {
+      animation: none;
+    }
   }
 </style>

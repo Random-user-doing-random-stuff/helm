@@ -20,7 +20,7 @@
     trailing,
     oninput,
     onchange,
-    onkeydown
+    onkeydown,
   }: {
     value?: string;
     type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'tel' | 'number';
@@ -82,9 +82,15 @@
       background var(--d-fast) var(--ease-out),
       box-shadow var(--d-fast) var(--ease-out);
   }
-  .wrap[data-size='sm'] { height: 28px; }
-  .wrap[data-size='md'] { height: 32px; }
-  .wrap[data-size='lg'] { height: 38px; }
+  .wrap[data-size='sm'] {
+    height: 28px;
+  }
+  .wrap[data-size='md'] {
+    height: 32px;
+  }
+  .wrap[data-size='lg'] {
+    height: 38px;
+  }
 
   .wrap:focus-within {
     border-color: var(--accent);
@@ -119,8 +125,13 @@
     font-size: 12px;
     font-feature-settings: 'tnum', 'zero';
   }
-  input::placeholder { color: var(--fg-3); }
-  input:disabled { cursor: not-allowed; color: var(--fg-3); }
+  input::placeholder {
+    color: var(--fg-3);
+  }
+  input:disabled {
+    cursor: not-allowed;
+    color: var(--fg-3);
+  }
 
   .affix {
     display: inline-flex;

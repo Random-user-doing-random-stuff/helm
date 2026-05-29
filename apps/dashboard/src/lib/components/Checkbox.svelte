@@ -9,7 +9,7 @@
     hideLabel = false,
     indeterminate = false,
     disabled = false,
-    onchange
+    onchange,
   }: {
     checked?: boolean;
     label: string;
@@ -34,13 +34,7 @@
 </script>
 
 <label class="row" data-disabled={disabled}>
-  <input
-    type="checkbox"
-    bind:this={inputEl}
-    bind:checked
-    {disabled}
-    onchange={handleChange}
-  />
+  <input type="checkbox" bind:this={inputEl} bind:checked {disabled} onchange={handleChange} />
   <span class:sr-only={hideLabel}>{label}</span>
 </label>
 
@@ -53,7 +47,10 @@
     font-size: var(--text-sm);
     color: var(--color-text-primary);
   }
-  .row[data-disabled='true'] { cursor: not-allowed; color: var(--color-text-tertiary); }
+  .row[data-disabled='true'] {
+    cursor: not-allowed;
+    color: var(--color-text-tertiary);
+  }
   input {
     width: 16px;
     height: 16px;

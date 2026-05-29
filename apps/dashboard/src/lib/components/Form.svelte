@@ -28,7 +28,7 @@
     values,
     validate,
     onsubmit,
-    body
+    body,
   }: {
     /** The reactive values object (parent's $state). Read-only here. */
     values: T;
@@ -60,7 +60,11 @@
 
 <form onsubmit={submit} novalidate>
   {@render body({
-    get errors() { return errors; },
-    get submitting() { return submitting; }
+    get errors() {
+      return errors;
+    },
+    get submitting() {
+      return submitting;
+    },
   } as Ctx<T>)}
 </form>

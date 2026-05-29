@@ -4,7 +4,8 @@
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   background: var(--bg);
@@ -44,7 +45,9 @@ samp,
   font-family: var(--f-mono);
   font-variant-numeric: tabular-nums;
 }
-.num { font-feature-settings: 'tnum', 'ss01'; }
+.num {
+  font-feature-settings: 'tnum', 'ss01';
+}
 
 a {
   color: var(--accent);
@@ -70,10 +73,20 @@ button {
 }
 
 /* Scrollbars: thin, hairline-tinted. */
-* { scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
-*::-webkit-scrollbar { width: 8px; height: 8px; }
-*::-webkit-scrollbar-thumb { background: var(--line-3); }
-*::-webkit-scrollbar-track { background: transparent; }
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-3) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--line-3);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
 
 /* ── Editorial type roles ─────────────────────────────────────── */
 
@@ -152,29 +165,63 @@ button {
 /* ── Keyframes ─────────────────────────────────────────────────── */
 
 @keyframes helm-pulse {
-  0%   { transform: scale(0.9); opacity: 0.35; }
-  70%  { transform: scale(2.0); opacity: 0; }
-  100% { transform: scale(2.0); opacity: 0; }
+  0% {
+    transform: scale(0.9);
+    opacity: 0.35;
+  }
+  70% {
+    transform: scale(2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
 }
 @keyframes helm-blink {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.25; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
 }
 @keyframes helm-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes helm-slide-up {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 @keyframes helm-stagger {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 @keyframes helm-scan {
-  0%   { transform: translateX(-100%); }
-  100% { transform: translateX(200%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
 }
 
 /* Sequential entrance for KPI rows / vital cells. */
@@ -182,26 +229,50 @@ button {
   opacity: 0;
   animation: helm-stagger 360ms var(--ease-out) forwards;
 }
-.stagger > *:nth-child(1) { animation-delay: 40ms; }
-.stagger > *:nth-child(2) { animation-delay: 80ms; }
-.stagger > *:nth-child(3) { animation-delay: 120ms; }
-.stagger > *:nth-child(4) { animation-delay: 160ms; }
-.stagger > *:nth-child(5) { animation-delay: 200ms; }
-.stagger > *:nth-child(6) { animation-delay: 240ms; }
-.stagger > *:nth-child(7) { animation-delay: 280ms; }
-.stagger > *:nth-child(8) { animation-delay: 320ms; }
-.stagger > *:nth-child(n+9) { animation-delay: 360ms; }
+.stagger > *:nth-child(1) {
+  animation-delay: 40ms;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 80ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 120ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 160ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 200ms;
+}
+.stagger > *:nth-child(6) {
+  animation-delay: 240ms;
+}
+.stagger > *:nth-child(7) {
+  animation-delay: 280ms;
+}
+.stagger > *:nth-child(8) {
+  animation-delay: 320ms;
+}
+.stagger > *:nth-child(n + 9) {
+  animation-delay: 360ms;
+}
 
 @media (prefers-reduced-motion: reduce) {
   /* Collapse durations on everything, including the named cartography
      keyframes which would otherwise still run on their absolute
      durations (the wildcard rule below only neutralises generic
      `animation-duration`, not `animation` shorthand at the source). */
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
   .stagger > *,
-  .stagger > *:nth-child(n+9) { animation: none !important; opacity: 1; transform: none; }
+  .stagger > *:nth-child(n + 9) {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
 }

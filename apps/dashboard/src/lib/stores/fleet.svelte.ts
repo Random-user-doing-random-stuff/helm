@@ -21,7 +21,7 @@ function carto(serverStatus: Device['status']): CartStatus {
   return 'unk'; // pending / decommissioned
 }
 
-function cartoFromLive(s: ReturnType<typeof live.statuses[string]>): CartStatus {
+function cartoFromLive(s: ReturnType<(typeof live.statuses)[string]>): CartStatus {
   if (s === 'online') return 'ok';
   if (s === 'degraded') return 'warn';
   if (s === 'critical' || s === 'offline') return 'crit';
@@ -69,7 +69,13 @@ class FleetStore {
   }
 
   /** Aggregate count by status — used by the StatusBar + MissionStrip. */
-  get counts(): { ok: number; warn: number; crit: number; unk: number; total: number } {
+  get counts(): {
+    ok: number;
+    warn: number;
+    crit: number;
+    unk: number;
+    total: number;
+  } {
     const c = { ok: 0, warn: 0, crit: 0, unk: 0, total: 0 };
     for (const cell of this.cells) {
       c[cell.status]++;

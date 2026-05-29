@@ -6,7 +6,7 @@
   const options: { value: Theme; label: string; icon: typeof Sun }[] = [
     { value: 'light', label: 'Light', icon: Sun },
     { value: 'dark', label: 'Dark', icon: Moon },
-    { value: 'system', label: 'System', icon: Monitor }
+    { value: 'system', label: 'System', icon: Monitor },
   ];
 </script>
 
@@ -47,9 +47,13 @@
     border-radius: var(--radius-sm);
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
-    transition: background var(--duration-fast), color var(--duration-fast);
+    transition:
+      background var(--duration-fast),
+      color var(--duration-fast);
   }
-  .opt:hover { color: var(--color-text-primary); }
+  .opt:hover {
+    color: var(--color-text-primary);
+  }
   .opt[data-active='true'] {
     background: var(--color-bg-surface);
     color: var(--color-text-primary);

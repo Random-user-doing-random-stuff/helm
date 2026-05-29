@@ -13,11 +13,11 @@ Use gRPC over HTTP/2 with bi-directional streaming, secured by mTLS. Fallback tr
 
 ## Alternatives considered
 
-| Option | Why not |
-| --- | --- |
-| MQTT | Broker becomes SPOF; request/reply for commands is awkward |
-| HTTP long-poll only | Higher latency, more connections, no native push |
-| QUIC custom | Server-side Rust QUIC tooling not mature enough yet |
+| Option              | Why not                                                    |
+| ------------------- | ---------------------------------------------------------- |
+| MQTT                | Broker becomes SPOF; request/reply for commands is awkward |
+| HTTP long-poll only | Higher latency, more connections, no native push           |
+| QUIC custom         | Server-side Rust QUIC tooling not mature enough yet        |
 
 ## Consequences
 

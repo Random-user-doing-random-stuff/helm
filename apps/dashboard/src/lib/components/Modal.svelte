@@ -11,7 +11,7 @@
     onclose,
     closeOnBackdrop = true,
     body,
-    footer
+    footer,
   }: {
     open?: boolean;
     title?: string;
@@ -96,9 +96,15 @@
     animation: helm-slide-up 200ms var(--ease-out);
   }
 
-  .dialog[data-size='sm'] { max-width: 360px; }
-  .dialog[data-size='md'] { max-width: 520px; }
-  .dialog[data-size='lg'] { max-width: 760px; }
+  .dialog[data-size='sm'] {
+    max-width: 360px;
+  }
+  .dialog[data-size='md'] {
+    max-width: 520px;
+  }
+  .dialog[data-size='lg'] {
+    max-width: 760px;
+  }
 
   header {
     display: flex;
@@ -131,7 +137,10 @@
     display: grid;
     place-items: center;
     border-radius: var(--r-1);
-    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out);
   }
   .close:hover {
     background: var(--bg-2);
@@ -153,6 +162,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .backdrop, .dialog { animation: none; }
+    .backdrop,
+    .dialog {
+      animation: none;
+    }
   }
 </style>

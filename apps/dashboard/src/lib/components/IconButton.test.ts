@@ -6,7 +6,7 @@ import IconButton from './IconButton.svelte';
 describe('<IconButton>', () => {
   it('uses the label as aria-label and title', () => {
     const { getByRole } = render(IconButton, {
-      props: { icon: Cpu, label: 'Reboot device' }
+      props: { icon: Cpu, label: 'Reboot device' },
     });
     const btn = getByRole('button');
     expect(btn).toHaveAttribute('aria-label', 'Reboot device');
@@ -15,7 +15,7 @@ describe('<IconButton>', () => {
 
   it('exposes variant and size as data attributes', () => {
     const { getByRole } = render(IconButton, {
-      props: { icon: Cpu, label: 'x', variant: 'danger', size: 'lg' }
+      props: { icon: Cpu, label: 'x', variant: 'danger', size: 'lg' },
     });
     const btn = getByRole('button');
     expect(btn).toHaveAttribute('data-variant', 'danger');
@@ -27,7 +27,7 @@ describe('<IconButton>', () => {
     // behavior. We assert the contract — the disabled attribute is set —
     // and trust the browser.
     const { getByRole } = render(IconButton, {
-      props: { icon: Cpu, label: 'x', disabled: true }
+      props: { icon: Cpu, label: 'x', disabled: true },
     });
     expect(getByRole('button')).toBeDisabled();
   });
@@ -35,7 +35,7 @@ describe('<IconButton>', () => {
   it('fires onclick when enabled', async () => {
     const onclick = vi.fn();
     const { getByRole } = render(IconButton, {
-      props: { icon: Cpu, label: 'x', onclick }
+      props: { icon: Cpu, label: 'x', onclick },
     });
     await fireEvent.click(getByRole('button'));
     expect(onclick).toHaveBeenCalledOnce();

@@ -43,12 +43,12 @@
 
 ## Resilience
 
-| Failure | Behavior |
-| --- | --- |
-| Agent loses network | Buffer in SQLite WAL; reconnect with exponential backoff; replay from `last_acked_seq` |
-| Server restarts | Agent reconnects; negotiates `last_acked_seq` again — no duplicates due to PK (device_id, ts, seq) |
-| Database unavailable | Server returns 503; agent buffers locally (the system gracefully degrades) |
-| Cert expires | Agent rotates 7 days before; alerts emitted server-side |
+| Failure              | Behavior                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| Agent loses network  | Buffer in SQLite WAL; reconnect with exponential backoff; replay from `last_acked_seq`             |
+| Server restarts      | Agent reconnects; negotiates `last_acked_seq` again — no duplicates due to PK (device_id, ts, seq) |
+| Database unavailable | Server returns 503; agent buffers locally (the system gracefully degrades)                         |
+| Cert expires         | Agent rotates 7 days before; alerts emitted server-side                                            |
 
 ## Security boundaries
 

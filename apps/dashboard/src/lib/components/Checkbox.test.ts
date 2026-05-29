@@ -9,26 +9,32 @@ describe('<Checkbox>', () => {
   });
 
   it('reflects initial checked', () => {
-    const { container } = render(Checkbox, { props: { label: 'L', checked: true } });
+    const { container } = render(Checkbox, {
+      props: { label: 'L', checked: true },
+    });
     expect(container.querySelector('input[type=checkbox]')).toBeChecked();
   });
 
   it('toggles on click', async () => {
-    const { container } = render(Checkbox, { props: { label: 'L', checked: false } });
+    const { container } = render(Checkbox, {
+      props: { label: 'L', checked: false },
+    });
     const box = container.querySelector('input[type=checkbox]') as HTMLInputElement;
     await fireEvent.click(box);
     expect(box.checked).toBe(true);
   });
 
   it('disables when disabled=true', () => {
-    const { container } = render(Checkbox, { props: { label: 'L', disabled: true } });
+    const { container } = render(Checkbox, {
+      props: { label: 'L', disabled: true },
+    });
     expect(container.querySelector('input[type=checkbox]')).toBeDisabled();
     expect(container.querySelector('.row')).toHaveAttribute('data-disabled', 'true');
   });
 
   it('hideLabel keeps the text in the DOM (sr-only) but visually collapsed', () => {
     const { getByText, container } = render(Checkbox, {
-      props: { label: 'Select row', hideLabel: true }
+      props: { label: 'Select row', hideLabel: true },
     });
     const span = getByText('Select row');
     expect(span).toBeInTheDocument();
@@ -38,7 +44,7 @@ describe('<Checkbox>', () => {
 
   it('indeterminate sets the DOM property (not an attribute)', () => {
     const { container } = render(Checkbox, {
-      props: { label: 'L', indeterminate: true }
+      props: { label: 'L', indeterminate: true },
     });
     const box = container.querySelector('input[type=checkbox]') as HTMLInputElement;
     expect(box.indeterminate).toBe(true);
@@ -48,7 +54,7 @@ describe('<Checkbox>', () => {
   it('onchange receives the new boolean (not the raw event)', async () => {
     const onchange = vi.fn();
     const { container } = render(Checkbox, {
-      props: { label: 'L', checked: false, onchange }
+      props: { label: 'L', checked: false, onchange },
     });
     const box = container.querySelector('input[type=checkbox]') as HTMLInputElement;
     await fireEvent.click(box);

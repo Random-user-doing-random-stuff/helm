@@ -15,7 +15,7 @@
     icon: IconComponent,
     size = 'md',
     label,
-    color = 'currentColor'
+    color = 'currentColor',
   }: {
     icon: Component<{ size?: number; color?: string; strokeWidth?: number }>;
     size?: Size;
@@ -23,7 +23,7 @@
     color?: string;
   } = $props();
 
-  const px = $derived(({ xs: 12, sm: 14, md: 16, lg: 20, xl: 24 })[size]);
+  const px = $derived({ xs: 12, sm: 14, md: 16, lg: 20, xl: 24 }[size]);
 </script>
 
 <span

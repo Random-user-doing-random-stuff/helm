@@ -11,7 +11,7 @@
     value = $bindable<string>(''),
     placeholder = 'filter',
     width = '260px',
-    ariaLabel
+    ariaLabel,
   }: {
     value?: string;
     placeholder?: string;
@@ -59,5 +59,7 @@
     font-size: 12px;
     min-width: 0;
   }
-  .search input::placeholder { color: var(--fg-3); }
+  .search input::placeholder {
+    color: var(--fg-3);
+  }
 </style>

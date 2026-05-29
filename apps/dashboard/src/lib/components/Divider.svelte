@@ -8,7 +8,7 @@
    */
   let {
     label,
-    stamp
+    stamp,
   }: {
     label?: string;
     stamp?: string;

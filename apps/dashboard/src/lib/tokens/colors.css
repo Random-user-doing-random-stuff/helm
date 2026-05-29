@@ -14,46 +14,46 @@
   color-scheme: dark;
 
   /* ── Surfaces ────────────────────────────────────────────────── */
-  --bg:       #0B0D10;   /* page */
-  --bg-1:     #0F1217;   /* card / panel */
-  --bg-2:     #16191E;   /* raised */
-  --bg-3:     #1D2127;   /* inputs, pressed */
-  --bg-grid:  rgba(255, 255, 255, 0.02);
+  --bg: #0b0d10; /* page */
+  --bg-1: #0f1217; /* card / panel */
+  --bg-2: #16191e; /* raised */
+  --bg-3: #1d2127; /* inputs, pressed */
+  --bg-grid: rgba(255, 255, 255, 0.02);
 
   /* ── Foregrounds ─────────────────────────────────────────────── */
-  --fg:       #F1EEDC;   /* high-emphasis — chart-paper off-white */
-  --fg-1:     #C6C2B0;   /* body */
-  --fg-2:     #8A8779;   /* secondary, labels — AA-passes on --bg (4.7:1) */
-  --fg-3:     #7F7F74;   /* tertiary — bumped from #5A5A52 to clear WCAG AA */
-                          /* (#5A5A52 was ~2.6:1; #7F7F74 is ~5.0:1 on --bg) */
-  --fg-4:     #4A4A43;   /* dividers, breadcrumb separators — DECORATIVE
+  --fg: #f1eedc; /* high-emphasis — chart-paper off-white */
+  --fg-1: #c6c2b0; /* body */
+  --fg-2: #8a8779; /* secondary, labels — AA-passes on --bg (4.7:1) */
+  --fg-3: #7f7f74; /* tertiary — bumped from #5A5A52 to clear WCAG AA */
+  /* (#5A5A52 was ~2.6:1; #7F7F74 is ~5.0:1 on --bg) */
+  --fg-4: #4a4a43; /* dividers, breadcrumb separators — DECORATIVE
                             ONLY. Don't use for text users need to read. */
 
   /* ── Hairlines ───────────────────────────────────────────────── */
-  --line:     #20242A;
-  --line-2:   #2C313A;
-  --line-3:   #3A4150;
+  --line: #20242a;
+  --line-2: #2c313a;
+  --line-3: #3a4150;
 
   /* ── Brand: high-voltage lime. Never a background fill. ──────── */
-  --accent:        #D4F23F;
-  --accent-fg:     #0B0D10;
-  --accent-hover:  #E3FF55;
-  --accent-press:  #B6D328;
-  --accent-soft:   rgba(212, 242, 63, 0.08);
-  --accent-edge:   rgba(212, 242, 63, 0.35);
+  --accent: #d4f23f;
+  --accent-fg: #0b0d10;
+  --accent-hover: #e3ff55;
+  --accent-press: #b6d328;
+  --accent-soft: rgba(212, 242, 63, 0.08);
+  --accent-edge: rgba(212, 242, 63, 0.35);
 
   /* ── Semantic ────────────────────────────────────────────────── */
-  --ok:        #6CE3A8;
-  --ok-soft:   rgba(108, 227, 168, 0.08);
-  --warn:      #F2B23F;
-  --warn-soft: rgba(242, 178, 63, 0.10);
-  --crit:      #FF5945;
-  --crit-fg:   #1A0606;   /* near-black text on --crit fill */
-  --crit-soft: rgba(255, 89, 69, 0.10);
-  --info:      #6AB8FF;
-  --info-soft: rgba(106, 184, 255, 0.10);
-  --neu:       #7C7C72;
-  --neu-soft:  rgba(124, 124, 114, 0.10);
+  --ok: #6ce3a8;
+  --ok-soft: rgba(108, 227, 168, 0.08);
+  --warn: #f2b23f;
+  --warn-soft: rgba(242, 178, 63, 0.1);
+  --crit: #ff5945;
+  --crit-fg: #1a0606; /* near-black text on --crit fill */
+  --crit-soft: rgba(255, 89, 69, 0.1);
+  --info: #6ab8ff;
+  --info-soft: rgba(106, 184, 255, 0.1);
+  --neu: #7c7c72;
+  --neu-soft: rgba(124, 124, 114, 0.1);
 
   /* ─────────────────────────────────────────────────────────────
    * Legacy aliases — map old `--color-*` names to cartography vars.
@@ -61,23 +61,23 @@
    * Remove a row only after auditing all callers.
    * ───────────────────────────────────────────────────────────── */
 
-  --color-bg-base:        var(--bg);
-  --color-bg-surface:     var(--bg-1);
-  --color-bg-subtle:      var(--bg-2);
-  --color-bg-muted:       var(--bg-3);
-  --color-bg-inverse:     var(--fg);
+  --color-bg-base: var(--bg);
+  --color-bg-surface: var(--bg-1);
+  --color-bg-subtle: var(--bg-2);
+  --color-bg-muted: var(--bg-3);
+  --color-bg-inverse: var(--fg);
   --color-border-default: var(--line);
-  --color-border-strong:  var(--line-3);
-  --color-text-primary:   var(--fg);
+  --color-border-strong: var(--line-3);
+  --color-text-primary: var(--fg);
   --color-text-secondary: var(--fg-1);
-  --color-text-tertiary:  var(--fg-2);
-  --color-text-inverse:   var(--accent-fg);
+  --color-text-tertiary: var(--fg-2);
+  --color-text-inverse: var(--accent-fg);
 
   /* Brand ladder collapsed onto the single cartography accent. Hover/press
      stops map to the accent variants; mid-ladder stops fall back to
      edge/soft so things like brand-100 backgrounds in old code render
      subtly instead of jarringly. */
-  --color-brand-50:  var(--accent-soft);
+  --color-brand-50: var(--accent-soft);
   --color-brand-100: var(--accent-edge);
   --color-brand-200: var(--accent-edge);
   --color-brand-300: var(--accent);
@@ -89,26 +89,26 @@
   --color-brand-900: var(--accent-press);
   --color-brand-950: var(--accent-press);
 
-  --color-status-online:        var(--ok);
-  --color-status-online-100:    var(--ok-soft);
-  --color-status-online-bg:     var(--ok-soft);
-  --color-status-degraded:      var(--warn);
-  --color-status-degraded-100:  var(--warn-soft);
-  --color-status-degraded-bg:   var(--warn-soft);
-  --color-status-critical:      var(--crit);
-  --color-status-critical-100:  var(--crit-soft);
-  --color-status-critical-bg:   var(--crit-soft);
-  --color-status-offline:       var(--neu);
-  --color-status-offline-100:   var(--neu-soft);
-  --color-status-offline-bg:    var(--neu-soft);
-  --color-status-unknown:       var(--info);
-  --color-status-unknown-100:   var(--info-soft);
+  --color-status-online: var(--ok);
+  --color-status-online-100: var(--ok-soft);
+  --color-status-online-bg: var(--ok-soft);
+  --color-status-degraded: var(--warn);
+  --color-status-degraded-100: var(--warn-soft);
+  --color-status-degraded-bg: var(--warn-soft);
+  --color-status-critical: var(--crit);
+  --color-status-critical-100: var(--crit-soft);
+  --color-status-critical-bg: var(--crit-soft);
+  --color-status-offline: var(--neu);
+  --color-status-offline-100: var(--neu-soft);
+  --color-status-offline-bg: var(--neu-soft);
+  --color-status-unknown: var(--info);
+  --color-status-unknown-100: var(--info-soft);
 
-  --color-metric-ok:   var(--ok);
+  --color-metric-ok: var(--ok);
   --color-metric-warn: var(--warn);
   --color-metric-crit: var(--crit);
 
-  --color-brand-shadow:    rgba(212, 242, 63, 0.18);
+  --color-brand-shadow: rgba(212, 242, 63, 0.18);
   --color-critical-shadow: rgba(255, 89, 69, 0.18);
 
   /* Data-viz palette (unchanged in spirit — just retuned for cartography). */
@@ -116,10 +116,10 @@
   --color-viz-2: var(--ok);
   --color-viz-3: var(--crit);
   --color-viz-4: var(--warn);
-  --color-viz-5: #B69CFF;
+  --color-viz-5: #b69cff;
   --color-viz-6: var(--info);
-  --color-viz-7: #FF8AC2;
-  --color-viz-8: #9FE07A;
+  --color-viz-7: #ff8ac2;
+  --color-viz-8: #9fe07a;
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -130,39 +130,39 @@
  * ───────────────────────────────────────────────────────────────── */
 
 [data-accent='lime'] {
-  --accent:       #D4F23F;
-  --accent-fg:    #0B0D10;
-  --accent-hover: #E3FF55;
-  --accent-press: #B6D328;
-  --accent-soft:  rgba(212, 242, 63, 0.08);
-  --accent-edge:  rgba(212, 242, 63, 0.35);
+  --accent: #d4f23f;
+  --accent-fg: #0b0d10;
+  --accent-hover: #e3ff55;
+  --accent-press: #b6d328;
+  --accent-soft: rgba(212, 242, 63, 0.08);
+  --accent-edge: rgba(212, 242, 63, 0.35);
   --color-brand-shadow: rgba(212, 242, 63, 0.18);
 }
 [data-accent='azur'] {
-  --accent:       #6AB8FF;
-  --accent-fg:    #04111E;
-  --accent-hover: #82C7FF;
-  --accent-press: #4A9AE5;
-  --accent-soft:  rgba(106, 184, 255, 0.08);
-  --accent-edge:  rgba(106, 184, 255, 0.35);
+  --accent: #6ab8ff;
+  --accent-fg: #04111e;
+  --accent-hover: #82c7ff;
+  --accent-press: #4a9ae5;
+  --accent-soft: rgba(106, 184, 255, 0.08);
+  --accent-edge: rgba(106, 184, 255, 0.35);
   --color-brand-shadow: rgba(106, 184, 255, 0.18);
 }
 [data-accent='ambr'] {
-  --accent:       #F2B23F;
-  --accent-fg:    #1A1206;
-  --accent-hover: #FBC55E;
-  --accent-press: #D89522;
-  --accent-soft:  rgba(242, 178, 63, 0.10);
-  --accent-edge:  rgba(242, 178, 63, 0.40);
+  --accent: #f2b23f;
+  --accent-fg: #1a1206;
+  --accent-hover: #fbc55e;
+  --accent-press: #d89522;
+  --accent-soft: rgba(242, 178, 63, 0.1);
+  --accent-edge: rgba(242, 178, 63, 0.4);
   --color-brand-shadow: rgba(242, 178, 63, 0.22);
 }
 [data-accent='cor'] {
-  --accent:       #FF7A5C;
-  --accent-fg:    #1F0A06;
-  --accent-hover: #FF9277;
-  --accent-press: #E55838;
-  --accent-soft:  rgba(255, 122, 92, 0.10);
-  --accent-edge:  rgba(255, 122, 92, 0.40);
+  --accent: #ff7a5c;
+  --accent-fg: #1f0a06;
+  --accent-hover: #ff9277;
+  --accent-press: #e55838;
+  --accent-soft: rgba(255, 122, 92, 0.1);
+  --accent-edge: rgba(255, 122, 92, 0.4);
   --color-brand-shadow: rgba(255, 122, 92, 0.22);
 }
 
@@ -170,40 +170,40 @@
    lime is darkened (cream + bright lime → mush); the other three darken
    one stop too. */
 [data-theme='light'][data-accent='lime'] {
-  --accent:       #5C7E0F;
-  --accent-fg:    #F1EEDC;
-  --accent-hover: #6F9714;
-  --accent-press: #4B690B;
-  --accent-soft:  rgba(92, 126, 15, 0.10);
-  --accent-edge:  rgba(92, 126, 15, 0.35);
-  --color-brand-shadow: rgba(92, 126, 15, 0.20);
+  --accent: #5c7e0f;
+  --accent-fg: #f1eedc;
+  --accent-hover: #6f9714;
+  --accent-press: #4b690b;
+  --accent-soft: rgba(92, 126, 15, 0.1);
+  --accent-edge: rgba(92, 126, 15, 0.35);
+  --color-brand-shadow: rgba(92, 126, 15, 0.2);
 }
 [data-theme='light'][data-accent='azur'] {
-  --accent:       #1F5FB8;
-  --accent-fg:    #F1EEDC;
-  --accent-hover: #2B6FC9;
-  --accent-press: #18509A;
-  --accent-soft:  rgba(31, 95, 184, 0.10);
-  --accent-edge:  rgba(31, 95, 184, 0.35);
-  --color-brand-shadow: rgba(31, 95, 184, 0.20);
+  --accent: #1f5fb8;
+  --accent-fg: #f1eedc;
+  --accent-hover: #2b6fc9;
+  --accent-press: #18509a;
+  --accent-soft: rgba(31, 95, 184, 0.1);
+  --accent-edge: rgba(31, 95, 184, 0.35);
+  --color-brand-shadow: rgba(31, 95, 184, 0.2);
 }
 [data-theme='light'][data-accent='ambr'] {
-  --accent:       #A66B00;
-  --accent-fg:    #F1EEDC;
-  --accent-hover: #B97C10;
+  --accent: #a66b00;
+  --accent-fg: #f1eedc;
+  --accent-hover: #b97c10;
   --accent-press: #875700;
-  --accent-soft:  rgba(166, 107, 0, 0.10);
-  --accent-edge:  rgba(166, 107, 0, 0.35);
-  --color-brand-shadow: rgba(166, 107, 0, 0.20);
+  --accent-soft: rgba(166, 107, 0, 0.1);
+  --accent-edge: rgba(166, 107, 0, 0.35);
+  --color-brand-shadow: rgba(166, 107, 0, 0.2);
 }
 [data-theme='light'][data-accent='cor'] {
-  --accent:       #C8341E;
-  --accent-fg:    #F1EEDC;
-  --accent-hover: #D74B36;
-  --accent-press: #A82716;
-  --accent-soft:  rgba(200, 52, 30, 0.10);
-  --accent-edge:  rgba(200, 52, 30, 0.35);
-  --color-brand-shadow: rgba(200, 52, 30, 0.20);
+  --accent: #c8341e;
+  --accent-fg: #f1eedc;
+  --accent-hover: #d74b36;
+  --accent-press: #a82716;
+  --accent-soft: rgba(200, 52, 30, 0.1);
+  --accent-edge: rgba(200, 52, 30, 0.35);
+  --color-brand-shadow: rgba(200, 52, 30, 0.2);
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -214,43 +214,43 @@
 [data-theme='light'] {
   color-scheme: light;
 
-  --bg:       #F1EEDC;
-  --bg-1:     #ECE9D5;
-  --bg-2:     #E3DFC8;
-  --bg-3:     #D9D4BB;
-  --bg-grid:  rgba(0, 0, 0, 0.04);
+  --bg: #f1eedc;
+  --bg-1: #ece9d5;
+  --bg-2: #e3dfc8;
+  --bg-3: #d9d4bb;
+  --bg-grid: rgba(0, 0, 0, 0.04);
 
-  --fg:       #14171C;
-  --fg-1:     #2B2E36;
-  --fg-2:     #5B5E63;   /* AA-passes on chart-paper bg (5.5:1) */
-  --fg-3:     #5F6259;   /* darkened from #7E7F7A so AA passes (~5.0:1) */
-  --fg-4:     #8E8A7C;   /* decorative only — dividers, separators */
+  --fg: #14171c;
+  --fg-1: #2b2e36;
+  --fg-2: #5b5e63; /* AA-passes on chart-paper bg (5.5:1) */
+  --fg-3: #5f6259; /* darkened from #7E7F7A so AA passes (~5.0:1) */
+  --fg-4: #8e8a7c; /* decorative only — dividers, separators */
 
-  --line:     #C9C4AB;
-  --line-2:   #B0AB92;
-  --line-3:   #8E8975;
+  --line: #c9c4ab;
+  --line-2: #b0ab92;
+  --line-3: #8e8975;
 
-  --accent:        #5C7E0F;
-  --accent-fg:     #F1EEDC;
-  --accent-hover:  #6F9714;
-  --accent-press:  #4B690B;
-  --accent-soft:   rgba(92, 126, 15, 0.10);
-  --accent-edge:   rgba(92, 126, 15, 0.35);
+  --accent: #5c7e0f;
+  --accent-fg: #f1eedc;
+  --accent-hover: #6f9714;
+  --accent-press: #4b690b;
+  --accent-soft: rgba(92, 126, 15, 0.1);
+  --accent-edge: rgba(92, 126, 15, 0.35);
 
-  --ok:        #1F8554;
-  --ok-soft:   rgba(31, 133, 84, 0.10);
-  --warn:      #B47B00;
+  --ok: #1f8554;
+  --ok-soft: rgba(31, 133, 84, 0.1);
+  --warn: #b47b00;
   --warn-soft: rgba(180, 123, 0, 0.12);
-  --crit:      #C8341E;
-  --crit-fg:   #F1EEDC;   /* off-white text on the darker chart-paper crit fill */
-  --crit-soft: rgba(200, 52, 30, 0.10);
-  --info:      #2C6EBD;
-  --info-soft: rgba(44, 110, 189, 0.10);
-  --neu:       #65655B;
-  --neu-soft:  rgba(101, 101, 91, 0.10);
+  --crit: #c8341e;
+  --crit-fg: #f1eedc; /* off-white text on the darker chart-paper crit fill */
+  --crit-soft: rgba(200, 52, 30, 0.1);
+  --info: #2c6ebd;
+  --info-soft: rgba(44, 110, 189, 0.1);
+  --neu: #65655b;
+  --neu-soft: rgba(101, 101, 91, 0.1);
 
-  --color-brand-shadow:    rgba(92, 126, 15, 0.20);
-  --color-critical-shadow: rgba(200, 52, 30, 0.20);
+  --color-brand-shadow: rgba(92, 126, 15, 0.2);
+  --color-critical-shadow: rgba(200, 52, 30, 0.2);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -264,41 +264,41 @@
   [data-theme='system'] {
     color-scheme: light;
 
-    --bg:       #F1EEDC;
-    --bg-1:     #ECE9D5;
-    --bg-2:     #E3DFC8;
-    --bg-3:     #D9D4BB;
-    --bg-grid:  rgba(0, 0, 0, 0.04);
+    --bg: #f1eedc;
+    --bg-1: #ece9d5;
+    --bg-2: #e3dfc8;
+    --bg-3: #d9d4bb;
+    --bg-grid: rgba(0, 0, 0, 0.04);
 
-    --fg:       #14171C;
-    --fg-1:     #2B2E36;
-    --fg-2:     #5B5E63;
-    --fg-3:     #7E7F7A;
-    --fg-4:     #A6A59A;
+    --fg: #14171c;
+    --fg-1: #2b2e36;
+    --fg-2: #5b5e63;
+    --fg-3: #7e7f7a;
+    --fg-4: #a6a59a;
 
-    --line:     #C9C4AB;
-    --line-2:   #B0AB92;
-    --line-3:   #8E8975;
+    --line: #c9c4ab;
+    --line-2: #b0ab92;
+    --line-3: #8e8975;
 
-    --accent:        #5C7E0F;
-    --accent-fg:     #F1EEDC;
-    --accent-hover:  #6F9714;
-    --accent-press:  #4B690B;
-    --accent-soft:   rgba(92, 126, 15, 0.10);
-    --accent-edge:   rgba(92, 126, 15, 0.35);
+    --accent: #5c7e0f;
+    --accent-fg: #f1eedc;
+    --accent-hover: #6f9714;
+    --accent-press: #4b690b;
+    --accent-soft: rgba(92, 126, 15, 0.1);
+    --accent-edge: rgba(92, 126, 15, 0.35);
 
-    --ok:        #1F8554;
-    --ok-soft:   rgba(31, 133, 84, 0.10);
-    --warn:      #B47B00;
+    --ok: #1f8554;
+    --ok-soft: rgba(31, 133, 84, 0.1);
+    --warn: #b47b00;
     --warn-soft: rgba(180, 123, 0, 0.12);
-    --crit:      #C8341E;
-    --crit-soft: rgba(200, 52, 30, 0.10);
-    --info:      #2C6EBD;
-    --info-soft: rgba(44, 110, 189, 0.10);
-    --neu:       #65655B;
-    --neu-soft:  rgba(101, 101, 91, 0.10);
+    --crit: #c8341e;
+    --crit-soft: rgba(200, 52, 30, 0.1);
+    --info: #2c6ebd;
+    --info-soft: rgba(44, 110, 189, 0.1);
+    --neu: #65655b;
+    --neu-soft: rgba(101, 101, 91, 0.1);
 
-    --color-brand-shadow:    rgba(92, 126, 15, 0.20);
-    --color-critical-shadow: rgba(200, 52, 30, 0.20);
+    --color-brand-shadow: rgba(92, 126, 15, 0.2);
+    --color-critical-shadow: rgba(200, 52, 30, 0.2);
   }
 }

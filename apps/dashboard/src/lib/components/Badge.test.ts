@@ -16,30 +16,29 @@ describe('<Badge>', () => {
       ['success', 'ok'],
       ['danger', 'crit'],
       ['neutral', 'neu'],
-      ['brand', 'accent']
+      ['brand', 'accent'],
     ];
     for (const [legacy, canonical] of cases) {
       const { container } = render(Badge, {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        props: { tone: legacy as any, children: child('x') }
+        props: { tone: legacy as any, children: child('x') },
       });
-      expect(container.querySelector('.badge')).toHaveAttribute(
-        'data-tone',
-        canonical
-      );
+      expect(container.querySelector('.badge')).toHaveAttribute('data-tone', canonical);
     }
   });
 
   it('accepts the cartography tones directly', () => {
     for (const tone of ['ok', 'warn', 'crit', 'info', 'neu', 'accent'] as const) {
-      const { container } = render(Badge, { props: { tone, children: child('x') } });
+      const { container } = render(Badge, {
+        props: { tone, children: child('x') },
+      });
       expect(container.querySelector('.badge')).toHaveAttribute('data-tone', tone);
     }
   });
 
   it('exposes size + mono via data attributes', () => {
     const { container } = render(Badge, {
-      props: { size: 'sm', mono: false, children: child('x') }
+      props: { size: 'sm', mono: false, children: child('x') },
     });
     const el = container.querySelector('.badge')!;
     expect(el).toHaveAttribute('data-size', 'sm');
@@ -55,7 +54,9 @@ describe('<Badge>', () => {
   });
 
   it('renders a leading dot when dot=true', () => {
-    const { container } = render(Badge, { props: { dot: true, children: child('x') } });
+    const { container } = render(Badge, {
+      props: { dot: true, children: child('x') },
+    });
     expect(container.querySelector('.badge .dot')).toBeInTheDocument();
   });
 });

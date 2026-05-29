@@ -59,20 +59,32 @@
   type Verb = 'EXEC' | 'AUTH' | 'DISP' | 'ROT' | 'MUT' | 'ALERT' | 'VIEW';
   function verbOf(action: string): Verb {
     const a = action.toLowerCase();
-    if (a.startsWith('login') || a.startsWith('logout') || a.includes('auth') || a.includes('totp')) return 'AUTH';
+    if (a.startsWith('login') || a.startsWith('logout') || a.includes('auth') || a.includes('totp'))
+      return 'AUTH';
     if (a.startsWith('command_issued') || a.startsWith('exec')) return 'DISP';
     if (a.startsWith('command_acked') || a.startsWith('command_failed')) return 'EXEC';
     if (a.startsWith('cert_') || a.includes('rotate')) return 'ROT';
     if (a.startsWith('alert_')) return 'ALERT';
-    if (a.startsWith('create') || a.startsWith('update') || a.startsWith('delete') || a.includes('enable') || a.includes('disable')) return 'MUT';
+    if (
+      a.startsWith('create') ||
+      a.startsWith('update') ||
+      a.startsWith('delete') ||
+      a.includes('enable') ||
+      a.includes('disable')
+    )
+      return 'MUT';
     return 'VIEW';
   }
   function verbColor(v: Verb): string {
-    return v === 'EXEC' || v === 'DISP' ? 'var(--accent)'
-      :  v === 'AUTH' || v === 'ROT'    ? 'var(--info)'
-      :  v === 'MUT'                    ? 'var(--warn)'
-      :  v === 'ALERT'                  ? 'var(--crit)'
-      :                                    'var(--fg-3)';
+    return v === 'EXEC' || v === 'DISP'
+      ? 'var(--accent)'
+      : v === 'AUTH' || v === 'ROT'
+        ? 'var(--info)'
+        : v === 'MUT'
+          ? 'var(--warn)'
+          : v === 'ALERT'
+            ? 'var(--crit)'
+            : 'var(--fg-3)';
   }
 
   // Counts for the vitals row.
@@ -95,7 +107,8 @@
       if (tab === 'mut' && !(v === 'EXEC' || v === 'MUT' || v === 'DISP')) return false;
       if (tab === 'auth' && v !== 'AUTH') return false;
       if (q) {
-        const hay = `${e.action} ${e.target_type ?? ''} ${e.target_id ?? ''} ${e.actor_user_id ?? ''}`.toLowerCase();
+        const hay =
+          `${e.action} ${e.target_type ?? ''} ${e.target_id ?? ''} ${e.actor_user_id ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -148,13 +161,27 @@
 <!-- ── [03.A] Vitals ─────────────────────────────────────────────── -->
 <Divider
   stamp="[03.A]"
-  label={entries.length === 0 ? 'APPEND-ONLY · AWAITING…' : `APPEND-ONLY · LATEST N=${entries.length}`}
+  label={entries.length === 0
+    ? 'APPEND-ONLY · AWAITING…'
+    : `APPEND-ONLY · LATEST N=${entries.length}`}
 />
 <div class="vitals stagger">
-  <Vital label="ENTRIES"  value={entries.length} sub="last 24h"  tone="ok"   index="01" />
-  <Vital label="DISTINCT" value={stats.distinct} sub="actors"    tone="ok"   index="02" />
-  <Vital label="MUTATING" value={stats.mutating} sub="EXEC/MUT"  tone={stats.mutating ? 'warn' : 'ok'} index="03" />
-  <Vital label="ALERTS"   value={stats.alerts}   sub="raised"    tone={stats.alerts ? 'crit' : 'ok'}  index="04" />
+  <Vital label="ENTRIES" value={entries.length} sub="last 24h" tone="ok" index="01" />
+  <Vital label="DISTINCT" value={stats.distinct} sub="actors" tone="ok" index="02" />
+  <Vital
+    label="MUTATING"
+    value={stats.mutating}
+    sub="EXEC/MUT"
+    tone={stats.mutating ? 'warn' : 'ok'}
+    index="03"
+  />
+  <Vital
+    label="ALERTS"
+    value={stats.alerts}
+    sub="raised"
+    tone={stats.alerts ? 'crit' : 'ok'}
+    index="04"
+  />
 </div>
 
 <!-- ── Toolbar ─────────────────────────────────────────────────── -->
@@ -164,9 +191,9 @@
     bind:value={tab as string}
     ariaLabel="Audit category filter"
     options={[
-      { value: 'all',  label: 'ALL' },
-      { value: 'mut',  label: 'ACTIONS' },
-      { value: 'auth', label: 'AUTH' }
+      { value: 'all', label: 'ALL' },
+      { value: 'mut', label: 'ACTIONS' },
+      { value: 'auth', label: 'AUTH' },
     ]}
   />
   <span class="grow"></span>
@@ -232,12 +259,15 @@
       {@const v = verbOf(e.action)}
       {@const isLast = i === filtered.length - 1}
       <div class="row mono" role="row" aria-rowindex={i + 2} data-last={isLast}>
-        <span class="td-time"   role="gridcell" aria-colindex={1}>{fmtTime(e.created_at)}</span>
-        <span class="td-actor"  role="gridcell" aria-colindex={2}>{e.actor_user_id?.slice(0, 8) ?? 'system'}</span>
-        <span class="td-verb"   role="gridcell" aria-colindex={3} style:color={verbColor(v)}>{v}</span>
+        <span class="td-time" role="gridcell" aria-colindex={1}>{fmtTime(e.created_at)}</span>
+        <span class="td-actor" role="gridcell" aria-colindex={2}
+          >{e.actor_user_id?.slice(0, 8) ?? 'system'}</span
+        >
+        <span class="td-verb" role="gridcell" aria-colindex={3} style:color={verbColor(v)}>{v}</span
+        >
         <span class="td-target" role="gridcell" aria-colindex={4}>{targetCell(e)}</span>
-        <span class="td-op"     role="gridcell" aria-colindex={5}>{opCell(e)}</span>
-        <span class="td-r"      role="gridcell" aria-colindex={6}>ok</span>
+        <span class="td-op" role="gridcell" aria-colindex={5}>{opCell(e)}</span>
+        <span class="td-r" role="gridcell" aria-colindex={6}>ok</span>
       </div>
     {/each}
   </div>
@@ -267,7 +297,9 @@
     margin: var(--s-5) 0;
     flex-wrap: wrap;
   }
-  .grow { flex: 1; }
+  .grow {
+    flex: 1;
+  }
 
   /* .seg + .search moved to <Segmented> + <SearchInput> DS components. */
 
@@ -292,7 +324,9 @@
     text-transform: uppercase;
     letter-spacing: var(--tr-wider);
   }
-  .th-r { text-align: right; }
+  .th-r {
+    text-align: right;
+  }
 
   .row {
     display: grid;
@@ -302,13 +336,32 @@
     align-items: center;
     border-bottom: 1px solid var(--line);
   }
-  .row[data-last='true'] { border-bottom: none; }
-  .td-time   { color: var(--fg-3); }
-  .td-actor  { color: var(--fg-1); }
-  .td-verb   { font-weight: var(--weight-medium); letter-spacing: var(--tr-wide); }
-  .td-target { color: var(--fg); }
-  .td-op     { color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .td-r      { text-align: right; color: var(--ok); }
+  .row[data-last='true'] {
+    border-bottom: none;
+  }
+  .td-time {
+    color: var(--fg-3);
+  }
+  .td-actor {
+    color: var(--fg-1);
+  }
+  .td-verb {
+    font-weight: var(--weight-medium);
+    letter-spacing: var(--tr-wide);
+  }
+  .td-target {
+    color: var(--fg);
+  }
+  .td-op {
+    color: var(--fg-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-r {
+    text-align: right;
+    color: var(--ok);
+  }
 
   .loadmore {
     display: flex;

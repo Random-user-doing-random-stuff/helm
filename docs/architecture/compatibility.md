@@ -2,11 +2,11 @@
 
 Agents and the server are versioned independently. The server **must** accept agents up to N-2 minor versions back.
 
-| Server version | Accepts agent versions | Notes |
-| --- | --- | --- |
-| 0.1.x | 0.1.x | initial |
-| 0.2.x | 0.1.x, 0.2.x | |
-| 0.3.x | 0.1.x, 0.2.x, 0.3.x | drop 0.1.x in 0.4.x |
+| Server version | Accepts agent versions | Notes               |
+| -------------- | ---------------------- | ------------------- |
+| 0.1.x          | 0.1.x                  | initial             |
+| 0.2.x          | 0.1.x, 0.2.x           |                     |
+| 0.3.x          | 0.1.x, 0.2.x, 0.3.x    | drop 0.1.x in 0.4.x |
 
 ## Protocol versioning rules
 

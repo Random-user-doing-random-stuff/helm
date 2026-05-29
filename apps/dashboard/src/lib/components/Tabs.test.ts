@@ -4,13 +4,13 @@ import { createRawSnippet } from 'svelte';
 import Tabs from './Tabs.svelte';
 
 const panel = createRawSnippet((id: () => string) => ({
-  render: () => `<div>panel for ${id()}</div>`
+  render: () => `<div>panel for ${id()}</div>`,
 }));
 
 const tabs = [
   { id: 'a', label: 'Alpha' },
   { id: 'b', label: 'Bravo' },
-  { id: 'c', label: 'Charlie' }
+  { id: 'c', label: 'Charlie' },
 ];
 
 describe('<Tabs>', () => {
@@ -28,7 +28,9 @@ describe('<Tabs>', () => {
   });
 
   it('honors an initial active prop', () => {
-    const { getAllByRole } = render(Tabs, { props: { tabs, active: 'b', panel } });
+    const { getAllByRole } = render(Tabs, {
+      props: { tabs, active: 'b', panel },
+    });
     const [a, b] = getAllByRole('tab');
     expect(a).toHaveAttribute('aria-selected', 'false');
     expect(b).toHaveAttribute('aria-selected', 'true');

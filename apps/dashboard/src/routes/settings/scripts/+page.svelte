@@ -33,7 +33,7 @@
   const INTERPRETERS = [
     { value: '/bin/sh', label: '/bin/sh (POSIX)' },
     { value: '/bin/bash', label: '/bin/bash' },
-    { value: '/usr/bin/python3', label: '/usr/bin/python3' }
+    { value: '/usr/bin/python3', label: '/usr/bin/python3' },
   ];
 
   function emptyScript(): ScriptInput {
@@ -42,7 +42,7 @@
       description: '',
       content: '',
       interpreter: '/bin/sh',
-      timeout_seconds: 60
+      timeout_seconds: 60,
     };
   }
 
@@ -78,7 +78,7 @@
       description: s.description ?? '',
       content: s.content,
       interpreter: s.interpreter,
-      timeout_seconds: s.timeout_seconds
+      timeout_seconds: s.timeout_seconds,
     };
     editorOpen = true;
   }
@@ -88,14 +88,15 @@
     if (!v.name.trim()) errs.name = 'Required';
     if (!v.content.trim()) errs.content = 'Script body is required';
     if (v.content.length > 64 * 1024) errs.content = 'Exceeds 64 KiB';
-    if (v.timeout_seconds < 1 || v.timeout_seconds > 3600) errs.timeout_seconds = 'Between 1 and 3600';
+    if (v.timeout_seconds < 1 || v.timeout_seconds > 3600)
+      errs.timeout_seconds = 'Between 1 and 3600';
     return errs;
   }
 
   async function submit(v: ScriptInput) {
     const payload: ScriptInput = {
       ...v,
-      description: v.description?.trim() ? v.description : null
+      description: v.description?.trim() ? v.description : null,
     };
     try {
       if (editing) {
@@ -136,8 +137,8 @@
     <p class="muted">
       Pre-approved scripts shipped to agents via the <code class="mono">run_script</code> command.
       The agent matches <code class="mono">script_hash</code> against
-      <code class="mono">/etc/fleet/scripts/</code> at execution time, so editing here doesn't
-      bypass the on-device allow-list.
+      <code class="mono">/etc/fleet/scripts/</code> at execution time, so editing here doesn't bypass
+      the on-device allow-list.
     </p>
   </div>
   <Button onclick={openCreate}>
@@ -181,7 +182,9 @@
               {#if archived}<Badge tone="neutral">archived</Badge>{/if}
             </div>
             {#if s.description}<p class="desc muted">{s.description}</p>{/if}
-            <p class="hash mono muted">sha256:{s.content_hash.slice(0, 16)}…{s.content_hash.slice(-8)}</p>
+            <p class="hash mono muted">
+              sha256:{s.content_hash.slice(0, 16)}…{s.content_hash.slice(-8)}
+            </p>
           </div>
           <div class="actions">
             <Button variant="ghost" size="sm" disabled={archived} onclick={() => openEdit(s)}>
@@ -213,18 +216,33 @@
           </FormField>
           <div class="form-full">
             <FormField label="Description" hint="Optional — shown in the list">
-              <Input bind:value={formValues.description as string} placeholder="Rotates /var/log/*.log older than 7 days" />
+              <Input
+                bind:value={formValues.description as string}
+                placeholder="Rotates /var/log/*.log older than 7 days"
+              />
             </FormField>
           </div>
-          <FormField label="Timeout (seconds)" hint="1–3600. The agent kills the process at this point." error={errors.timeout_seconds}>
+          <FormField
+            label="Timeout (seconds)"
+            hint="1–3600. The agent kills the process at this point."
+            error={errors.timeout_seconds}
+          >
             <Input
-              bind:value={() => String(formValues.timeout_seconds), (v) => (formValues.timeout_seconds = parseInt(v, 10))}
+              bind:value={
+                () => String(formValues.timeout_seconds),
+                (v) => (formValues.timeout_seconds = parseInt(v, 10))
+              }
               type="number"
               invalid={!!errors.timeout_seconds}
             />
           </FormField>
           <div class="form-full">
-            <FormField label="Script body" required hint="Plain text. Max 64 KiB. Shebang is implicit from interpreter." error={errors.content}>
+            <FormField
+              label="Script body"
+              required
+              hint="Plain text. Max 64 KiB. Shebang is implicit from interpreter."
+              error={errors.content}
+            >
               <textarea
                 class="code"
                 bind:value={formValues.content}
@@ -260,36 +278,78 @@
     gap: var(--space-4);
     margin-bottom: var(--space-4);
   }
-  .back { color: var(--color-text-secondary); font-size: var(--text-sm); text-decoration: none; }
-  .back:hover { color: var(--color-text-primary); }
-  h1 { margin: var(--space-1) 0 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); }
-  .muted { color: var(--color-text-tertiary); font-size: var(--text-sm); margin: var(--space-2) 0 0; max-width: 700px; }
-  .toolbar { margin-bottom: var(--space-3); display: flex; justify-content: flex-end; }
-  .rows { display: flex; flex-direction: column; gap: var(--space-3); }
+  .back {
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    text-decoration: none;
+  }
+  .back:hover {
+    color: var(--color-text-primary);
+  }
+  h1 {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+  }
+  .muted {
+    color: var(--color-text-tertiary);
+    font-size: var(--text-sm);
+    margin: var(--space-2) 0 0;
+    max-width: 700px;
+  }
+  .toolbar {
+    margin-bottom: var(--space-3);
+    display: flex;
+    justify-content: flex-end;
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
   .row {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     gap: var(--space-4);
   }
-  .row[data-archived='true'] { opacity: 0.65; }
-  .info { min-width: 0; flex: 1; }
+  .row[data-archived='true'] {
+    opacity: 0.65;
+  }
+  .info {
+    min-width: 0;
+    flex: 1;
+  }
   .info-line {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     flex-wrap: wrap;
   }
-  .info-line strong { color: var(--color-text-primary); }
-  .desc { margin: var(--space-1) 0 0; font-size: var(--text-sm); }
-  .hash { margin: var(--space-1) 0 0; font-size: var(--text-xs); }
-  .actions { display: flex; gap: var(--space-2); flex-shrink: 0; }
+  .info-line strong {
+    color: var(--color-text-primary);
+  }
+  .desc {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+  }
+  .hash {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-xs);
+  }
+  .actions {
+    display: flex;
+    gap: var(--space-2);
+    flex-shrink: 0;
+  }
   .form-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-3) var(--space-4);
   }
-  .form-full { grid-column: 1 / -1; }
+  .form-full {
+    grid-column: 1 / -1;
+  }
   .form-footer {
     display: flex;
     justify-content: flex-end;

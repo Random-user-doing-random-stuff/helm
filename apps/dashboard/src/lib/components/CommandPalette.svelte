@@ -6,7 +6,15 @@
   import Kbd from './Kbd.svelte';
   import StatusDot from './StatusDot.svelte';
   import { fleet } from '$lib/stores/fleet.svelte';
-  import { Search, LayoutGrid, Siren, ScrollText, Compass, Settings2, Server } from '@lucide/svelte';
+  import {
+    Search,
+    LayoutGrid,
+    Siren,
+    ScrollText,
+    Compass,
+    Settings2,
+    Server,
+  } from '@lucide/svelte';
 
   /**
    * ⌘K palette. Opens via the global keybind (wired in +layout.svelte)
@@ -19,20 +27,18 @@
    * routes to `/devices/[id]`. Escape closes; ↑↓ navigates the highlight,
    * Enter activates.
    */
-  let {
-    open = $bindable(false)
-  }: { open?: boolean } = $props();
+  let { open = $bindable(false) }: { open?: boolean } = $props();
 
   let q = $state('');
   let highlighted = $state(0);
   let inputEl = $state<HTMLInputElement | undefined>(undefined);
 
   const ACTIONS = [
-    { id: 'fleet',    href: '/',            icon: LayoutGrid, label: 'Go to fleet' },
-    { id: 'alerts',   href: '/alerts',      icon: Siren,      label: 'Go to alerts' },
-    { id: 'audit',    href: '/audit',       icon: ScrollText, label: 'Go to audit' },
-    { id: 'system',   href: '/dev/gallery', icon: Compass,    label: 'Go to design system' },
-    { id: 'settings', href: '/settings',    icon: Settings2,  label: 'Go to settings' }
+    { id: 'fleet', href: '/', icon: LayoutGrid, label: 'Go to fleet' },
+    { id: 'alerts', href: '/alerts', icon: Siren, label: 'Go to alerts' },
+    { id: 'audit', href: '/audit', icon: ScrollText, label: 'Go to audit' },
+    { id: 'system', href: '/dev/gallery', icon: Compass, label: 'Go to design system' },
+    { id: 'settings', href: '/settings', icon: Settings2, label: 'Go to settings' },
   ];
 
   // Re-filter as the query changes. Cap nodes at 6 so the palette stays
@@ -61,7 +67,9 @@
     }
   });
 
-  function close() { open = false; }
+  function close() {
+    open = false;
+  }
 
   function pickRow(i: number) {
     if (i < actions.length) {
@@ -76,7 +84,11 @@
 
   function onKey(e: KeyboardEvent) {
     if (!open) return;
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       highlighted = Math.min(totalRows - 1, highlighted + 1);
@@ -96,7 +108,13 @@
 
   // Status mapping for the node row trailing indicator.
   function dotStatus(s: string): 'online' | 'degraded' | 'critical' | 'unknown' {
-    return s === 'ok' ? 'online' : s === 'warn' ? 'degraded' : s === 'crit' ? 'critical' : 'unknown';
+    return s === 'ok'
+      ? 'online'
+      : s === 'warn'
+        ? 'degraded'
+        : s === 'crit'
+          ? 'critical'
+          : 'unknown';
   }
 </script>
 
@@ -221,7 +239,9 @@
     font-size: 15px;
     min-width: 0;
   }
-  .search input::placeholder { color: var(--fg-3); }
+  .search input::placeholder {
+    color: var(--fg-3);
+  }
 
   /* Results */
   .results {
@@ -229,8 +249,12 @@
     overflow: auto;
     padding: var(--s-3);
   }
-  .group + .group { margin-top: var(--s-3); }
-  .group-head { padding: var(--s-3) var(--s-4) var(--s-2); }
+  .group + .group {
+    margin-top: var(--s-3);
+  }
+  .group-head {
+    padding: var(--s-3) var(--s-4) var(--s-2);
+  }
   .row {
     display: flex;
     align-items: center;
@@ -245,14 +269,24 @@
     color: var(--fg);
     font-family: var(--f-sans);
     font-size: var(--t-base);
-    transition: background var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out);
   }
   .row[data-highlighted='true'] {
     background: var(--bg-2);
     border-color: var(--line-2);
   }
-  .row-label { flex: 1; display: flex; align-items: center; min-width: 0; }
-  .row-meta { font-size: 11px; color: var(--fg-3); }
+  .row-label {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .row-meta {
+    font-size: 11px;
+    color: var(--fg-3);
+  }
 
   .empty {
     padding: var(--s-9) var(--s-6);
@@ -262,7 +296,10 @@
     flex-direction: column;
     gap: var(--s-3);
   }
-  .empty .sub { font-size: 12px; color: var(--fg-2); }
+  .empty .sub {
+    font-size: 12px;
+    color: var(--fg-2);
+  }
 
   /* Footer */
   .foot {
@@ -277,6 +314,12 @@
     letter-spacing: var(--tr-wide);
     text-transform: uppercase;
   }
-  .footer-item { display: inline-flex; align-items: center; gap: 4px; }
-  .footer-grow { flex: 1; }
+  .footer-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .footer-grow {
+    flex: 1;
+  }
 </style>

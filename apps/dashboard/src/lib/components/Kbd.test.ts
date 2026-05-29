@@ -12,7 +12,9 @@ describe('<Kbd>', () => {
   });
 
   it('inserts a + separator between keys', () => {
-    const { container } = render(Kbd, { props: { keys: ['Ctrl', 'Shift', 'P'] } });
+    const { container } = render(Kbd, {
+      props: { keys: ['Ctrl', 'Shift', 'P'] },
+    });
     expect(container.querySelectorAll('.plus')).toHaveLength(2);
   });
 

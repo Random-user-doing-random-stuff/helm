@@ -30,7 +30,7 @@ describe('<FileUpload>', () => {
 
   it('rejects oversized files with an inline error', async () => {
     const { container, findByRole } = render(FileUpload, {
-      props: { maxSizeBytes: 50 }
+      props: { maxSizeBytes: 50 },
     });
     const input = container.querySelector('input[type=file]') as HTMLInputElement;
     setFiles(input, [fakeFile('big.bin', 100)]);

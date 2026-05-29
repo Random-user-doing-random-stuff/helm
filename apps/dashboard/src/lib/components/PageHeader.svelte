@@ -14,7 +14,7 @@
     title,
     description,
     eyebrow,
-    actions
+    actions,
   }: {
     title: string;
     description?: string;
@@ -47,7 +47,10 @@
     padding-bottom: var(--s-5);
     border-bottom: 1px solid var(--line);
   }
-  .ph-text { min-width: 0; max-width: 720px; }
+  .ph-text {
+    min-width: 0;
+    max-width: 720px;
+  }
   .ph-eyebrow {
     color: var(--fg-3);
     margin-bottom: var(--s-3);

@@ -17,7 +17,7 @@
     unit,
     tone,
     hist,
-    windowLabel
+    windowLabel,
   }: {
     label: string;
     value: number | null;
@@ -28,9 +28,7 @@
   } = $props();
 
   const color = $derived(
-    tone === 'ok' ? 'var(--ok)' :
-    tone === 'warn' ? 'var(--warn)' :
-                      'var(--crit)'
+    tone === 'ok' ? 'var(--ok)' : tone === 'warn' ? 'var(--warn)' : 'var(--crit)',
   );
 </script>
 
@@ -38,7 +36,9 @@
   <div class="bigm-head">
     <span class="lbl">{label}</span>
     <span class="bigm-value mono" style:color={value == null ? 'var(--fg-3)' : color}>
-      {value == null ? '—' : Math.round(value)}{#if value != null}<span class="bigm-unit">{unit}</span>{/if}
+      {value == null ? '—' : Math.round(value)}{#if value != null}<span class="bigm-unit"
+          >{unit}</span
+        >{/if}
     </span>
   </div>
   <div class="bigm-spark">
@@ -62,7 +62,9 @@
     flex-direction: column;
     gap: 10px;
   }
-  .bigm:last-child { border-right: none; }
+  .bigm:last-child {
+    border-right: none;
+  }
   .bigm-head {
     display: flex;
     align-items: baseline;
@@ -79,7 +81,9 @@
     color: var(--fg-3);
     margin-left: 2px;
   }
-  .bigm-spark { height: 40px; }
+  .bigm-spark {
+    height: 40px;
+  }
   .bigm-foot {
     display: flex;
     justify-content: space-between;

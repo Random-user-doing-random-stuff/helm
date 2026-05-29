@@ -6,7 +6,7 @@
   let {
     tabs,
     active = $bindable<string>(),
-    panel
+    panel,
   }: {
     tabs: Tab[];
     active?: string;
@@ -80,7 +80,9 @@
       color var(--d-fast) var(--ease-out),
       border-color var(--d-fast) var(--ease-out);
   }
-  .tab:hover { color: var(--fg); }
+  .tab:hover {
+    color: var(--fg);
+  }
   .tab[aria-selected='true'] {
     color: var(--fg);
     border-bottom-color: var(--accent);

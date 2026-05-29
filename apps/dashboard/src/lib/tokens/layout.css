@@ -3,10 +3,10 @@
 
 :root {
   /* ── Chrome (cartography shell) ──────────────────────────────── */
-  --rail-w:       56px;   /* narrow vertical nav */
-  --mission-h:    26px;   /* pixel-cell status strip across the top */
-  --topbar-h:     76px;   /* title + crumbs + actions */
-  --statusbar-h:  22px;   /* terminal-style footer */
+  --rail-w: 56px; /* narrow vertical nav */
+  --mission-h: 26px; /* pixel-cell status strip across the top */
+  --topbar-h: 76px; /* title + crumbs + actions */
+  --statusbar-h: 22px; /* terminal-style footer */
 
   /* ── Icon size scale — matches sm/md/lg control heights. ──── */
   --icon-xs: 12px;
@@ -16,20 +16,20 @@
   --icon-xl: 22px;
 
   /* ── Breakpoints (also exposed as CSS vars). ─────────────── */
-  --bp-sm:  640px;
-  --bp-md:  768px;
-  --bp-lg:  1024px;
-  --bp-xl:  1280px;
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
   --bp-2xl: 1536px;
 
   /* ── Density: data-density on <body> flips these. ────────── */
-  --row-height:    32px;
+  --row-height: 32px;
   --row-padding-y: var(--s-4);
   --row-padding-x: var(--s-5);
 }
 
 [data-density='compact'] {
-  --row-height:    26px;
+  --row-height: 26px;
   --row-padding-y: var(--s-3);
   --row-padding-x: var(--s-4);
 }
