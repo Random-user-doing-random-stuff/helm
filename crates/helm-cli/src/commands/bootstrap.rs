@@ -247,10 +247,16 @@ async fn seed_dev(url: &str) -> anyhow::Result<()> {
     }
 
     use argon2::{
-        password_hash::{rand_core::OsRng, PasswordHasher, SaltString},
+        password_hash::{PasswordHasher, SaltString},
         Argon2,
     };
-    let salt = SaltString::generate(&mut OsRng);
+    // Salt from the OS RNG directly (getrandom), like the rest of this file and
+    // crate. Avoids `rand_core` 0.6's `OsRng`, whose `getrandom` feature isn't
+    // guaranteed enabled in helm-cli's (lean) dependency subgraph — building
+    // `cargo run -p helm-cli` standalone would otherwise fail to resolve it.
+    let mut salt_bytes = [0u8; 16];
+    getrandom::fill(&mut salt_bytes).map_err(|e| anyhow::anyhow!("getrandom: {e}"))?;
+    let salt = SaltString::encode_b64(&salt_bytes).map_err(|e| anyhow::anyhow!("salt: {e}"))?;
     let pw_hash = Argon2::default()
         .hash_password(b"admin", &salt)
         .map_err(|e| anyhow::anyhow!("hash: {e}"))?
