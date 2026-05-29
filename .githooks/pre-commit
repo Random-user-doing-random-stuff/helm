@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Helm pre-commit hook — FAST gate, runs on every commit.
+#
+# Scope: only what's cheap enough to run per-commit on the *staged* changes:
+#   1. secret scan (gitleaks) on the staged diff
+#   2. `cargo fmt --check` when Rust files are staged
+#   3. `prettier --check` on staged dashboard files
+#
+# Heavier checks (clippy -D warnings, the test suites) live in the
+# pre-push hook so commits stay sub-second.
+#
+# Escape hatches:  HELM_SKIP_HOOKS=1 git commit …   |   git commit --no-verify
+set -euo pipefail
+
+[ "${HELM_SKIP_HOOKS:-0}" = "1" ] && { echo "pre-commit: skipped (HELM_SKIP_HOOKS=1)"; exit 0; }
+
+# Staged, still-present files (Added/Copied/Modified/Renamed).
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+have() { command -v "$1" >/dev/null 2>&1; }
+fail=0
+
+# ── 1. Secret scan ──────────────────────────────────────────────────────────
+# Native gitleaks only. We deliberately do NOT shell out to a docker image
+# here: on Git-Bash (Windows) MSYS rewrites `/repo` paths passed to docker.exe
+# and gitleaks' fatal errors share exit code 1 with real leaks, so a docker
+# fallback both mangles paths and can't tell "couldn't run" from "found a
+# secret" — wedging commits on a Windows maintainer's machine. If gitleaks
+# isn't installed we WARN and lean on the authoritative CI job (gitleaks runs
+# in a clean Linux container in `.github/workflows/ci.yml`).
+if have gitleaks; then
+  if ! gitleaks protect --staged --redact --no-banner; then
+    echo "✖ gitleaks found a secret in the staged diff"
+    fail=1
+  fi
+else
+  echo "⚠ gitleaks not installed — skipping local secret scan (CI still scans). Install: https://github.com/gitleaks/gitleaks"
+fi
+
+# ── 2. Rust formatting ──────────────────────────────────────────────────────
+if echo "$staged" | grep -q '\.rs$'; then
+  if have cargo; then
+    cargo fmt --all --check || { echo "✖ cargo fmt — run \`cargo fmt\` (or \`just fix\`)"; fail=1; }
+  fi
+fi
+
+# ── 3. Dashboard formatting ─────────────────────────────────────────────────
+dash_files=$(echo "$staged" | grep -E '^apps/dashboard/.*\.(ts|js|svelte|css|json|md)$' || true)
+if [ -n "$dash_files" ] && have pnpm; then
+  # prettier paths are repo-relative; the dashboard config resolves from cwd.
+  echo "$dash_files" | sed 's#^apps/dashboard/##' \
+    | xargs pnpm --filter dashboard exec prettier --check \
+    || { echo "✖ prettier — run \`pnpm --filter dashboard format\`"; fail=1; }
+fi
+
+[ "$fail" = "0" ] || { echo ""; echo "pre-commit failed. Fix the above, or bypass with --no-verify."; exit 1; }
+exit 0

@@ -15,6 +15,11 @@ setup:
     ./target/release/helmctl bootstrap
     pnpm install
 
+# Install the repo's git hooks (fmt + secret-scan on commit, lint + test on push).
+hooks:
+    git config core.hooksPath .githooks
+    @echo "Hooks installed. Bypass once with --no-verify or HELM_SKIP_HOOKS=1."
+
 # ── Dev ───────────────────────────────────────────────────────────────
 
 server:

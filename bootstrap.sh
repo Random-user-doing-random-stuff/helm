@@ -16,6 +16,13 @@ if ! have pnpm; then
   corepack enable
 fi
 
+# Point git at the repo's hooks (fast fmt/secret-scan on commit; full
+# lint+test on push). No-op outside a work tree (e.g. tarball builds).
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  echo "→ Installing git hooks (core.hooksPath=.githooks)…"
+  git config core.hooksPath .githooks
+fi
+
 echo "→ Starting Postgres (Docker)…"
 docker compose -f deploy/compose/docker-compose.yml up -d postgres >/dev/null
 

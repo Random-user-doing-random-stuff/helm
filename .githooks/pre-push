@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Helm pre-push hook — the FULL gate, runs once before code leaves the clone.
+#
+# Mirrors what CI enforces, so a green pre-push ≈ green CI:
+#   1. cargo fmt --check
+#   2. cargo clippy --workspace --all-targets -- -D warnings
+#   3. Rust tests (cargo nextest if available, else cargo test) — workspace
+#   4. dashboard lint + vitest
+#
+# Heavier than pre-commit on purpose; you push far less often than you commit.
+# Skip with:  HELM_SKIP_HOOKS=1 git push   |   git push --no-verify
+set -euo pipefail
+
+[ "${HELM_SKIP_HOOKS:-0}" = "1" ] && { echo "pre-push: skipped (HELM_SKIP_HOOKS=1)"; exit 0; }
+
+have() { command -v "$1" >/dev/null 2>&1; }
+fail=0
+step() { echo "→ $*"; }
+
+if have cargo; then
+  step "cargo fmt --check"
+  cargo fmt --all --check || { echo "✖ formatting"; fail=1; }
+
+  step "cargo clippy (-D warnings)"
+  cargo clippy --workspace --all-targets -- -D warnings || { echo "✖ clippy"; fail=1; }
+
+  step "rust tests"
+  if have cargo-nextest; then
+    cargo nextest run --workspace || { echo "✖ tests"; fail=1; }
+  else
+    cargo test --workspace || { echo "✖ tests"; fail=1; }
+  fi
+else
+  echo "⚠ cargo not found — skipping Rust checks"
+fi
+
+if have pnpm; then
+  step "dashboard lint"
+  pnpm --filter dashboard lint || { echo "✖ dashboard lint"; fail=1; }
+  step "dashboard tests"
+  pnpm --filter dashboard test || { echo "✖ dashboard tests"; fail=1; }
+else
+  echo "⚠ pnpm not found — skipping dashboard checks"
+fi
+
+[ "$fail" = "0" ] || { echo ""; echo "pre-push failed. Fix the above, or bypass with --no-verify."; exit 1; }
+exit 0

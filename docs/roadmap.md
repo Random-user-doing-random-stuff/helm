@@ -102,7 +102,7 @@ Todos shipped 2026-05-22 — disponíveis no `/dev/gallery` para visualizar.
 - [ ] **1.0 · M** — Visual regression com Playwright screenshots
 - [ ] **1.0 · M** — Multi-arch server image (amd64 + arm64)
 - [ ] **1.0 · M** — Release workflow: cosign nos binários do agent
-- [ ] **EA · S** — Pre-commit hooks (fmt + clippy + nextest + pnpm test em ficheiros tocados)
+- [x] **EA · S** — Git hooks via `core.hooksPath=.githooks` (auto-installed by bootstrap): pre-commit = fmt-check + gitleaks + staged prettier; pre-push = clippy -D warnings + nextest/cargo test + dashboard lint+vitest
 - [ ] **1.0 · S** — SBOM no release pipeline
 - [ ] **1.0 · S** — `cargo audit` + `pnpm audit` mensais (workflow agendado)
 - [ ] **EA · S** — Branch protection no GitHub (Settings → Branches → require PR + 1 review + CI green)
@@ -122,7 +122,7 @@ Todos shipped 2026-05-22 — disponíveis no `/dev/gallery` para visualizar.
 - [ ] **1.0 · S** — Threat model review externo (1 pessoa fora do projeto)
 - [ ] **1.0 · S** — CRL endpoint (também em Server acima)
 - [ ] **1.0 · M** — Binários do agent assinados com cosign
-- [ ] **EA · S** — Gitleaks no pre-commit
+- [x] **EA · S** — Gitleaks: pre-commit hook (native, warn-skip if absent) + authoritative `gitleaks-action` CI job on every push/PR
 - [ ] **2.0 · S** — Política de bug bounty (post-1.0)
 
 ---

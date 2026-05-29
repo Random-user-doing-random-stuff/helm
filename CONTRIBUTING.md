@@ -90,6 +90,30 @@ Before opening a PR, please ensure:
 
 CI runs the same checks. PRs cannot merge with red CI.
 
+## Git hooks
+
+`bootstrap.{sh,ps1}` points git at the repo's hooks (`core.hooksPath=.githooks`).
+If you cloned without bootstrapping, install them with `just hooks` or:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Two hooks, split by cost so commits stay fast:
+
+- **pre-commit** (every commit, sub-second): secret scan via `gitleaks` on the
+  staged diff, `cargo fmt --check` if Rust is staged, `prettier --check` on
+  staged dashboard files. `gitleaks` is optional locally — if it's not on
+  `PATH` the local scan is skipped with a warning; the authoritative scan is a
+  dedicated CI job (`gitleaks-action`) that always runs. Install gitleaks
+  locally for fast feedback: <https://github.com/gitleaks/gitleaks>.
+- **pre-push** (before code leaves your clone): `cargo fmt --check`, full
+  `cargo clippy -D warnings`, the Rust test suite (`cargo nextest` if present,
+  else `cargo test`), and the dashboard lint + vitest. Mirrors CI.
+
+Bypass when you must: `git commit --no-verify` / `git push --no-verify`, or
+set `HELM_SKIP_HOOKS=1` for a single command.
+
 ## Migration rules
 
 The schema in `db/migrations/` is **forward-only in production**. Two hard rules:
