@@ -68,8 +68,12 @@ pub struct AlertRuleInput {
     #[serde(default)]
     pub selector: serde_json::Value,
 }
-fn default_enabled() -> bool { true }
-fn default_window() -> i32 { 60 }
+fn default_enabled() -> bool {
+    true
+}
+fn default_window() -> i32 {
+    60
+}
 
 const ALLOWED_METRICS: &[&str] = &["cpu_pct", "mem_pct", "disk_pct", "temp_cpu_c"];
 const ALLOWED_OPERATORS: &[&str] = &[">", ">=", "<", "<=", "=="];
@@ -176,7 +180,9 @@ pub async fn create(
 
     let row = alert_rules::get(&state.db, ctx.tenant_id, id)
         .await?
-        .ok_or(ApiError::Internal(anyhow::anyhow!("row just inserted disappeared")))?;
+        .ok_or(ApiError::Internal(anyhow::anyhow!(
+            "row just inserted disappeared"
+        )))?;
     Ok(Json(row.into()))
 }
 

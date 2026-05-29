@@ -53,7 +53,9 @@ pub struct BulkCommandReq {
     #[serde(default = "default_timeout")]
     pub timeout_seconds: i64,
 }
-fn default_timeout() -> i64 { 60 }
+fn default_timeout() -> i64 {
+    60
+}
 
 #[derive(Serialize, ToSchema)]
 pub struct BulkResult {
@@ -102,7 +104,10 @@ pub async fn bulk(
         )));
     }
     if !ALLOWED_KINDS.contains(&req.kind.as_str()) {
-        return Err(ApiError::BadRequest(format!("unknown command kind: {}", req.kind)));
+        return Err(ApiError::BadRequest(format!(
+            "unknown command kind: {}",
+            req.kind
+        )));
     }
     if req.timeout_seconds < 1 || req.timeout_seconds > 3600 {
         return Err(ApiError::BadRequest(
@@ -113,7 +118,11 @@ pub async fn bulk(
     // Dedup device_ids while preserving order — typo + retry shouldn't
     // double-fire on the same Pi.
     let mut seen = std::collections::HashSet::with_capacity(req.device_ids.len());
-    let device_ids: Vec<Uuid> = req.device_ids.into_iter().filter(|id| seen.insert(*id)).collect();
+    let device_ids: Vec<Uuid> = req
+        .device_ids
+        .into_iter()
+        .filter(|id| seen.insert(*id))
+        .collect();
 
     let payload_bytes = serde_json::to_vec(&req.payload).unwrap_or_else(|_| b"{}".to_vec());
 
@@ -135,7 +144,11 @@ pub async fn bulk(
         {
             Ok(command_id) => {
                 queued += 1;
-                results.push(BulkResult { device_id, command_id: Some(command_id), error: None });
+                results.push(BulkResult {
+                    device_id,
+                    command_id: Some(command_id),
+                    error: None,
+                });
             }
             Err(e) => {
                 failed += 1;
@@ -148,7 +161,11 @@ pub async fn bulk(
         }
     }
 
-    Ok(Json(BulkCommandResp { queued, failed, results }))
+    Ok(Json(BulkCommandResp {
+        queued,
+        failed,
+        results,
+    }))
 }
 
 /// Mirror of the per-device single-issue flow in devices::issue_command, in

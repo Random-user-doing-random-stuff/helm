@@ -22,8 +22,16 @@ pub fn generate_secret() -> anyhow::Result<Vec<u8>> {
 }
 
 fn build(secret: Vec<u8>, account: String) -> anyhow::Result<TOTP> {
-    TOTP::new(Algorithm::SHA1, DIGITS, SKEW, STEP_SECONDS, secret, Some(ISSUER.into()), account)
-        .map_err(|e| anyhow::anyhow!("invalid totp params: {e}"))
+    TOTP::new(
+        Algorithm::SHA1,
+        DIGITS,
+        SKEW,
+        STEP_SECONDS,
+        secret,
+        Some(ISSUER.into()),
+        account,
+    )
+    .map_err(|e| anyhow::anyhow!("invalid totp params: {e}"))
 }
 
 pub fn provisioning_url(secret: &[u8], account: &str) -> anyhow::Result<String> {
@@ -37,7 +45,9 @@ pub fn qr_base64_png(secret: &[u8], account: &str) -> anyhow::Result<String> {
 }
 
 pub fn verify(secret: &[u8], code: &str) -> bool {
-    let Ok(totp) = build(secret.to_vec(), String::new()) else { return false };
+    let Ok(totp) = build(secret.to_vec(), String::new()) else {
+        return false;
+    };
     totp.check_current(code).unwrap_or(false)
 }
 

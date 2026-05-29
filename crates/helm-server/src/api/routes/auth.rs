@@ -67,9 +67,10 @@ pub async fn login(
     }
 
     if user.totp_enabled {
-        let code = req.totp_code.as_deref().ok_or_else(|| {
-            ApiError::BadRequest("totp_code required".into())
-        })?;
+        let code = req
+            .totp_code
+            .as_deref()
+            .ok_or_else(|| ApiError::BadRequest("totp_code required".into()))?;
         let secret = user.totp_secret.as_deref().ok_or_else(|| {
             ApiError::Internal(anyhow::anyhow!(
                 "user has totp_enabled but no secret stored"

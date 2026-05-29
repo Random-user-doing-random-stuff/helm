@@ -27,7 +27,11 @@ pub fn hash_content(content: &str) -> Vec<u8> {
     h.finalize().to_vec()
 }
 
-pub async fn list(pool: &PgPool, tenant_id: Uuid, include_archived: bool) -> sqlx::Result<Vec<ScriptRow>> {
+pub async fn list(
+    pool: &PgPool,
+    tenant_id: Uuid,
+    include_archived: bool,
+) -> sqlx::Result<Vec<ScriptRow>> {
     let q = if include_archived {
         r#"SELECT id, name, description, content_hash, content,
                   interpreter, timeout_seconds, created_at, archived_at

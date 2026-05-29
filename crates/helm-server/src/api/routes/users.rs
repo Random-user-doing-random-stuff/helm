@@ -161,7 +161,9 @@ pub async fn invite(
         return Err(ApiError::BadRequest("valid email is required".into()));
     }
     if req.password.len() < 8 {
-        return Err(ApiError::BadRequest("password must be at least 8 chars".into()));
+        return Err(ApiError::BadRequest(
+            "password must be at least 8 chars".into(),
+        ));
     }
     validate_role(&req.role)?;
 
@@ -178,7 +180,10 @@ pub async fn invite(
     .await
     .map_err(|e| {
         // Map uniqueness violation (email already exists in tenant) to 409.
-        if let Some(db_err) = e.downcast_ref::<sqlx::Error>().and_then(|s| s.as_database_error()) {
+        if let Some(db_err) = e
+            .downcast_ref::<sqlx::Error>()
+            .and_then(|s| s.as_database_error())
+        {
             if db_err.is_unique_violation() {
                 return ApiError::Conflict("a user with that email already exists".into());
             }
@@ -188,7 +193,9 @@ pub async fn invite(
 
     let row = users::get(&state.db, ctx.tenant_id, id)
         .await?
-        .ok_or(ApiError::Internal(anyhow::anyhow!("invited user disappeared")))?;
+        .ok_or(ApiError::Internal(anyhow::anyhow!(
+            "invited user disappeared"
+        )))?;
     Ok(Json(row.into()))
 }
 
@@ -317,7 +324,9 @@ pub async fn reset_password(
 ) -> ApiResult<axum::http::StatusCode> {
     require_admin(&ctx)?;
     if req.password.len() < 8 {
-        return Err(ApiError::BadRequest("password must be at least 8 chars".into()));
+        return Err(ApiError::BadRequest(
+            "password must be at least 8 chars".into(),
+        ));
     }
     let ok = users::reset_password(&state.db, ctx.tenant_id, id, &req.password)
         .await

@@ -63,8 +63,12 @@ pub struct ScriptInput {
     #[serde(default = "default_timeout")]
     pub timeout_seconds: i32,
 }
-fn default_interpreter() -> String { "/bin/sh".into() }
-fn default_timeout() -> i32 { 60 }
+fn default_interpreter() -> String {
+    "/bin/sh".into()
+}
+fn default_timeout() -> i32 {
+    60
+}
 
 const ALLOWED_INTERPRETERS: &[&str] = &["/bin/sh", "/bin/bash", "/usr/bin/python3"];
 
@@ -166,7 +170,9 @@ pub async fn create(
     .await?;
     let row = scripts::get(&state.db, ctx.tenant_id, id)
         .await?
-        .ok_or(ApiError::Internal(anyhow::anyhow!("row just inserted disappeared")))?;
+        .ok_or(ApiError::Internal(anyhow::anyhow!(
+            "row just inserted disappeared"
+        )))?;
     Ok(Json(row.into()))
 }
 

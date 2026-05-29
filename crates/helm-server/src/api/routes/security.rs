@@ -93,7 +93,9 @@ pub async fn totp_setup(
 ) -> ApiResult<Json<TotpSetupResp>> {
     let user = load_user(&state, ctx.user_id).await?;
     if user.totp_enabled {
-        return Err(ApiError::Conflict("TOTP already enabled; disable first".into()));
+        return Err(ApiError::Conflict(
+            "TOTP already enabled; disable first".into(),
+        ));
     }
 
     let secret = totp::generate_secret().map_err(ApiError::Internal)?;
