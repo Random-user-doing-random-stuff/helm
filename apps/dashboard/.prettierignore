@@ -1,0 +1,10 @@
+# Build outputs / generated
+.svelte-kit/
+build/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Lockfiles
+pnpm-lock.yaml
