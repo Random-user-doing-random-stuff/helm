@@ -32,3 +32,24 @@ message EnrollResponse {
   // When the agent should rotate.
   int64 valid_for_seconds = 4;
 }
+
+// Renewal: an already-enrolled agent rotates its client certificate before it
+// expires. Unlike Enroll, this is called over the AUTHENTICATED mTLS channel —
+// the agent presents its current (still-valid) cert, the server identifies the
+// device by that cert's fingerprint, and rebinds it to the freshly signed one.
+// No enrollment token is involved; possession of a valid cert is the authority.
+message RotateCertRequest {
+  // PEM-encoded CSR for a fresh keypair (the private key never leaves the
+  // device — rotation generates a brand-new key, it does not reuse the old).
+  bytes csr_pem = 1;
+  string agent_version = 2;
+}
+
+message RotateCertResponse {
+  // PEM-encoded newly signed certificate.
+  bytes cert_pem = 1;
+  // PEM-encoded CA bundle — re-sent so a CA roll is picked up on rotation.
+  bytes ca_bundle_pem = 2;
+  // Lifetime of the new cert; the agent schedules its next rotation from this.
+  int64 valid_for_seconds = 3;
+}

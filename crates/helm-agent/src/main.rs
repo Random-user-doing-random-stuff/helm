@@ -6,6 +6,7 @@ mod collector;
 mod commands;
 mod config;
 mod enrollment;
+mod rotation;
 mod supervisor;
 mod transport;
 

@@ -263,7 +263,7 @@ fn kind_str(k: i32) -> String {
     kind.to_string()
 }
 
-async fn build_channel(cfg: &Config) -> anyhow::Result<Channel> {
+pub(crate) async fn build_channel(cfg: &Config) -> anyhow::Result<Channel> {
     let endpoint = Endpoint::from_shared(cfg.server_url.clone())?
         .timeout(Duration::from_secs(30))
         .tcp_keepalive(Some(Duration::from_secs(30)))

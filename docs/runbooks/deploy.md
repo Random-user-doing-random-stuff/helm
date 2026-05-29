@@ -32,6 +32,14 @@ network — defence in depth, not a bastion (see
 > with your host before going live (delete `secrets/server.{crt,key}` and
 > re-run `bootstrap` after adding the host, or issue it with your own tooling).
 
+**Cert rotation is automatic.** Once enrolled, the agent reads its own cert's
+expiry and rotates ~7 days before it lapses (fresh keypair → `RotateCert` over
+the current mTLS channel → atomic swap on disk; the new cert is presented on
+the next reconnect). Certs never silently expire under a long-running fleet and
+no operator action is needed. If a device is offline long enough that its cert
+*does* fully expire, mTLS will reject it — re-enrol with a fresh `helmctl
+enroll` token.
+
 `insecure` mode remains available for quick dev fleets: agents identify by
 tenant + hostname headers and auto-register, no enrolment needed.
 
@@ -277,3 +285,4 @@ If all four work, the device is fully operational.
 | Device never appears | server unreachable on `:50051` | check the tailnet IP + that `GRPC_BIND` is `0.0.0.0`, not `127.0.0.1` |
 | `helmctl bootstrap` hangs on "Waiting for Postgres" | DB not up / wrong port | confirm Postgres on the migrator URL's port (compose maps 5433) |
 | Dashboard login fails after rotating secrets | `JWT_SECRET` changed under a live session | re-login; tokens are signed with the current secret |
+| Agent rejected after a long offline period | client cert fully expired before it could auto-rotate | re-enrol with a fresh `helmctl enroll` token |

@@ -70,7 +70,9 @@ pub async fn handle(state: &AppState, req: EnrollRequest) -> anyhow::Result<Enro
     })
 }
 
-fn cert_fingerprint(pem: &str) -> anyhow::Result<String> {
+/// SHA-256 of the certificate's DER, lowercase hex — the same fingerprint the
+/// mTLS `identify` path computes from the peer cert. Shared with `rotate`.
+pub(crate) fn cert_fingerprint(pem: &str) -> anyhow::Result<String> {
     let der = pem_to_der(pem)?;
     let digest: [u8; 32] = Sha256::digest(&der).into();
     Ok(digest.iter().map(|b| format!("{b:02x}")).collect())

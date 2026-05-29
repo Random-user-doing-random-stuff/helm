@@ -4,13 +4,21 @@
 use crate::buffer::Buffer;
 use crate::collector::Collector;
 use crate::config::Config;
-use crate::transport;
+use crate::{rotation, transport};
 use std::sync::Arc;
 use std::time::Duration;
 
 pub async fn run(cfg: Config) -> anyhow::Result<()> {
     let buffer = Arc::new(Buffer::open(&cfg.buffer_path)?);
     let collector = Arc::new(Collector::new());
+
+    // Cert rotation task — mTLS only (header/insecure mode has no cert). Runs
+    // independently of the stream: it renews the on-disk cert ~7 days before
+    // expiry, which the reconnect loop below picks up on its next handshake.
+    if !cfg.insecure {
+        let cfg = cfg.clone();
+        tokio::spawn(rotation::run(cfg));
+    }
 
     // Producer task: sample → buffer.
     {

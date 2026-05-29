@@ -11,6 +11,11 @@ service AgentService {
   // Bootstrap: agent presents enrollment token, gets back a client cert.
   rpc Enroll(EnrollRequest) returns (EnrollResponse);
 
+  // Renewal: rotate the client cert before expiry. Called over the
+  // authenticated mTLS channel (the agent's current cert is the authority);
+  // no enrollment token. The server rebinds the device to the new fingerprint.
+  rpc RotateCert(RotateCertRequest) returns (RotateCertResponse);
+
   // Main streaming session — used once mTLS handshake completed.
   //
   //  - agent sends MetricSample / Event / CommandAck

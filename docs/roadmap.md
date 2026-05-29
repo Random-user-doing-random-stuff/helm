@@ -21,9 +21,9 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 - ✅ End-to-end working: login, fleet, device detail with live charts + commands, alert-rule CRUD, TOTP enrollment, bulk dispatch, themes, `/docs`, `/dev/gallery`.
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
-- ✅ Test pyramid: ~55 Rust unit + 187 vitest + 11 integration (pg16/pg17, incl. enrollment + mTLS handshake e2e) + 7 Playwright + proptest + mutation testing.
+- ✅ Test pyramid: ~59 Rust unit + 187 vitest + 13 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e) + 7 Playwright + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: enrollment (server path has e2e coverage, not yet driven by a real agent on a Pi), metric collection on a Pi, command executor on Linux.
-- 🟥 Stubbed / partial: cert rotation (`RotateCert`), `update_agent`, `run_script` (allow-list hash match), Prometheus / OpenTelemetry observability.
+- 🟥 Stubbed / partial: `update_agent`, `run_script` (allow-list hash match), Prometheus / OpenTelemetry observability.
 
 ---
 
@@ -72,7 +72,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [x] **1.0 · M** — mTLS gRPC transport: `ingestion::serve` negotiates TLS + requires a CA-signed client cert (`ServerTlsConfig` + client-CA root); `helmctl bootstrap` issues the server leaf; agent already presents its enrolled cert. Verified by an in-process handshake test (accepts enrolled cert, rejects no-cert). Fixed the rustls-provider startup panic this surfaced.
 - [ ] **1.0 · S** — Server-cert SAN config + regeneration via `helmctl` — `bootstrap` currently hardcodes `localhost` / `127.0.0.1`, so real deploys must re-issue the leaf with their host (see the deploy-runbook caveat). Also decide the renewal story for the ~825-day server leaf.
 - [ ] **1.0 · M** — `helm.user_tenants` join table + JWT re-issue for tenant switching
-- [ ] **1.0 · M** — gRPC `RotateCert` RPC + handler
+- [x] **1.0 · M** — gRPC `RotateCert` RPC + handler — re-signs a CSR for an mTLS-authenticated device, rebinds the cert fingerprint atomically, audits `cert_rotated` (migration 0015 adds the action). Handler test + e2e mTLS rebind test (rotated cert identifies the device; the pre-rotation one stops).
 - [ ] **1.0 · L** — `update_agent` backend: binary store + signed URLs + signature manifest
 - [ ] **1.0 · M** — `/metrics` Prometheus export (`helm_devices_online`, `helm_metrics_ingested_total`, latency buckets)
 - [ ] **1.0 · M** — OpenTelemetry tracing in HTTP + gRPC handlers
@@ -84,7 +84,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 ## Agent (`helm-agent`)
 
 - [x] **EA · M** — Enrollment e2e test — server-side path (token claim → CSR sign → device persist → token binding → replay/expiry rejection) in `helm-server/tests/integration.rs`, real Postgres + CA. Only remaining: validate against a real agent on a Pi.
-- [ ] **1.0 · M** — `RotateCert` background task — rotate 7 days before expiry
+- [x] **1.0 · M** — `RotateCert` background task — reads the cert's real `notAfter` (x509-parser) and rotates ~7 days before expiry; fresh keypair, atomic cert/key swap, picked up on next reconnect. Skipped in insecure mode.
 - [ ] **1.0 · L** — `update_agent` flow: A/B partition + rollback (write the ADR first)
 - [ ] **1.0 · M** — real `run_script`: match SHA-256 against `/etc/fleet/scripts/`
 - [ ] **1.0 · S** — Real network counters (`collector/network.rs` is currently a stub)
@@ -101,7 +101,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 
 ## Protocol (`.proto`)
 
-- [ ] **1.0 · S** — new `RotateCert` RPC in `agent.proto`
+- [x] **1.0 · S** — new `RotateCert` RPC in `agent.proto`
 - [ ] **1.0 · S** — `update_agent` payload: `target_version`, `binary_url`, `signature`
 - [ ] **1.0 · S** — `script_hash` field in the `run_script` payload
 - [ ] **1.0 · S** — `Heartbeat` enriched with `cert_expires_at`
@@ -143,15 +143,16 @@ EA is functionally close — what's left there is hardware-bound (validate the
 executor on a real Pi) and a GitHub setting (branch protection). The
 substantive backlog, in the order it pays off:
 
-1. **`RotateCert`** — proto RPC + server handler + agent task (rotate 7 days
-   before expiry). Now load-bearing: mTLS *enforces* device certs, so an
-   un-rotated cert means a locked-out device.
-2. **Real `run_script`** — agent SHA-256 match against `/etc/fleet/scripts/`
-   + the `script_hash` proto field. Completes the feature whose UI already ships.
-3. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
+1. **Real `run_script`** — agent SHA-256 match against `/etc/fleet/scripts/`
+   - the `script_hash` proto field. Completes the feature whose UI already ships.
+2. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
    there's real traffic to debug blind.
-4. **Hardening** — graceful SIGTERM shutdown + per-device rate limiting.
-5. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
+3. **Hardening** — graceful SIGTERM shutdown + per-device rate limiting.
+4. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
+
+(Done this cycle: mTLS transport, then **`RotateCert`** — proto + server
+handler + agent auto-rotation — which mTLS made load-bearing, since an
+un-rotated cert now means a locked-out device.)
 
 ## Original plan (weeks 1–8 to EA)
 

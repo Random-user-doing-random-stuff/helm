@@ -7,6 +7,7 @@
 // wrapper over `enroll::handle`.
 pub mod enroll;
 mod identify;
+pub mod rotate;
 mod stream;
 
 use crate::AppState;
@@ -75,7 +76,8 @@ use std::pin::Pin;
 use tonic::{Request, Response, Status, Streaming};
 
 use helm_proto::v1::{
-    agent_service_server::AgentService, AgentMessage, EnrollRequest, EnrollResponse, ServerMessage,
+    agent_service_server::AgentService, AgentMessage, EnrollRequest, EnrollResponse,
+    RotateCertRequest, RotateCertResponse, ServerMessage,
 };
 
 #[tonic::async_trait]
@@ -89,6 +91,25 @@ impl AgentService for AgentSvc {
             .map(Response::new)
             .map_err(|e| {
                 tracing::warn!(error = %e, "enroll failed");
+                Status::invalid_argument(e.to_string())
+            })
+    }
+
+    async fn rotate_cert(
+        &self,
+        request: Request<RotateCertRequest>,
+    ) -> Result<Response<RotateCertResponse>, Status> {
+        // Identify the caller the same way Stream does — by its current mTLS
+        // client cert (or dev headers in insecure mode). Rotation is only
+        // meaningful for a cert-identified device, so this fails closed if the
+        // peer can't be resolved to a device row.
+        let (metadata, extensions, req) = request.into_parts();
+        let identity = identify::identify(&self.state, &metadata, &extensions).await?;
+        rotate::handle(&self.state, identity.tenant_id, identity.device_id, req)
+            .await
+            .map(Response::new)
+            .map_err(|e| {
+                tracing::warn!(error = %e, "rotate_cert failed");
                 Status::invalid_argument(e.to_string())
             })
     }

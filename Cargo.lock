@@ -1337,6 +1337,7 @@ dependencies = [
  "sha2 0.11.0",
  "sysinfo",
  "thiserror",
+ "time",
  "tokio",
  "tokio-stream",
  "tokio-util",
@@ -1345,6 +1346,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+ "x509-parser",
 ]
 
 [[package]]

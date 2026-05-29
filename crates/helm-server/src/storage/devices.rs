@@ -100,6 +100,36 @@ pub async fn insert_enrolled(
     .await
 }
 
+/// Rebind a device to a freshly-signed certificate (rotation). Scoped by
+/// tenant + id so the rotating device can only ever replace its *own* cert,
+/// and skips decommissioned devices. `cert_fingerprint` is UNIQUE, but we're
+/// freeing the device's old fingerprint in the same statement so there's no
+/// self-conflict. Returns true if a live row was updated.
+pub async fn update_cert(
+    pool: &PgPool,
+    tenant_id: Uuid,
+    device_id: Uuid,
+    cert_fingerprint: &str,
+    cert_expires_at: chrono::DateTime<chrono::Utc>,
+) -> sqlx::Result<bool> {
+    let n = sqlx::query(
+        r#"UPDATE helm.devices
+              SET cert_fingerprint = $3,
+                  cert_issued_at = now(),
+                  cert_expires_at = $4,
+                  last_seen_at = now()
+            WHERE tenant_id = $1 AND id = $2 AND decommissioned_at IS NULL"#,
+    )
+    .bind(tenant_id)
+    .bind(device_id)
+    .bind(cert_fingerprint)
+    .bind(cert_expires_at)
+    .execute(pool)
+    .await?
+    .rows_affected();
+    Ok(n > 0)
+}
+
 #[derive(Debug, sqlx::FromRow)]
 pub struct DeviceRow {
     pub id: Uuid,

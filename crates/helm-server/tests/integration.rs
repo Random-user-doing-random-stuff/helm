@@ -670,3 +670,253 @@ async fn mtls_requires_a_ca_signed_client_cert() {
 
     std::fs::remove_dir_all(&d).ok();
 }
+
+// ── Cert rotation ────────────────────────────────────────────────────────────
+//
+// Rotation re-signs a CSR for an already-authenticated device and rebinds the
+// device row to the new fingerprint. The first test drives the handler
+// directly (DB + audit effects); the second proves the rebind end-to-end over
+// real mTLS — the rotated cert identifies the device and the pre-rotation cert
+// stops doing so.
+
+#[tokio::test]
+#[ignore]
+async fn rotate_cert_rebinds_device_and_audits() {
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+    let user = make_user(&p, tenant).await;
+    let state = enroll_state(&p).await;
+
+    // Enrol → initial fingerprint.
+    let hostname = format!("pi-{}", uuid::Uuid::new_v4());
+    let token = issue_enrollment_token(&p, tenant, user, 24).await;
+    let device_id: uuid::Uuid = ingestion::enroll::handle(
+        &state,
+        EnrollRequest {
+            enrollment_token: token,
+            hostname: hostname.clone(),
+            csr_pem: agent_csr(&hostname),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("enroll")
+    .device_id
+    .parse()
+    .unwrap();
+
+    let fp_before: String =
+        sqlx::query_scalar("SELECT cert_fingerprint FROM helm.devices WHERE id = $1")
+            .bind(device_id)
+            .fetch_one(&p)
+            .await
+            .unwrap();
+
+    // Rotate with a brand-new CSR.
+    let resp = ingestion::rotate::handle(
+        &state,
+        tenant,
+        device_id,
+        helm_proto::v1::RotateCertRequest {
+            csr_pem: agent_csr(&hostname),
+            agent_version: "9.9.9".into(),
+        },
+    )
+    .await
+    .expect("rotation should succeed");
+
+    assert!(
+        String::from_utf8(resp.cert_pem)
+            .unwrap()
+            .contains("BEGIN CERTIFICATE"),
+        "rotation returns a signed cert"
+    );
+    assert_eq!(
+        resp.valid_for_seconds,
+        state.cfg.device_cert_validity_days as i64 * 86_400
+    );
+
+    // Device rebound to a new fingerprint, expiry pushed into the future.
+    let (fp_after, expires): (String, chrono::DateTime<chrono::Utc>) =
+        sqlx::query_as("SELECT cert_fingerprint, cert_expires_at FROM helm.devices WHERE id = $1")
+            .bind(device_id)
+            .fetch_one(&p)
+            .await
+            .unwrap();
+    assert_ne!(fp_after, fp_before, "fingerprint must change on rotation");
+    assert_eq!(fp_after.len(), 64, "sha-256 hex fingerprint");
+    assert!(
+        expires > chrono::Utc::now(),
+        "expiry refreshed into the future"
+    );
+
+    // A cert_rotated audit row landed for this device, with no human actor.
+    let (action, actor): (String, Option<uuid::Uuid>) = sqlx::query_as(
+        r#"SELECT action::text, actor_user_id FROM helm.audit_log
+            WHERE target_id = $1 AND action = 'cert_rotated'
+            ORDER BY id DESC LIMIT 1"#,
+    )
+    .bind(device_id)
+    .fetch_one(&p)
+    .await
+    .expect("a cert_rotated audit row should exist");
+    assert_eq!(action, "cert_rotated");
+    assert!(actor.is_none(), "agent-driven rotation has no human actor");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore]
+async fn rotate_cert_over_mtls_rebinds_identity() {
+    use helm_proto::v1::agent_service_client::AgentServiceClient;
+    use helm_proto::v1::agent_service_server::AgentServiceServer;
+    use helm_proto::v1::{AgentMessage, RotateCertRequest};
+    use helm_server::ingestion::{server_tls, AgentSvc};
+    use tonic::transport::server::TcpIncoming;
+    use tonic::transport::{Certificate, ClientTlsConfig, Endpoint, Identity, Server};
+
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+    let user = make_user(&p, tenant).await;
+
+    // CA + server leaf on disk.
+    let d = enroll_tmp_dir();
+    let ca = Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap();
+    let (srv_cert, srv_key) = ca
+        .issue_server_identity(&["localhost".into(), "127.0.0.1".into()], 825)
+        .unwrap();
+    std::fs::write(d.join("server.crt"), &srv_cert).unwrap();
+    std::fs::write(d.join("server.key"), &srv_key).unwrap();
+    let ca_cert_pem = ca.cert_pem.clone();
+
+    let mut cfg = Config::load().expect("config");
+    cfg.insecure = false;
+    cfg.ca_cert_path = d.join("ca.crt");
+    cfg.tls_cert_path = d.join("server.crt");
+    cfg.tls_key_path = d.join("server.key");
+    let state = AppState {
+        cfg: Arc::new(cfg),
+        db: p.clone(),
+        bus: Arc::new(Bus::new(64)),
+        ca: Arc::new(ca),
+        signer: Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    };
+
+    // Enrol → original client identity (cert + matching key).
+    let hostname = format!("pi-{}", uuid::Uuid::new_v4());
+    let old_key = KeyPair::generate().unwrap();
+    let old_key_pem = old_key.serialize_pem();
+    let old_csr = CertificateParams::new(vec![hostname.clone()])
+        .unwrap()
+        .serialize_request(&old_key)
+        .unwrap()
+        .pem()
+        .unwrap();
+    let token = issue_enrollment_token(&p, tenant, user, 24).await;
+    let old_cert_pem = String::from_utf8(
+        ingestion::enroll::handle(
+            &state,
+            EnrollRequest {
+                enrollment_token: token,
+                hostname: hostname.clone(),
+                csr_pem: old_csr.into_bytes(),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("enroll")
+        .cert_pem,
+    )
+    .unwrap();
+
+    // Boot the mTLS server on an ephemeral port.
+    let incoming = TcpIncoming::bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let addr = incoming.local_addr().unwrap();
+    let tls = server_tls(&state).unwrap();
+    tokio::spawn(async move {
+        Server::builder()
+            .tls_config(tls)
+            .unwrap()
+            .add_service(AgentServiceServer::new(AgentSvc::new(state)))
+            .serve_with_incoming(incoming)
+            .await
+            .ok();
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    let url = format!("https://127.0.0.1:{}", addr.port());
+
+    // Synchronous endpoint builder (avoids async-closure lifetime gymnastics);
+    // `.connect().await` at each call site.
+    let ep = |cert: Vec<u8>, key: Vec<u8>| {
+        let tls = ClientTlsConfig::new()
+            .identity(Identity::from_pem(cert, key))
+            .ca_certificate(Certificate::from_pem(ca_cert_pem.clone()))
+            .domain_name("localhost");
+        Endpoint::from_shared(url.clone())
+            .unwrap()
+            .tls_config(tls)
+            .unwrap()
+    };
+
+    // Rotate over mTLS, presenting the CURRENT (enrolled) cert.
+    let new_key = KeyPair::generate().unwrap();
+    let new_key_pem = new_key.serialize_pem();
+    let new_csr = CertificateParams::new(vec![hostname.clone()])
+        .unwrap()
+        .serialize_request(&new_key)
+        .unwrap()
+        .pem()
+        .unwrap();
+    let ch = ep(
+        old_cert_pem.clone().into_bytes(),
+        old_key_pem.clone().into_bytes(),
+    )
+    .connect()
+    .await
+    .expect("connect with enrolled cert");
+    let new_cert_pem = String::from_utf8(
+        AgentServiceClient::new(ch)
+            .rotate_cert(RotateCertRequest {
+                csr_pem: new_csr.into_bytes(),
+                agent_version: "1.2.3".into(),
+            })
+            .await
+            .expect("rotate_cert RPC should succeed")
+            .into_inner()
+            .cert_pem,
+    )
+    .unwrap();
+    assert_ne!(new_cert_pem, old_cert_pem, "rotation returns a fresh cert");
+
+    let empty = || tokio_stream::iter(Vec::<AgentMessage>::new());
+
+    // (a) rotated cert identifies the device → stream opens.
+    let ch_new = ep(new_cert_pem.into_bytes(), new_key_pem.into_bytes())
+        .connect()
+        .await
+        .expect("connect with rotated cert");
+    assert!(
+        AgentServiceClient::new(ch_new)
+            .stream(empty())
+            .await
+            .is_ok(),
+        "the rotated cert must identify the device"
+    );
+
+    // (b) pre-rotation cert still handshakes (same CA) but no longer maps to a
+    // device — its fingerprint was rebound away.
+    let ch_old = ep(old_cert_pem.into_bytes(), old_key_pem.into_bytes())
+        .connect()
+        .await
+        .expect("old cert still handshakes against the same CA");
+    assert!(
+        AgentServiceClient::new(ch_old)
+            .stream(empty())
+            .await
+            .is_err(),
+        "the pre-rotation cert must no longer identify the device"
+    );
+
+    std::fs::remove_dir_all(&d).ok();
+}

@@ -30,6 +30,7 @@ sysinfo = { workspace = true }
 rustls = { workspace = true }
 rustls-pemfile = { workspace = true }
 rcgen = { workspace = true }
+x509-parser = { workspace = true }
 ed25519-dalek = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
@@ -48,3 +49,7 @@ thiserror = { workspace = true }
 chrono = { workspace = true }
 uuid = { workspace = true }
 clap = { workspace = true }
+
+[dev-dependencies]
+# Setting a known not_after on a generated cert in the rotation unit tests.
+time = { workspace = true }
