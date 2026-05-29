@@ -109,7 +109,7 @@ Todos shipped 2026-05-22 — disponíveis no `/dev/gallery` para visualizar.
 
 ## Docs / Runbooks
 
-- [ ] **EA · S** — `docs/runbooks/deploy.md`: Postgres real, CA, primeiro token, systemd unit, WireGuard/Tailscale
+- [x] **EA · S** — `docs/runbooks/deploy.md`: compose + bare-host/systemd, bootstrap, enrol a Pi, Tailscale, honest mTLS-pending note, troubleshooting table
 - [ ] **1.0 · S** — `docs/runbooks/backup.md`: pgBackRest + drill mensal
 - [ ] **1.0 · S** — `docs/runbooks/incident.md`: template on-call
 - [ ] **1.0 · S** — ADR-0005: `update_agent` design
