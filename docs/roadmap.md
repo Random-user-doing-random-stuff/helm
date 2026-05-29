@@ -19,142 +19,169 @@ Effort: **S** = 1–2 days · **M** = 3–7 days · **L** = 2–3 weeks · **XL*
 
 See [`docs/handoff.md`](handoff.md). Short version:
 
-- ✅ End-to-end working: login, fleet, device detail with live charts + commands, themes, `/docs`, `/dev/gallery`.
-- ✅ Test pyramid: 54 Rust unit + 187 vitest + 10 integration (pg16/pg17, incl. enrollment e2e) + 7 Playwright + proptest + mutation testing.
-- ⚠️ Working but lightly real-world tested: enrollment, metric collection on Pi, command executor on Linux.
-- 🟥 Stubbed: alert rules UI, bulk commands, TOTP enrollment UI, cert rotation, `update_agent`, `run_script`.
+- ✅ End-to-end working: login, fleet, device detail with live charts + commands, alert-rule CRUD, TOTP enrollment, bulk dispatch, themes, `/docs`, `/dev/gallery`.
+- ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
+- ✅ Test pyramid: ~55 Rust unit + 187 vitest + 11 integration (pg16/pg17, incl. enrollment + mTLS handshake e2e) + 7 Playwright + proptest + mutation testing.
+- ⚠️ Working but lightly real-world tested: enrollment (server path has e2e coverage, not yet driven by a real agent on a Pi), metric collection on a Pi, command executor on Linux.
+- 🟥 Stubbed / partial: cert rotation (`RotateCert`), `update_agent`, `run_script` (allow-list hash match), Prometheus / OpenTelemetry observability.
 
 ---
 
 ## Frontend / pages
 
-- [x] **EA · M** — `/settings/alerts`: CRUD para regras (list, form, edit, enable/disable)
-- [x] **EA · M** — `/settings/security`: TOTP enrollment (QR + verify do primeiro código)
-- [x] **1.0 · M** — `/settings/scripts`: CRUD de scripts pré-aprovados (para `run_script`)
-- [x] **1.0 · M** — `/settings/users`: convidar, mudar role, desactivar
-- [x] **1.0 · S** — `/settings/tenants`: read-only do tenant actual (device usage, plan)
-       — switcher real precisa de `user_tenants` (ver Server abaixo)
-- [x] **EA · S** — `+error.svelte`: páginas 404 / 500 com `<EmptyState>`
-- [x] **EA · S** — Login redirect: voltar à URL original em vez de `/`
-- [x] **EA · S** — Loading skeletons nas listas (substituem `<Spinner>` em fleet/device)
-- [x] **EA · S** — Command timeline na device-detail: filtrar por status, expandir stdout/stderr
+- [x] **EA · M** — `/settings/alerts`: rule CRUD (list, form, edit, enable/disable)
+- [x] **EA · M** — `/settings/security`: TOTP enrollment (QR + verify the first code)
+- [x] **1.0 · M** — `/settings/scripts`: CRUD for pre-approved scripts (for `run_script`)
+- [x] **1.0 · M** — `/settings/users`: invite, change role, deactivate
+- [x] **1.0 · S** — `/settings/tenants`: read-only view of the current tenant (device usage, plan)
+       — a real switcher needs `user_tenants` (see Server below)
+- [x] **EA · S** — `+error.svelte`: 404 / 500 pages with `<EmptyState>`
+- [x] **EA · S** — Login redirect: return to the original URL instead of `/`
+- [x] **EA · S** — Loading skeletons in lists (replace `<Spinner>` in fleet/device)
+- [x] **EA · S** — Command timeline on device-detail: filter by status, expand stdout/stderr
 - [x] **EA · S** — Bulk command dispatch: multi-select fleet + floating action bar
-- [ ] **1.5 · M** — `/map`: vista geográfica (lat/lng já existem em `helm.devices`)
+- [ ] **1.5 · S** — Device-detail: surface cert fingerprint + `cert_expires_at` + rotation status (now that mTLS is enforced)
+- [ ] **1.5 · M** — `/map`: geographic view (lat/lng already exist in `helm.devices`)
 
-## Design system — componentes
+## Design system — components
 
-Todos shipped 2026-05-22 — disponíveis no `/dev/gallery` para visualizar.
+All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 
 - [x] **EA · S** — `Combobox`: search-and-select (tags, devices)
-- [x] **EA · S** — `MultiSelect`: chips com selecção múltipla
-- [x] **1.0 · M** — `DataTable`: sortable headers + pagination (virtualização adiada: server-side pagination é a melhor solução para >1k rows)
+- [x] **EA · S** — `MultiSelect`: chips with multi-select
+- [x] **1.0 · M** — `DataTable`: sortable headers + pagination (virtualization deferred: server-side pagination is the better answer for >1k rows)
 - [x] **1.0 · S** — `TimeRange`: presets (5m → 30d) + custom from/to
-- [x] **EA · S** — `Stepper`: para TOTP enrollment + install wizard
-- [x] **1.0 · S** — `ProgressBar`: rollouts de `update_agent` (determinate + indeterminate)
-- [x] **1.0 · S** — `Avatar`: initials + tone deterministica
-- [x] **EA · S** — `Banner`: alerta inline page-level (≠ Toast)
+- [x] **EA · S** — `Stepper`: for TOTP enrollment + install wizard
+- [x] **1.0 · S** — `ProgressBar`: for `update_agent` rollouts (determinate + indeterminate)
+- [x] **1.0 · S** — `Avatar`: initials + deterministic tone
+- [x] **EA · S** — `Banner`: page-level inline alert (≠ Toast)
 - [x] **1.0 · S** — `FileUpload`: drag-drop + click-to-select
-- [x] **EA · S** — `Form` + `FormField`: scaffold com validação multi-campo
+- [x] **EA · S** — `Form` + `FormField`: scaffold with multi-field validation
+
+> Cartography redesign (2026-05): tokens, chrome (rail / mission strip / topbar
+> / status bar), and `Segmented` / `SearchInput` / `Vital` / `SevTile` /
+> `StatCell` / `BigMetric` / `InfoGrid` / `List` / `ListItem` / `PageHeader` /
+> `CommandPalette` / `HelmGlyph` / `MetricBar` / `CornerMarks` / `Divider`
+> extracted along the way.
 
 ## Server (`helm-server`)
 
-- [x] **EA · M** — REST CRUD para `alert_rules` (POST/PUT/DELETE/list)
-- [x] **1.0 · M** — REST CRUD para `scripts`, `users`, `tenants` (tenants é read-only por agora)
+- [x] **EA · M** — REST CRUD for `alert_rules` (POST/PUT/DELETE/list)
+- [x] **1.0 · M** — REST CRUD for `scripts`, `users` (incl. `GET /users/me`), `tenants` (tenants read-only for now)
 - [x] **EA · S** — Bulk command dispatch endpoint (`POST /commands/bulk`, per-device tx)
 - [x] **1.0 · M** — mTLS gRPC transport: `ingestion::serve` negotiates TLS + requires a CA-signed client cert (`ServerTlsConfig` + client-CA root); `helmctl bootstrap` issues the server leaf; agent already presents its enrolled cert. Verified by an in-process handshake test (accepts enrolled cert, rejects no-cert). Fixed the rustls-provider startup panic this surfaced.
-- [ ] **1.0 · M** — `helm.user_tenants` join table + JWT re-issue p/ tenant switching
+- [ ] **1.0 · S** — Server-cert SAN config + regeneration via `helmctl` — `bootstrap` currently hardcodes `localhost` / `127.0.0.1`, so real deploys must re-issue the leaf with their host (see the deploy-runbook caveat). Also decide the renewal story for the ~825-day server leaf.
+- [ ] **1.0 · M** — `helm.user_tenants` join table + JWT re-issue for tenant switching
 - [ ] **1.0 · M** — gRPC `RotateCert` RPC + handler
-- [ ] **1.0 · L** — `update_agent` backend: binary store + URLs assinados + signature manifest
+- [ ] **1.0 · L** — `update_agent` backend: binary store + signed URLs + signature manifest
 - [ ] **1.0 · M** — `/metrics` Prometheus export (`helm_devices_online`, `helm_metrics_ingested_total`, latency buckets)
-- [ ] **1.0 · M** — OpenTelemetry tracing em HTTP + gRPC handlers
-- [ ] **1.0 · S** — `/ca/crl.pem` endpoint para defense-in-depth
-- [ ] **1.0 · S** — Rate limiting por device (`tower-governor`) na ingestão gRPC
-- [ ] **1.0 · S** — Graceful shutdown em SIGTERM (drenar streams)
-- [ ] **1.0 · M** — Multi-tenant: `SET LOCAL helm.current_tenant_id` GUC por request (RLS já lá está)
+- [ ] **1.0 · M** — OpenTelemetry tracing in HTTP + gRPC handlers
+- [ ] **1.0 · S** — `/ca/crl.pem` endpoint for defense-in-depth
+- [ ] **1.0 · S** — Per-device rate limiting (`tower-governor`) on gRPC ingestion
+- [ ] **1.0 · S** — Graceful shutdown on SIGTERM (drain streams)
+- [ ] **1.0 · M** — Multi-tenant: `SET LOCAL helm.current_tenant_id` GUC per request (RLS is already there)
 
 ## Agent (`helm-agent`)
 
-- [x] **EA · M** — Enrollment e2e test — server-side path (token claim → CSR sign → device persist → token binding → replay/expiry rejection) in `helm-server/tests/integration.rs`, real Postgres + CA. Falta só validar contra um agente real num Pi.
-- [ ] **1.0 · M** — `RotateCert` background task — rotação 7 dias antes do expiry
-- [ ] **1.0 · L** — `update_agent` flow: A/B partition + rollback (escrever ADR primeiro)
-- [ ] **1.0 · M** — `run_script` real: match SHA-256 contra `/etc/fleet/scripts/`
-- [ ] **1.0 · S** — Network counters reais (`collector/network.rs` actualmente stub)
-- [ ] **1.0 · S** — Heartbeat periódico com echo de `cert_expires_at` (sanity)
-- [ ] **1.5 · M** — Sample interval configurável (server push, não hardcoded)
-- [ ] **EA · S** — Validação do executor num Pi real (reboot/shutdown/restart_service)
+- [x] **EA · M** — Enrollment e2e test — server-side path (token claim → CSR sign → device persist → token binding → replay/expiry rejection) in `helm-server/tests/integration.rs`, real Postgres + CA. Only remaining: validate against a real agent on a Pi.
+- [ ] **1.0 · M** — `RotateCert` background task — rotate 7 days before expiry
+- [ ] **1.0 · L** — `update_agent` flow: A/B partition + rollback (write the ADR first)
+- [ ] **1.0 · M** — real `run_script`: match SHA-256 against `/etc/fleet/scripts/`
+- [ ] **1.0 · S** — Real network counters (`collector/network.rs` is currently a stub)
+- [ ] **1.0 · S** — Periodic heartbeat echoing `cert_expires_at` (sanity)
+- [ ] **1.5 · M** — Configurable sample interval (server push, not hardcoded)
+- [ ] **EA · S** — Validate the executor on a real Pi (reboot/shutdown/restart_service)
 
-## Database — migrations novas
+## Database — new migrations
 
-- [ ] **1.0 · S** — `helm.agent_binaries`: fingerprints + signing metadata para `update_agent`
-- [ ] **1.5 · M** — `helm.device_groups` + join table (grupos de devices)
-- [ ] **1.5 · M** — `helm.webhooks` para plugin system
-- [ ] **1.5 · S** — Review de indexes depois de ter tráfego real
+- [ ] **1.0 · S** — `helm.agent_binaries`: fingerprints + signing metadata for `update_agent`
+- [ ] **1.5 · M** — `helm.device_groups` + join table (device groups)
+- [ ] **1.5 · M** — `helm.webhooks` for a plugin system
+- [ ] **1.5 · S** — Index review after there's real traffic
 
 ## Protocol (`.proto`)
 
-- [ ] **1.0 · S** — `RotateCert` RPC novo em `agent.proto`
+- [ ] **1.0 · S** — new `RotateCert` RPC in `agent.proto`
 - [ ] **1.0 · S** — `update_agent` payload: `target_version`, `binary_url`, `signature`
-- [ ] **1.0 · S** — `script_hash` field em `run_script` payload
-- [ ] **1.0 · S** — `Heartbeat` enriquecido com `cert_expires_at`
+- [ ] **1.0 · S** — `script_hash` field in the `run_script` payload
+- [ ] **1.0 · S** — `Heartbeat` enriched with `cert_expires_at`
 
 ## CI / DevOps
 
-- [ ] **1.0 · S** — Mutation testing semanal não-bloqueante (já corre localmente)
-- [ ] **1.0 · M** — Visual regression com Playwright screenshots
+- [ ] **1.0 · S** — Weekly non-blocking mutation testing (already runs locally)
+- [ ] **1.0 · M** — Visual regression with Playwright screenshots
 - [ ] **1.0 · M** — Multi-arch server image (amd64 + arm64)
-- [ ] **1.0 · M** — Release workflow: cosign nos binários do agent
+- [ ] **1.0 · M** — Release workflow: cosign on the agent binaries
 - [x] **EA · S** — Git hooks via `core.hooksPath=.githooks` (auto-installed by bootstrap): pre-commit = fmt-check + gitleaks + staged prettier; pre-push = clippy -D warnings + nextest/cargo test + dashboard lint+vitest
-- [ ] **1.0 · S** — SBOM no release pipeline
-- [ ] **1.0 · S** — `cargo audit` + `pnpm audit` mensais (workflow agendado)
-- [ ] **EA · S** — Branch protection no GitHub (Settings → Branches → require PR + 1 review + CI green)
+- [ ] **1.0 · S** — SBOM in the release pipeline
+- [ ] **1.0 · S** — `cargo audit` + `pnpm audit` monthly (scheduled workflow)
+- [ ] **EA · S** — Branch protection on GitHub (Settings → Branches → require PR + 1 review + CI green)
 
 ## Docs / Runbooks
 
-- [x] **EA · S** — `docs/runbooks/deploy.md`: compose + bare-host/systemd, bootstrap, enrol a Pi, Tailscale, honest mTLS-pending note, troubleshooting table
-- [ ] **1.0 · S** — `docs/runbooks/backup.md`: pgBackRest + drill mensal
-- [ ] **1.0 · S** — `docs/runbooks/incident.md`: template on-call
+- [x] **EA · S** — `docs/runbooks/deploy.md`: compose + bare-host/systemd, bootstrap, enrol a Pi, Tailscale, mTLS-as-production note + server-cert SAN caveat, troubleshooting table
+- [ ] **1.0 · S** — `docs/runbooks/backup.md`: pgBackRest + monthly drill
+- [ ] **1.0 · S** — `docs/runbooks/incident.md`: on-call template
 - [ ] **1.0 · S** — ADR-0005: `update_agent` design
-- [ ] **1.0 · S** — ADR-0006: decisão final de multi-tenant (RLS continuamos?)
+- [ ] **1.0 · S** — ADR-0006: final multi-tenant decision (do we keep RLS?)
 - [ ] **1.0 · S** — ADR-0007: observability stack
-- [ ] **1.0 · S** — `docs/performance.md`: números do load test
+- [ ] **1.0 · S** — `docs/performance.md`: load-test numbers
 
-## Segurança
+## Security
 
-- [ ] **1.0 · S** — Threat model review externo (1 pessoa fora do projeto)
-- [ ] **1.0 · S** — CRL endpoint (também em Server acima)
-- [ ] **1.0 · M** — Binários do agent assinados com cosign
+- [ ] **1.0 · S** — External threat-model review (1 person outside the project)
+- [ ] **1.0 · S** — CRL endpoint (also under Server above)
+- [ ] **1.0 · M** — Agent binaries signed with cosign
 - [x] **EA · S** — Gitleaks: pre-commit hook (native, warn-skip if absent) + authoritative `gitleaks-action` CI job on every push/PR
-- [ ] **2.0 · S** — Política de bug bounty (post-1.0)
+- [ ] **2.0 · S** — Bug-bounty policy (post-1.0)
 
 ---
 
-## Ordem prática (próximas ~8 semanas até EA)
+## Next up (post-EA, ordered by ROI)
 
-| Semana | Foco |
-| --- | --- |
-| 1 | Alert rules CRUD UI (frontend + backend) + componente `Form` |
-| 2 | TOTP enrollment UI + login redirect + 404 page |
-| 3 | Enrollment e2e test (bloqueia EA — load-bearing) |
-| 4 | Deploy guide + bulk commands; testar com um amigo num Pi real |
-| 5 | EA week: 2 amigos onboarded, observar o que parte |
-| 6–7 | Cert rotation + Prometheus export — o que vais querer ter assim que houver tráfego real |
-| 8 | Kick-off do threat model review externo |
+EA is functionally close — what's left there is hardware-bound (validate the
+executor on a real Pi) and a GitHub setting (branch protection). The
+substantive backlog, in the order it pays off:
 
-## Decisões em aberto (bloqueiam trabalho)
+1. **`RotateCert`** — proto RPC + server handler + agent task (rotate 7 days
+   before expiry). Now load-bearing: mTLS *enforces* device certs, so an
+   un-rotated cert means a locked-out device.
+2. **Real `run_script`** — agent SHA-256 match against `/etc/fleet/scripts/`
+   + the `script_hash` proto field. Completes the feature whose UI already ships.
+3. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
+   there's real traffic to debug blind.
+4. **Hardening** — graceful SIGTERM shutdown + per-device rate limiting.
+5. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
 
-1. **`update_agent` delivery:** GitHub Releases vs S3 vs self-served. *Recomendação: GitHub Releases até alguém precisar air-gapped.*
-2. **Multi-tenant separation:** DB partilhada com RLS vs DB por tenant. *Recomendação: partilhada + RLS até 1.5.*
-3. **Hosted vs self-hosted only:** *Recomendação: só self-hosted até 1.0.*
-4. **Telemetry/phone-home dos agents:** *Recomendação: opt-in, off por defeito.*
-5. **Licença AGPL fica?** *Recomendação: sim. Adicionar CLA só se aparecer cliente pagante.*
+## Original plan (weeks 1–8 to EA)
 
-## Cortar / adiar (opinião)
+Kept for reference. Weeks 1–4 shipped; week 5 onward is the live work.
 
-- Helm chart de Kubernetes — até alguém pedir
-- Multi-cluster federation, mobile app, marketplace, i18n para terceira língua — todos prematuros
-- Helm-side HSM — adicionar quando o número de devices justificar
+| Week | Focus | Status |
+| --- | --- | --- |
+| 1 | Alert rules CRUD UI (frontend + backend) + `Form` component | ✅ |
+| 2 | TOTP enrollment UI + login redirect + 404 page | ✅ |
+| 3 | Enrollment e2e test (blocks EA — load-bearing) | ✅ |
+| 4 | Deploy guide + bulk commands; test with a friend on a real Pi | ✅ guide + commands; ⏳ real-Pi test |
+| 5 | EA week: 2 friends onboarded, watch what breaks | ⏳ |
+| 6–7 | Cert rotation + Prometheus export — what you'll want the moment there's real traffic | ⏳ |
+| 8 | Kick off the external threat-model review | ⏳ |
 
-## Vigiar de perto
+## Open decisions (block work)
 
-- **Audit chain:** elegante mas frágil. Primeiro mismatch em produção vais querer um procedimento de re-keying documentado.
-- **WebSocket fan-out sob carga:** com 50+ dashboards concorrentes o `tokio::broadcast` começa a dropar — plano de migração para Redis pub/sub.
+1. **`update_agent` delivery:** GitHub Releases vs S3 vs self-served. *Recommendation: GitHub Releases until someone needs air-gapped.*
+2. **Multi-tenant separation:** shared DB with RLS vs DB-per-tenant. *Recommendation: shared + RLS until 1.5.*
+3. **Hosted vs self-hosted only:** *Recommendation: self-hosted only until 1.0.*
+4. **Agent telemetry / phone-home:** *Recommendation: opt-in, off by default.*
+5. **Keep the AGPL license?** *Recommendation: yes. Add a CLA only if a paying customer appears.*
+
+## Cut / defer (opinion)
+
+- Kubernetes Helm chart — until someone asks.
+- Multi-cluster federation, mobile app, marketplace, i18n for a third language — all premature.
+- Helm-side HSM — add when the device count justifies it.
+
+## Watch closely
+
+- **Audit chain:** elegant but fragile. The first mismatch in production, you'll want a documented re-keying procedure.
+- **WebSocket fan-out under load:** with 50+ concurrent dashboards `tokio::broadcast` starts dropping — plan a migration to Redis pub/sub.
