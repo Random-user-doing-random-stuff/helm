@@ -15,9 +15,13 @@
 
 #![cfg(feature = "integration")]
 
-use helm_server::storage;
+use base64::Engine;
+use helm_server::{bus::Bus, config::Config, crypto::ca::Ca, crypto::signing::CommandSigner, ingestion, storage, AppState};
+use helm_proto::v1::EnrollRequest;
+use rcgen::{CertificateParams, KeyPair};
+use sha2::{Digest, Sha256};
 use sqlx::PgPool;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// Single connection pool shared across tests. We don't reset the schema
 /// between tests — each test isolates itself by inserting tenants with a
@@ -272,4 +276,239 @@ async fn alerts_list_recent_is_tenant_scoped_and_ordered() {
 
     // Most recent first.
     assert!(t1_rows[0].fired_at >= t1_rows[1].fired_at);
+}
+
+// ── Enrollment: the load-bearing first-boot path ────────────────────────────
+//
+// Drives `ingestion::enroll::handle` directly with a real AppState (real
+// Postgres + a throwaway CA) — the gRPC trait impl above it is a 6-line
+// wrapper, so this covers the logic that actually matters: atomic token
+// claim, CSR → cert signing, device persist, and token→device binding.
+// The CSR is generated exactly the way `helm-agent` does (rcgen KeyPair +
+// CertificateParams::new([hostname]).serialize_request), so the wire shape
+// is genuine.
+
+fn enroll_tmp_dir() -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("helm-enroll-test-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// Minimal AppState backed by the real test pool + a fresh on-disk CA and
+/// command signer. Mirrors what `main.rs` assembles.
+async fn enroll_state(pool: &PgPool) -> AppState {
+    let d = enroll_tmp_dir();
+    let ca = Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap();
+    let signer = CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap();
+    let cfg = Config::load().expect("config defaults");
+    AppState {
+        cfg: Arc::new(cfg),
+        db: pool.clone(),
+        bus: Arc::new(Bus::new(64)),
+        ca: Arc::new(ca),
+        signer: Arc::new(signer),
+    }
+}
+
+/// Insert an enrollment token the way `helmctl enroll` does — raw token
+/// returned, SHA-256 stored — and return the raw token to hand to the
+/// "agent". `ttl_hours` may be negative to produce an already-expired token.
+async fn issue_enrollment_token(
+    pool: &PgPool,
+    tenant: uuid::Uuid,
+    user: uuid::Uuid,
+    ttl_hours: i64,
+) -> String {
+    let mut buf = [0u8; 32];
+    getrandom::fill(&mut buf).unwrap();
+    let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(buf);
+    let hash: [u8; 32] = Sha256::digest(token.as_bytes()).into();
+    let expires = chrono::Utc::now() + chrono::Duration::hours(ttl_hours);
+    sqlx::query(
+        r#"INSERT INTO helm.enrollment_tokens
+            (tenant_id, created_by, token_hash, expires_at)
+            VALUES ($1, $2, $3, $4)"#,
+    )
+    .bind(tenant)
+    .bind(user)
+    .bind(&hash[..])
+    .bind(expires)
+    .execute(pool)
+    .await
+    .unwrap();
+    token
+}
+
+/// Generate a CSR identically to `helm-agent::enrollment::enroll`.
+fn agent_csr(hostname: &str) -> Vec<u8> {
+    let key = KeyPair::generate().unwrap();
+    let params = CertificateParams::new(vec![hostname.to_string()]).unwrap();
+    params
+        .serialize_request(&key)
+        .unwrap()
+        .pem()
+        .unwrap()
+        .into_bytes()
+}
+
+#[tokio::test]
+#[ignore]
+async fn enroll_signs_cert_and_persists_device() {
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+    let user = make_user(&p, tenant).await;
+    let state = enroll_state(&p).await;
+
+    let hostname = format!("pi-{}", uuid::Uuid::new_v4());
+    let token = issue_enrollment_token(&p, tenant, user, 24).await;
+    let token_hash: [u8; 32] = Sha256::digest(token.as_bytes()).into();
+
+    let resp = ingestion::enroll::handle(
+        &state,
+        EnrollRequest {
+            enrollment_token: token,
+            hostname: hostname.clone(),
+            csr_pem: agent_csr(&hostname),
+            agent_version: "0.1.0".into(),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("enrollment should succeed");
+
+    // ── Response shape ──
+    let device_id: uuid::Uuid = resp.device_id.parse().expect("device_id is a uuid");
+    let cert = String::from_utf8(resp.cert_pem).unwrap();
+    assert!(
+        cert.contains("BEGIN CERTIFICATE") && cert.contains("END CERTIFICATE"),
+        "cert_pem should be a signed certificate"
+    );
+    assert_eq!(
+        String::from_utf8(resp.ca_bundle_pem).unwrap(),
+        state.ca.cert_pem,
+        "ca_bundle should be the issuing CA's own cert"
+    );
+    assert_eq!(
+        resp.valid_for_seconds,
+        state.cfg.device_cert_validity_days as i64 * 86_400
+    );
+
+    // ── Device row persisted in the right tenant, marked online ──
+    let (db_tenant, db_host, status): (uuid::Uuid, String, String) = sqlx::query_as(
+        "SELECT tenant_id, hostname, status::text FROM helm.devices WHERE id = $1",
+    )
+    .bind(device_id)
+    .fetch_one(&p)
+    .await
+    .unwrap();
+    assert_eq!(db_tenant, tenant);
+    assert_eq!(db_host, hostname);
+    assert_eq!(status, "online");
+
+    // ── Token claimed (used_at set) and bound to the new device ──
+    let (used_at, used_by): (Option<chrono::DateTime<chrono::Utc>>, Option<uuid::Uuid>) =
+        sqlx::query_as(
+            "SELECT used_at, used_by_device FROM helm.enrollment_tokens WHERE token_hash = $1",
+        )
+        .bind(&token_hash[..])
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert!(used_at.is_some(), "token should be marked used");
+    assert_eq!(used_by, Some(device_id), "token should bind to the device");
+}
+
+#[tokio::test]
+#[ignore]
+async fn enroll_rejects_replayed_token() {
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+    let user = make_user(&p, tenant).await;
+    let state = enroll_state(&p).await;
+
+    let hostname = format!("pi-{}", uuid::Uuid::new_v4());
+    let token = issue_enrollment_token(&p, tenant, user, 24).await;
+
+    // First enrollment claims the token.
+    ingestion::enroll::handle(
+        &state,
+        EnrollRequest {
+            enrollment_token: token.clone(),
+            hostname: hostname.clone(),
+            csr_pem: agent_csr(&hostname),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("first enrollment succeeds");
+
+    // Second enrollment with the same token must be rejected — the claim
+    // is an atomic `used_at IS NULL` guard.
+    let replay = ingestion::enroll::handle(
+        &state,
+        EnrollRequest {
+            enrollment_token: token,
+            hostname: format!("pi-{}", uuid::Uuid::new_v4()),
+            csr_pem: agent_csr("replay"),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert!(replay.is_err(), "a used token must not enroll a second device");
+}
+
+#[tokio::test]
+#[ignore]
+async fn enroll_rejects_expired_token() {
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+    let user = make_user(&p, tenant).await;
+    let state = enroll_state(&p).await;
+
+    // Already expired one hour ago.
+    let token = issue_enrollment_token(&p, tenant, user, -1).await;
+    let hostname = format!("pi-{}", uuid::Uuid::new_v4());
+    let res = ingestion::enroll::handle(
+        &state,
+        EnrollRequest {
+            enrollment_token: token,
+            hostname: hostname.clone(),
+            csr_pem: agent_csr(&hostname),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert!(res.is_err(), "expired tokens must be rejected");
+}
+
+#[tokio::test]
+#[ignore]
+async fn enroll_rejects_unknown_and_malformed_requests() {
+    let p = pool().await;
+    let state = enroll_state(&p).await;
+
+    // Unknown token (never inserted).
+    let unknown = ingestion::enroll::handle(
+        &state,
+        EnrollRequest {
+            enrollment_token: "totally-made-up".into(),
+            hostname: "pi-x".into(),
+            csr_pem: agent_csr("pi-x"),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert!(unknown.is_err(), "unknown token must be rejected");
+
+    // Missing required fields — caught before any DB work.
+    for req in [
+        EnrollRequest { enrollment_token: String::new(), hostname: "h".into(), csr_pem: agent_csr("h"), ..Default::default() },
+        EnrollRequest { enrollment_token: "t".into(), hostname: String::new(), csr_pem: agent_csr("h"), ..Default::default() },
+        EnrollRequest { enrollment_token: "t".into(), hostname: "h".into(), csr_pem: Vec::new(), ..Default::default() },
+    ] {
+        assert!(
+            ingestion::enroll::handle(&state, req).await.is_err(),
+            "missing required field must be rejected"
+        );
+    }
 }

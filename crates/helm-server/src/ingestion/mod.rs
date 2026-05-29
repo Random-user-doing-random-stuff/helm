@@ -1,6 +1,11 @@
 //! gRPC ingestion gateway. Holds bidirectional streams from agents.
 
-mod enroll;
+// `enroll` is public so the integration suite can drive the full
+// server-side enrollment path (token claim → CSR signing → device
+// insert → token binding) against a real Postgres + CA without standing
+// up a gRPC listener. The `AgentService::enroll` impl below is a thin
+// wrapper over `enroll::handle`.
+pub mod enroll;
 mod identify;
 mod stream;
 

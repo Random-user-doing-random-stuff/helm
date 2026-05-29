@@ -20,7 +20,7 @@ Effort: **S** = 1–2 days · **M** = 3–7 days · **L** = 2–3 weeks · **XL*
 See [`docs/handoff.md`](handoff.md). Short version:
 
 - ✅ End-to-end working: login, fleet, device detail with live charts + commands, themes, `/docs`, `/dev/gallery`.
-- ✅ Test pyramid: 54 Rust unit + 109 vitest + 6 integration (pg16/pg17) + 7 Playwright + proptest + mutation testing.
+- ✅ Test pyramid: 54 Rust unit + 187 vitest + 10 integration (pg16/pg17, incl. enrollment e2e) + 7 Playwright + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: enrollment, metric collection on Pi, command executor on Linux.
 - 🟥 Stubbed: alert rules UI, bulk commands, TOTP enrollment UI, cert rotation, `update_agent`, `run_script`.
 
@@ -73,7 +73,7 @@ Todos shipped 2026-05-22 — disponíveis no `/dev/gallery` para visualizar.
 
 ## Agent (`helm-agent`)
 
-- [ ] **EA · M** — Enrollment e2e test (load-bearing, actualmente sem cobertura)
+- [x] **EA · M** — Enrollment e2e test — server-side path (token claim → CSR sign → device persist → token binding → replay/expiry rejection) in `helm-server/tests/integration.rs`, real Postgres + CA. Falta só validar contra um agente real num Pi.
 - [ ] **1.0 · M** — `RotateCert` background task — rotação 7 dias antes do expiry
 - [ ] **1.0 · L** — `update_agent` flow: A/B partition + rollback (escrever ADR primeiro)
 - [ ] **1.0 · M** — `run_script` real: match SHA-256 contra `/etc/fleet/scripts/`
