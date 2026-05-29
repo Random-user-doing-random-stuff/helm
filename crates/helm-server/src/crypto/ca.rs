@@ -74,6 +74,24 @@ impl Ca {
         let signed = csr.signed_by(&self.issuer)?;
         Ok(signed.pem())
     }
+
+    /// Issue a fresh leaf identity for the gRPC server itself (the cert it
+    /// presents to agents during the mTLS handshake), signed by this CA.
+    /// `sans` are the names/IPs agents will connect to (e.g. "localhost",
+    /// "127.0.0.1", a tailnet hostname). Returns `(cert_pem, key_pem)`.
+    pub fn issue_server_identity(
+        &self,
+        sans: &[String],
+        validity_days: u32,
+    ) -> anyhow::Result<(String, String)> {
+        let mut params = CertificateParams::new(sans.to_vec())?;
+        params.is_ca = IsCa::NoCa;
+        params.not_before = OffsetDateTime::now_utc() - Duration::hours(1);
+        params.not_after = OffsetDateTime::now_utc() + Duration::days(validity_days as i64);
+        let key = KeyPair::generate()?;
+        let cert = params.signed_by(&key, &self.issuer)?;
+        Ok((cert.pem(), key.serialize_pem()))
+    }
 }
 
 fn make_ca_params() -> Result<CertificateParams, rcgen::Error> {
@@ -115,6 +133,27 @@ mod tests {
         drop(first);
         let second = Ca::load_or_generate(&cert, &key).unwrap();
         assert_eq!(pem_before, second.cert_pem);
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn issues_a_distinct_server_leaf_each_time() {
+        let d = tmp_dir();
+        let ca = Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap();
+
+        let sans = vec!["localhost".to_string(), "127.0.0.1".to_string()];
+        let (cert, key) = ca.issue_server_identity(&sans, 825).unwrap();
+
+        assert!(cert.contains("BEGIN CERTIFICATE") && cert.contains("END CERTIFICATE"));
+        assert!(key.contains("PRIVATE KEY"));
+        // It's a leaf, not the CA's own self-signed cert.
+        assert_ne!(cert, ca.cert_pem);
+
+        // A second issuance mints a fresh keypair (no key reuse across leaves).
+        let (cert2, key2) = ca.issue_server_identity(&sans, 825).unwrap();
+        assert_ne!(key, key2);
+        assert_ne!(cert, cert2);
+
         std::fs::remove_dir_all(&d).ok();
     }
 

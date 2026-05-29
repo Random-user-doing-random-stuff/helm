@@ -61,6 +61,7 @@ Todos shipped 2026-05-22 — disponíveis no `/dev/gallery` para visualizar.
 - [x] **EA · M** — REST CRUD para `alert_rules` (POST/PUT/DELETE/list)
 - [x] **1.0 · M** — REST CRUD para `scripts`, `users`, `tenants` (tenants é read-only por agora)
 - [x] **EA · S** — Bulk command dispatch endpoint (`POST /commands/bulk`, per-device tx)
+- [x] **1.0 · M** — mTLS gRPC transport: `ingestion::serve` negotiates TLS + requires a CA-signed client cert (`ServerTlsConfig` + client-CA root); `helmctl bootstrap` issues the server leaf; agent already presents its enrolled cert. Verified by an in-process handshake test (accepts enrolled cert, rejects no-cert). Fixed the rustls-provider startup panic this surfaced.
 - [ ] **1.0 · M** — `helm.user_tenants` join table + JWT re-issue p/ tenant switching
 - [ ] **1.0 · M** — gRPC `RotateCert` RPC + handler
 - [ ] **1.0 · L** — `update_agent` backend: binary store + URLs assinados + signature manifest

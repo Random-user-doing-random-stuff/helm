@@ -10,7 +10,7 @@ mod identify;
 mod stream;
 
 use crate::AppState;
-use tonic::transport::Server;
+use tonic::transport::{Certificate, Identity, Server, ServerTlsConfig};
 
 use helm_proto::v1::agent_service_server::AgentServiceServer;
 
@@ -18,31 +18,57 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
     let addr = state.cfg.grpc_bind.parse()?;
     tracing::info!(bind = %addr, insecure = state.cfg.insecure, "grpc listening");
 
-    let svc = AgentSvc {
-        state: state.clone(),
-    };
-
     let mut builder = Server::builder();
 
-    // For now we ship insecure plain HTTP/2 — mTLS will be added in a follow-up
-    // commit. Production deployments should put this behind a TLS-terminating
-    // proxy with client-cert verification (e.g. Envoy, nginx).
-    if !state.cfg.insecure {
+    if state.cfg.insecure {
         tracing::warn!(
-            "running gRPC without server-side TLS (use a TLS-terminating proxy in prod)"
+            "running gRPC in INSECURE mode — plain HTTP/2 + header identity. Dev/CI only; \
+             put real deployments behind a private network."
         );
+    } else {
+        // rustls 0.23 won't auto-pick a provider when more than one is in the
+        // dependency graph (we pull both ring via tonic's `tls-ring` and
+        // aws-lc-rs via rustls defaults). Install ring explicitly before any
+        // TLS config is built, or the first handshake panics. Idempotent.
+        let _ = rustls::crypto::ring::default_provider().install_default();
+
+        // mTLS: present our CA-signed leaf, and require + verify a client cert
+        // signed by the same CA. `identify::identify` then maps the verified
+        // peer cert's fingerprint to a device row.
+        builder = builder.tls_config(server_tls(&state)?)?;
+        tracing::info!("grpc mTLS enabled — client certificate required");
     }
 
     builder
-        .add_service(AgentServiceServer::new(svc))
+        .add_service(AgentServiceServer::new(AgentSvc::new(state)))
         .serve(addr)
         .await?;
     Ok(())
 }
 
+/// Build the gRPC server's TLS config from the on-disk identity + CA. Pulled
+/// out so the integration suite can exercise the same construction.
+pub fn server_tls(state: &AppState) -> anyhow::Result<ServerTlsConfig> {
+    let read = |p: &std::path::Path| {
+        std::fs::read(p).map_err(|e| anyhow::anyhow!("read {}: {e}", p.display()))
+    };
+    let cert = read(&state.cfg.tls_cert_path)?;
+    let key = read(&state.cfg.tls_key_path)?;
+    let ca = read(&state.cfg.ca_cert_path)?;
+    Ok(ServerTlsConfig::new()
+        .identity(Identity::from_pem(cert, key))
+        .client_ca_root(Certificate::from_pem(ca)))
+}
+
 #[derive(Clone)]
 pub struct AgentSvc {
     state: AppState,
+}
+
+impl AgentSvc {
+    pub fn new(state: AppState) -> Self {
+        Self { state }
+    }
 }
 
 use std::pin::Pin;

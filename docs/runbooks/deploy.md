@@ -16,18 +16,24 @@ Helm's device identity has **two modes** (see `crates/helm-server/src/ingestion/
 
 | Mode | How the device is identified | State today |
 |------|------------------------------|-------------|
-| `insecure` | `x-helm-tenant` + `x-helm-hostname` metadata headers; device auto-registers on first connect | ✅ wired |
-| mTLS | client-cert fingerprint stored in `helm.devices.cert_fingerprint` | ⚠️ identify path exists, but the gRPC server does **not** yet negotiate TLS / request client certs (`ingestion::serve` ships plain HTTP/2) |
+| `insecure` | `x-helm-tenant` + `x-helm-hostname` metadata headers; device auto-registers on first connect | ✅ wired — **dev/CI only** |
+| mTLS | client-cert fingerprint stored in `helm.devices.cert_fingerprint` | ✅ wired — `ingestion::serve` negotiates TLS and requires a CA-signed client cert; `bootstrap` provisions the server's leaf |
 
-**Therefore, until mTLS transport lands, run in `insecure` mode and make the
-server reachable only over a private network (Tailscale or WireGuard).** Helm
-is not an internet-facing bastion — see `docs/architecture/threat-model.md`.
+mTLS is the production mode. Set `HELM_SERVER__INSECURE=false`, enrol each
+device (so it has a CA-signed client cert), and the server will reject any
+agent that doesn't present one. Still keep the control plane on a private
+network — defence in depth, not a bastion (see
+`docs/architecture/threat-model.md`).
 
-Enrolment (`helmctl enroll`) is still worth doing: it pre-registers the device
-row with its tenant and provisions a signed client cert on the Pi, which is
-exactly what becomes load-bearing the moment mTLS transport is switched on.
-This runbook covers both the header path (fastest) and the enrolment path
-(forward-compatible).
+> **Server-cert SAN caveat.** `helmctl bootstrap` issues the server's leaf
+> with SANs `localhost` + `127.0.0.1` (fine for a single-box dev setup). For a
+> real deployment, agents connect to a tailnet IP/hostname, so that name must
+> be in the server cert's SAN or the TLS handshake fails. Regenerate the leaf
+> with your host before going live (delete `secrets/server.{crt,key}` and
+> re-run `bootstrap` after adding the host, or issue it with your own tooling).
+
+`insecure` mode remains available for quick dev fleets: agents identify by
+tenant + hostname headers and auto-register, no enrolment needed.
 
 ---
 
@@ -179,7 +185,9 @@ sudo mkdir -p /etc/helm /var/lib/helm-agent
 `/etc/helm/agent.toml`:
 
 ```toml
-server_url = "http://100.x.y.z:50051"   # the host's tailnet IP
+# mTLS: use https:// so the agent does a TLS handshake. (http:// + insecure
+# for the dev/header path.)
+server_url = "https://100.x.y.z:50051"   # the host's tailnet IP (must be in the server cert SAN)
 tenant     = "dev"
 # First-boot only: drop the token here. The agent deletes it after a
 # successful enrolment.
@@ -188,17 +196,19 @@ cert_path      = "/var/lib/helm-agent/agent.crt"
 key_path       = "/var/lib/helm-agent/agent.key"
 ca_bundle_path = "/var/lib/helm-agent/ca.crt"
 sample_interval_seconds = 5
-# insecure = true   # see note below
+# insecure = true   # dev/header path only — see note below
 ```
 
-> **insecure vs enrolment.** With `insecure = true` (the only mode the server
-> transport supports today) the agent identifies by tenant + hostname headers
-> and you can skip the token entirely. Leaving `insecure` unset/false makes the
-> agent run the enrolment flow first (generate keypair → CSR → receive a signed
-> cert), which registers the device row and stores the cert for when mTLS lands.
-> For EA, set `insecure = true` **and** still enrol once so the device is
-> properly registered — the agent will use headers on the wire but the cert is
-> provisioned for later.
+> **mTLS vs insecure.** Leaving `insecure` unset/false (the production mode)
+> makes the agent enrol on first boot — generate keypair → CSR → receive a
+> CA-signed client cert — then connect over mTLS, presenting that cert. The
+> server verifies it against the CA and maps the fingerprint to the device.
+> Use `https://` in `server_url`, and make sure the host you connect to is in
+> the server cert's SAN (see the SAN caveat above).
+>
+> With `insecure = true` the agent skips enrolment, talks plain HTTP/2
+> (`http://`), and identifies by tenant + hostname headers — quick for dev
+> fleets on a trusted network, never for production.
 
 Drop the token and start it:
 

@@ -10,7 +10,7 @@
 
 use base64::Engine;
 use clap::Parser;
-use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair};
+use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
 use std::path::PathBuf;
 use std::time::Duration;
 use time::OffsetDateTime;
@@ -60,6 +60,9 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
 
     println!("→ Ensuring CA…");
     ensure_ca(&args.secrets_dir)?;
+
+    println!("→ Ensuring server TLS identity…");
+    ensure_server_cert(&args.secrets_dir)?;
 
     println!("→ Ensuring JWT secret…");
     let jwt_secret = ensure_random_secret(&args.secrets_dir.join("jwt.secret"))?;
@@ -148,6 +151,37 @@ fn ensure_ca(dir: &std::path::Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Issue the gRPC server's own leaf identity (presented to agents in the
+/// mTLS handshake), signed by the CA we just ensured. Idempotent. Dev SANs
+/// are localhost + 127.0.0.1; regenerate with your real host for prod — see
+/// docs/runbooks/deploy.md.
+fn ensure_server_cert(dir: &std::path::Path) -> anyhow::Result<()> {
+    let cert_path = dir.join("server.crt");
+    let key_path = dir.join("server.key");
+    if cert_path.exists() && key_path.exists() {
+        return Ok(());
+    }
+
+    // Reconstruct the CA issuer from the key on disk (same fixed CN as the
+    // server's crypto::ca uses, so the issued cert's issuer field matches).
+    let ca_key = KeyPair::from_pem(&std::fs::read_to_string(dir.join("ca.key"))?)?;
+    let mut ca_params = CertificateParams::new(vec!["Helm Internal CA".into()])?;
+    ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    let issuer = Issuer::new(ca_params, ca_key);
+
+    let mut params = CertificateParams::new(vec!["localhost".into(), "127.0.0.1".into()])?;
+    params.is_ca = IsCa::NoCa;
+    params.not_before = OffsetDateTime::now_utc() - time::Duration::hours(1);
+    params.not_after = OffsetDateTime::now_utc() + time::Duration::days(825);
+
+    let key = KeyPair::generate()?;
+    let cert = params.signed_by(&key, &issuer)?;
+    std::fs::write(&cert_path, cert.pem())?;
+    std::fs::write(&key_path, key.serialize_pem())?;
+    restrict_perms(&key_path);
+    Ok(())
+}
+
 fn ensure_signing_key(path: &std::path::Path) -> anyhow::Result<()> {
     if path.exists() {
         return Ok(());
@@ -187,6 +221,8 @@ fn write_dev_env(args: &Args, jwt_secret: &str) -> anyhow::Result<()> {
          HELM_SERVER__JWT_SECRET={jwt_secret}\n\
          HELM_SERVER__CA_KEY_PATH={secrets}/ca.key\n\
          HELM_SERVER__CA_CERT_PATH={secrets}/ca.crt\n\
+         HELM_SERVER__TLS_CERT_PATH={secrets}/server.crt\n\
+         HELM_SERVER__TLS_KEY_PATH={secrets}/server.key\n\
          HELM_SERVER__INSECURE=true\n\
          HELM_AGENT__SERVER_URL=http://localhost:50051\n\
          HELM_AGENT__INSECURE=true\n\

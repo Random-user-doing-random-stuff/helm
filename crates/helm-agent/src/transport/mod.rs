@@ -273,6 +273,11 @@ async fn build_channel(cfg: &Config) -> anyhow::Result<Channel> {
         return Ok(endpoint.connect().await?);
     }
 
+    // rustls 0.23 needs an explicit provider when more than one is in the
+    // graph (ring via tonic's tls-ring + aws-lc-rs via rustls defaults), or
+    // the first handshake panics. Install ring once. Idempotent.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
     let cert = std::fs::read(&cfg.cert_path)?;
     let key = std::fs::read(&cfg.key_path)?;
     let ca = std::fs::read(&cfg.ca_bundle_path)?;

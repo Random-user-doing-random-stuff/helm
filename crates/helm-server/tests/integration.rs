@@ -16,8 +16,11 @@
 #![cfg(feature = "integration")]
 
 use base64::Engine;
-use helm_server::{bus::Bus, config::Config, crypto::ca::Ca, crypto::signing::CommandSigner, ingestion, storage, AppState};
 use helm_proto::v1::EnrollRequest;
+use helm_server::{
+    bus::Bus, config::Config, crypto::ca::Ca, crypto::signing::CommandSigner, ingestion, storage,
+    AppState,
+};
 use rcgen::{CertificateParams, KeyPair};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -394,13 +397,12 @@ async fn enroll_signs_cert_and_persists_device() {
     );
 
     // ── Device row persisted in the right tenant, marked online ──
-    let (db_tenant, db_host, status): (uuid::Uuid, String, String) = sqlx::query_as(
-        "SELECT tenant_id, hostname, status::text FROM helm.devices WHERE id = $1",
-    )
-    .bind(device_id)
-    .fetch_one(&p)
-    .await
-    .unwrap();
+    let (db_tenant, db_host, status): (uuid::Uuid, String, String) =
+        sqlx::query_as("SELECT tenant_id, hostname, status::text FROM helm.devices WHERE id = $1")
+            .bind(device_id)
+            .fetch_one(&p)
+            .await
+            .unwrap();
     assert_eq!(db_tenant, tenant);
     assert_eq!(db_host, hostname);
     assert_eq!(status, "online");
@@ -454,7 +456,10 @@ async fn enroll_rejects_replayed_token() {
         },
     )
     .await;
-    assert!(replay.is_err(), "a used token must not enroll a second device");
+    assert!(
+        replay.is_err(),
+        "a used token must not enroll a second device"
+    );
 }
 
 #[tokio::test]
@@ -502,13 +507,166 @@ async fn enroll_rejects_unknown_and_malformed_requests() {
 
     // Missing required fields — caught before any DB work.
     for req in [
-        EnrollRequest { enrollment_token: String::new(), hostname: "h".into(), csr_pem: agent_csr("h"), ..Default::default() },
-        EnrollRequest { enrollment_token: "t".into(), hostname: String::new(), csr_pem: agent_csr("h"), ..Default::default() },
-        EnrollRequest { enrollment_token: "t".into(), hostname: "h".into(), csr_pem: Vec::new(), ..Default::default() },
+        EnrollRequest {
+            enrollment_token: String::new(),
+            hostname: "h".into(),
+            csr_pem: agent_csr("h"),
+            ..Default::default()
+        },
+        EnrollRequest {
+            enrollment_token: "t".into(),
+            hostname: String::new(),
+            csr_pem: agent_csr("h"),
+            ..Default::default()
+        },
+        EnrollRequest {
+            enrollment_token: "t".into(),
+            hostname: "h".into(),
+            csr_pem: Vec::new(),
+            ..Default::default()
+        },
     ] {
         assert!(
             ingestion::enroll::handle(&state, req).await.is_err(),
             "missing required field must be rejected"
         );
     }
+}
+
+// ── mTLS transport: the wire-level enforcement ──────────────────────────────
+//
+// Boots the real gRPC server with `ServerTlsConfig` (CA-signed leaf +
+// client-CA root) on an ephemeral port, then proves the keystone: a client
+// presenting a CA-signed (enrolled) cert is accepted, and a client with no
+// cert is rejected by the handshake. This is the first time the mTLS path is
+// exercised end to end — the agent half (ClientTlsConfig) was already wired.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore]
+async fn mtls_requires_a_ca_signed_client_cert() {
+    use helm_proto::v1::agent_service_client::AgentServiceClient;
+    use helm_proto::v1::agent_service_server::AgentServiceServer;
+    use helm_proto::v1::AgentMessage;
+    use helm_server::ingestion::{server_tls, AgentSvc};
+    use tonic::transport::server::TcpIncoming;
+    use tonic::transport::{Certificate, ClientTlsConfig, Endpoint, Identity, Server};
+
+    // Pick rustls' crypto provider explicitly (both ring + aws-lc-rs are in
+    // the graph). Idempotent; the server installs the same one, this covers
+    // the client side + any race with the server task.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+    let user = make_user(&p, tenant).await;
+
+    // CA + the server's own leaf, on disk.
+    let d = enroll_tmp_dir();
+    let ca = Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap();
+    let (srv_cert, srv_key) = ca
+        .issue_server_identity(&["localhost".into(), "127.0.0.1".into()], 825)
+        .unwrap();
+    std::fs::write(d.join("server.crt"), &srv_cert).unwrap();
+    std::fs::write(d.join("server.key"), &srv_key).unwrap();
+    let ca_cert_pem = ca.cert_pem.clone();
+
+    // mTLS AppState: insecure off, TLS paths pointed at the leaf we just wrote.
+    let mut cfg = Config::load().expect("config");
+    cfg.insecure = false;
+    cfg.ca_cert_path = d.join("ca.crt");
+    cfg.tls_cert_path = d.join("server.crt");
+    cfg.tls_key_path = d.join("server.key");
+    let state = AppState {
+        cfg: Arc::new(cfg),
+        db: p.clone(),
+        bus: Arc::new(Bus::new(64)),
+        ca: Arc::new(ca),
+        signer: Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    };
+
+    // Enrol a device → its signed client cert. Keep the agent keypair so we
+    // can present (cert, key) as the client identity.
+    let hostname = format!("pi-{}", uuid::Uuid::new_v4());
+    let agent_key = KeyPair::generate().unwrap();
+    let agent_key_pem = agent_key.serialize_pem();
+    let csr = {
+        let params = CertificateParams::new(vec![hostname.clone()]).unwrap();
+        params.serialize_request(&agent_key).unwrap().pem().unwrap()
+    };
+    let token = issue_enrollment_token(&p, tenant, user, 24).await;
+    let client_cert_pem = ingestion::enroll::handle(
+        &state,
+        EnrollRequest {
+            enrollment_token: token,
+            hostname: hostname.clone(),
+            csr_pem: csr.into_bytes(),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("enroll")
+    .cert_pem;
+
+    // Boot the mTLS gRPC server on an ephemeral port.
+    let incoming = TcpIncoming::bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let addr = incoming.local_addr().unwrap();
+    let tls = server_tls(&state).unwrap();
+    tokio::spawn(async move {
+        Server::builder()
+            .tls_config(tls)
+            .unwrap()
+            .add_service(AgentServiceServer::new(AgentSvc::new(state)))
+            .serve_with_incoming(incoming)
+            .await
+            .ok();
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+
+    let url = format!("https://127.0.0.1:{}", addr.port());
+    // Empty outbound stream — we only need the `stream()` call to resolve,
+    // which happens once the server's handler runs `identify` and returns
+    // response headers. That's the mTLS gate.
+    let empty = || tokio_stream::iter(Vec::<AgentMessage>::new());
+
+    // (a) enrolled cert → accepted.
+    let good = ClientTlsConfig::new()
+        .identity(Identity::from_pem(
+            client_cert_pem.clone(),
+            agent_key_pem.clone().into_bytes(),
+        ))
+        .ca_certificate(Certificate::from_pem(ca_cert_pem.clone()))
+        .domain_name("localhost");
+    let ch = Endpoint::from_shared(url.clone())
+        .unwrap()
+        .tls_config(good)
+        .unwrap()
+        .connect()
+        .await
+        .expect("mTLS connect with an enrolled cert should succeed");
+    let opened = AgentServiceClient::new(ch).stream(empty()).await;
+    assert!(
+        opened.is_ok(),
+        "server should accept a stream from an enrolled client cert: {opened:?}"
+    );
+
+    // (b) no client cert → rejected (handshake or first RPC fails).
+    let no_id = ClientTlsConfig::new()
+        .ca_certificate(Certificate::from_pem(ca_cert_pem))
+        .domain_name("localhost");
+    let res = Endpoint::from_shared(url)
+        .unwrap()
+        .tls_config(no_id)
+        .unwrap()
+        .connect()
+        .await;
+    let rejected = match res {
+        Ok(ch) => AgentServiceClient::new(ch).stream(empty()).await.is_err(),
+        Err(_) => true,
+    };
+    assert!(
+        rejected,
+        "server must reject a client presenting no certificate"
+    );
+
+    std::fs::remove_dir_all(&d).ok();
 }
