@@ -12,7 +12,7 @@
     multiple = false,
     maxSizeBytes,
     files = $bindable<File[]>([]),
-    onchange
+    onchange,
   }: {
     accept?: string;
     multiple?: boolean;
@@ -85,14 +85,7 @@
     {/if}
   </button>
 
-  <input
-    bind:this={input}
-    type="file"
-    {accept}
-    {multiple}
-    hidden
-    onchange={onPick}
-  />
+  <input bind:this={input} type="file" {accept} {multiple} hidden onchange={onPick} />
 
   {#if error}
     <p class="error" role="alert">{error}</p>
@@ -100,12 +93,17 @@
 
   {#if files.length > 0}
     <ul class="files">
-      {#each files as f, i}
+      {#each files as f, i (i)}
         <li>
           <Icon icon={FileIcon} size="sm" />
           <span class="name mono">{f.name}</span>
           <span class="size">{formatSize(f.size)}</span>
-          <button class="remove" type="button" aria-label={`Remove ${f.name}`} onclick={() => remove(i)}>
+          <button
+            class="remove"
+            type="button"
+            aria-label={`Remove ${f.name}`}
+            onclick={() => remove(i)}
+          >
             <Icon icon={X} size="sm" />
           </button>
         </li>
@@ -115,7 +113,11 @@
 </div>
 
 <style>
-  .wrap { display: flex; flex-direction: column; gap: var(--space-2); }
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
   .dropzone {
     display: flex;
     flex-direction: column;
@@ -127,7 +129,9 @@
     background: var(--color-bg-surface);
     color: var(--color-text-secondary);
     cursor: pointer;
-    transition: border-color var(--duration-fast), background var(--duration-fast);
+    transition:
+      border-color var(--duration-fast),
+      background var(--duration-fast);
     font: inherit;
     text-align: center;
   }
@@ -137,8 +141,13 @@
     background: var(--color-brand-50);
     color: var(--color-text-primary);
   }
-  .primary { font-size: var(--text-sm); }
-  .secondary { font-size: var(--text-xs); color: var(--color-text-tertiary); }
+  .primary {
+    font-size: var(--text-sm);
+  }
+  .secondary {
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+  }
 
   .error {
     margin: 0;
@@ -163,8 +172,18 @@
     border-radius: var(--radius-md);
     font-size: var(--text-sm);
   }
-  .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .size { color: var(--color-text-tertiary); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+  .name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .size {
+    color: var(--color-text-tertiary);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
   .remove {
     appearance: none;
     background: transparent;
@@ -174,5 +193,8 @@
     padding: var(--space-1);
     border-radius: var(--radius-sm);
   }
-  .remove:hover { background: var(--color-bg-muted); color: var(--color-status-critical); }
+  .remove:hover {
+    background: var(--color-bg-muted);
+    color: var(--color-status-critical);
+  }
 </style>

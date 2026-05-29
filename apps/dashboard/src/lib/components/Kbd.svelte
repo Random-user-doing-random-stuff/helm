@@ -3,7 +3,7 @@
 </script>
 
 <span class="kbd">
-  {#each keys as k, i}
+  {#each keys as k, i (i)}
     <kbd>{k}</kbd>{#if i < keys.length - 1}<span class="plus" aria-hidden="true">+</span>{/if}
   {/each}
 </span>
@@ -29,5 +29,8 @@
     font-size: var(--text-2xs);
     text-align: center;
   }
-  .plus { color: var(--color-text-tertiary); font-size: var(--text-2xs); }
+  .plus {
+    color: var(--color-text-tertiary);
+    font-size: var(--text-2xs);
+  }
 </style>

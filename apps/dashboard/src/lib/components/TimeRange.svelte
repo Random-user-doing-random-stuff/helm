@@ -16,13 +16,16 @@
     { id: '6h', label: '6 h', minutes: 360 },
     { id: '24h', label: '24 h', minutes: 1440 },
     { id: '7d', label: '7 d', minutes: 10080 },
-    { id: '30d', label: '30 d', minutes: 43200 }
+    { id: '30d', label: '30 d', minutes: 43200 },
   ];
 
   let {
+    // `no-useless-assignment` misfires here: a $bindable default is the value
+    // used when the parent doesn't bind, not a dead store overwritten later.
+    // eslint-disable-next-line no-useless-assignment
     value = $bindable<Range | null>(null),
     preset = $bindable<string>('1h'),
-    onchange
+    onchange,
   }: {
     value?: Range | null;
     preset?: string;
@@ -110,9 +113,13 @@
     font: inherit;
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
-    transition: background var(--duration-fast), color var(--duration-fast);
+    transition:
+      background var(--duration-fast),
+      color var(--duration-fast);
   }
-  .chip:hover { color: var(--color-text-primary); }
+  .chip:hover {
+    color: var(--color-text-primary);
+  }
   .chip[data-active='true'] {
     background: var(--color-bg-surface);
     color: var(--color-text-primary);
@@ -129,8 +136,16 @@
     border: var(--border-width) solid var(--color-border-default);
     border-radius: var(--radius-md);
   }
-  .custom label { display: flex; flex-direction: column; gap: var(--space-1); flex: 1; }
-  .custom label span { font-size: var(--text-xs); color: var(--color-text-tertiary); }
+  .custom label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    flex: 1;
+  }
+  .custom label span {
+    font-size: var(--text-xs);
+    color: var(--color-text-tertiary);
+  }
   .apply {
     height: 32px;
     padding: 0 var(--space-4);
@@ -143,5 +158,7 @@
     font-weight: var(--weight-medium);
     cursor: pointer;
   }
-  .apply:hover { background: var(--color-brand-700); }
+  .apply:hover {
+    background: var(--color-brand-700);
+  }
 </style>

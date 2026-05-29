@@ -72,18 +72,18 @@
     { value: 'stage', label: 'Staging' },
     { value: 'dev', label: 'Development' },
     { value: 'eu-west', label: 'EU West' },
-    { value: 'us-east', label: 'US East' }
+    { value: 'us-east', label: 'US East' },
   ];
   const tableRows = Array.from({ length: 23 }, (_, i) => ({
     id: `dev-${i.toString().padStart(3, '0')}`,
     hostname: `pi-${i.toString().padStart(3, '0')}`,
     cpu: Math.round(20 + Math.random() * 60),
-    uptimeDays: Math.round(Math.random() * 90)
+    uptimeDays: Math.round(Math.random() * 90),
   }));
   const tableColumns = [
     { id: 'hostname', header: 'Hostname', sortable: true },
     { id: 'cpu', header: 'CPU %', sortable: true, align: 'right' as const },
-    { id: 'uptimeDays', header: 'Up (days)', sortable: true, align: 'right' as const }
+    { id: 'uptimeDays', header: 'Up (days)', sortable: true, align: 'right' as const },
   ];
 
   // Demo form state
@@ -100,8 +100,9 @@
   const now = Math.floor(Date.now() / 1000);
   const sparkData = [10, 12, 9, 14, 18, 16, 22, 19, 25, 23, 28, 26, 30];
   const chartTs = Array.from({ length: 60 }, (_, i) => now - (59 - i) * 60);
-  const chartVals = Array.from({ length: 60 }, (_, i) =>
-    40 + 20 * Math.sin(i / 5) + (Math.random() - 0.5) * 5
+  const chartVals = Array.from(
+    { length: 60 },
+    (_, i) => 40 + 20 * Math.sin(i / 5) + (Math.random() - 0.5) * 5,
   );
 </script>
 
@@ -145,10 +146,17 @@
 <section>
   <span class="lbl">Vital cells (Fleet KPI band)</span>
   <div class="vital-band">
-    <Vital label="ONLINE"  value={24} max={28} tone="ok"   sub="of 28"          index="01" />
-    <Vital label="DEGRADED" value={3}        tone="warn" sub="needs attention" index="02" />
-    <Vital label="CRITICAL" value={1}        tone="crit" sub="unreachable"     index="03" />
-    <Vital label="AVG CPU"  value="42%"      tone="ok"   sub="peak 78%"        spark={[20,22,21,28,26,30,38,42,46,50,42]} index="04" />
+    <Vital label="ONLINE" value={24} max={28} tone="ok" sub="of 28" index="01" />
+    <Vital label="DEGRADED" value={3} tone="warn" sub="needs attention" index="02" />
+    <Vital label="CRITICAL" value={1} tone="crit" sub="unreachable" index="03" />
+    <Vital
+      label="AVG CPU"
+      value="42%"
+      tone="ok"
+      sub="peak 78%"
+      spark={[20, 22, 21, 28, 26, 30, 38, 42, 46, 50, 42]}
+      index="04"
+    />
   </div>
 </section>
 
@@ -156,16 +164,16 @@
   <span class="lbl">SevTile (Alerts)</span>
   <div class="sev-band">
     <SevTile label="CRITICAL" count={4} tone="crit" index="01" on onclick={() => {}} />
-    <SevTile label="WARNING"  count={7} tone="warn" index="02" on onclick={() => {}} />
-    <SevTile label="INFO"     count={2} tone="info" index="03" on={false} onclick={() => {}} />
+    <SevTile label="WARNING" count={7} tone="warn" index="02" on onclick={() => {}} />
+    <SevTile label="INFO" count={2} tone="info" index="03" on={false} onclick={() => {}} />
   </div>
 </section>
 
 <section>
   <span class="lbl">MetricBar</span>
   <div class="col" style="max-width:360px">
-    <MetricBar value={42} tone="ok"   label="CPU"  />
-    <MetricBar value={73} tone="warn" label="MEM"  />
+    <MetricBar value={42} tone="ok" label="CPU" />
+    <MetricBar value={73} tone="warn" label="MEM" />
     <MetricBar value={91} tone="crit" label="DISK" />
     <MetricBar value={null} tone="ok" label="TEMP" />
   </div>
@@ -174,32 +182,48 @@
 <section>
   <span class="lbl">BigMetric</span>
   <div class="bigm-band">
-    <BigMetric label="CPU"  value={42}   unit="%"  tone="ok"   hist={[20,22,21,28,26,30,38,42]} windowLabel="60m" />
-    <BigMetric label="MEM"  value={67}   unit="%"  tone="warn" hist={[50,55,60,62,64,66,67]}    windowLabel="60m" />
-    <BigMetric label="TEMP" value={null} unit="°C" tone="ok"   hist={[]}                         windowLabel="60m" />
+    <BigMetric
+      label="CPU"
+      value={42}
+      unit="%"
+      tone="ok"
+      hist={[20, 22, 21, 28, 26, 30, 38, 42]}
+      windowLabel="60m"
+    />
+    <BigMetric
+      label="MEM"
+      value={67}
+      unit="%"
+      tone="warn"
+      hist={[50, 55, 60, 62, 64, 66, 67]}
+      windowLabel="60m"
+    />
+    <BigMetric label="TEMP" value={null} unit="°C" tone="ok" hist={[]} windowLabel="60m" />
   </div>
 </section>
 
 <section>
   <span class="lbl">StatCell (device-detail strip)</span>
   <div class="stat-band">
-    <StatCell label="IP"        value="10.0.1.42" />
-    <StatCell label="MAC"       value="b8:27:eb:e6:bd:0c" />
-    <StatCell label="UPTIME"    value="14d 3h" />
+    <StatCell label="IP" value="10.0.1.42" />
+    <StatCell label="MAC" value="b8:27:eb:e6:bd:0c" />
+    <StatCell label="UPTIME" value="14d 3h" />
     <StatCell label="LAST SEEN" value="3s ago" last />
   </div>
 </section>
 
 <section>
   <span class="lbl">InfoGrid</span>
-  <InfoGrid items={[
-    ['HOSTNAME', 'helm-pi-04'],
-    ['MODEL',    'Raspberry Pi 5'],
-    ['ARCH',     'aarch64'],
-    ['MEMORY',   '8 GB LPDDR4'],
-    ['CORES',    '4'],
-    ['STORAGE',  '64 GB SD']
-  ]} />
+  <InfoGrid
+    items={[
+      ['HOSTNAME', 'helm-pi-04'],
+      ['MODEL', 'Raspberry Pi 5'],
+      ['ARCH', 'aarch64'],
+      ['MEMORY', '8 GB LPDDR4'],
+      ['CORES', '4'],
+      ['STORAGE', '64 GB SD'],
+    ]}
+  />
 </section>
 
 <section>
@@ -226,12 +250,12 @@
 <section>
   <h2>Button</h2>
   <div class="row">
-    {#each ['primary', 'secondary', 'ghost', 'destructive', 'link'] as v}
+    {#each ['primary', 'secondary', 'ghost', 'destructive', 'link'] as v (v)}
       <Button variant={v as 'primary'}>{v}</Button>
     {/each}
   </div>
   <div class="row">
-    {#each ['sm', 'md', 'lg'] as s}
+    {#each ['sm', 'md', 'lg'] as s (s)}
       <Button size={s as 'sm'}>size {s}</Button>
     {/each}
     <Button disabled>disabled</Button>
@@ -252,7 +276,7 @@
 <section>
   <h2>Badge</h2>
   <div class="row">
-    {#each ['neutral', 'brand', 'success', 'warn', 'danger', 'info'] as t}
+    {#each ['neutral', 'brand', 'success', 'warn', 'danger', 'info'] as t (t)}
       <Badge tone={t as 'neutral'}>{t}</Badge>
     {/each}
   </div>
@@ -267,7 +291,7 @@
 <section>
   <h2>StatusDot</h2>
   <div class="row">
-    {#each ['online', 'degraded', 'critical', 'offline', 'unknown'] as s}
+    {#each ['online', 'degraded', 'critical', 'offline', 'unknown'] as s (s)}
       <StatusDot status={s as 'online'} label />
     {/each}
   </div>
@@ -295,10 +319,13 @@
     </FormField>
     <FormField label="Disabled"><Input disabled value="locked" /></FormField>
     <FormField label="Select">
-      <Select bind:value={selectValue} options={[
-        { value: 'online', label: 'Online' },
-        { value: 'offline', label: 'Offline' }
-      ]} />
+      <Select
+        bind:value={selectValue}
+        options={[
+          { value: 'online', label: 'Online' },
+          { value: 'offline', label: 'Offline' },
+        ]}
+      />
     </FormField>
     <FormField label="Checkbox">
       <Checkbox bind:checked label="Notify by email" />
@@ -320,18 +347,26 @@
   <div class="grid">
     <KpiCard label="Online" value={982} icon={CircleCheck} tone="success" />
     <KpiCard label="Degraded" value={12} icon={AlertTriangle} tone="warn" />
-    <KpiCard label="Critical" value={3} icon={Server} tone="danger" onclick={() => toast.info('clicked')} />
+    <KpiCard
+      label="Critical"
+      value={3}
+      icon={Server}
+      tone="danger"
+      onclick={() => toast.info('clicked')}
+    />
     <KpiCard label="Offline" value={5} tone="neutral" />
   </div>
 </section>
 
 <section>
   <h2>Tabs</h2>
-  <Tabs tabs={[
-    { id: 'a', label: 'Alpha' },
-    { id: 'b', label: 'Bravo' },
-    { id: 'c', label: 'Charlie' }
-  ]}>
+  <Tabs
+    tabs={[
+      { id: 'a', label: 'Alpha' },
+      { id: 'b', label: 'Bravo' },
+      { id: 'c', label: 'Charlie' },
+    ]}
+  >
     {#snippet panel(id)}
       <Card>Panel content for tab <strong>{id}</strong></Card>
     {/snippet}
@@ -370,7 +405,9 @@
 
 <section>
   <h2>Skeleton</h2>
-  <p class="muted">Layout-preserving loading placeholders. Use instead of a centered spinner for list/table loads.</p>
+  <p class="muted">
+    Layout-preserving loading placeholders. Use instead of a centered spinner for list/table loads.
+  </p>
   <div class="col">
     <Skeleton width="60%" />
     <Skeleton width="80%" />
@@ -432,11 +469,13 @@
         value: statusFilter,
         options: [
           { value: 'online', label: 'Online' },
-          { value: 'offline', label: 'Offline' }
-        ]
-      }
+          { value: 'offline', label: 'Offline' },
+        ],
+      },
     ]}
-    onselect={(id, v) => { if (id === 'status') statusFilter = v; }}
+    onselect={(id, v) => {
+      if (id === 'status') statusFilter = v;
+    }}
   />
 </section>
 
@@ -459,7 +498,7 @@
 <section>
   <h2>Avatar</h2>
   <div class="row">
-    {#each ['Sergio Pereira', 'Ana Silva', 'João Costa', 'Maria Santos', 'admin', 'k'] as n}
+    {#each ['Sergio Pereira', 'Ana Silva', 'João Costa', 'Maria Santos', 'admin', 'k'] as n (n)}
       <Avatar name={n} />
     {/each}
     <Avatar name="Big Test" size="lg" />
@@ -485,24 +524,40 @@
   </p>
   <div class="col">
     {#if !bannerDismissed.info}
-      <Banner title="Heads up" kind="info" dismissible
+      <Banner
+        title="Heads up"
+        kind="info"
+        dismissible
         ondismiss={() => (bannerDismissed.info = true)}
-      >Disk usage trending higher than usual on 3 devices.</Banner>
+        >Disk usage trending higher than usual on 3 devices.</Banner
+      >
     {/if}
     {#if !bannerDismissed.success}
-      <Banner title="Deployed" kind="success" dismissible
+      <Banner
+        title="Deployed"
+        kind="success"
+        dismissible
         ondismiss={() => (bannerDismissed.success = true)}
-      >Agent v0.4.2 rolled out to 100% of the fleet.</Banner>
+        >Agent v0.4.2 rolled out to 100% of the fleet.</Banner
+      >
     {/if}
     {#if !bannerDismissed.warn}
-      <Banner title="Cert expiring" kind="warn" dismissible
+      <Banner
+        title="Cert expiring"
+        kind="warn"
+        dismissible
         ondismiss={() => (bannerDismissed.warn = true)}
-      >12 devices have certs that expire in &lt; 7 days.</Banner>
+        >12 devices have certs that expire in &lt; 7 days.</Banner
+      >
     {/if}
     {#if !bannerDismissed.error}
-      <Banner title="Database backup overdue" kind="error" dismissible
+      <Banner
+        title="Database backup overdue"
+        kind="error"
+        dismissible
         ondismiss={() => (bannerDismissed.error = true)}
-      >Last successful backup was 6 days ago.</Banner>
+        >Last successful backup was 6 days ago.</Banner
+      >
     {/if}
     {#if bannerDismissed.info && bannerDismissed.success && bannerDismissed.warn && bannerDismissed.error}
       <Button
@@ -510,8 +565,8 @@
         size="sm"
         onclick={() => {
           bannerDismissed = { info: false, success: false, warn: false, error: false };
-        }}
-      >Restore banners</Button>
+        }}>Restore banners</Button
+      >
     {/if}
   </div>
 </section>
@@ -523,12 +578,16 @@
     steps={[
       { id: 'account', label: 'Account' },
       { id: 'verify', label: 'Verify TOTP' },
-      { id: 'done', label: 'Done' }
+      { id: 'done', label: 'Done' },
     ]}
   />
   <div class="row" style="margin-top: var(--space-2)">
-    {#each ['account', 'verify', 'done'] as s}
-      <Button size="sm" variant={stepperStep === s ? 'primary' : 'ghost'} onclick={() => (stepperStep = s)}>
+    {#each ['account', 'verify', 'done'] as s (s)}
+      <Button
+        size="sm"
+        variant={stepperStep === s ? 'primary' : 'ghost'}
+        onclick={() => (stepperStep = s)}
+      >
         → {s}
       </Button>
     {/each}
@@ -563,7 +622,7 @@
         { value: 'a', label: 'pi-001 · eu-west · prod' },
         { value: 'b', label: 'pi-002 · eu-west · prod' },
         { value: 'c', label: 'pi-100 · us-east · staging' },
-        { value: 'd', label: 'pi-201 · us-east · dev' }
+        { value: 'd', label: 'pi-201 · us-east · dev' },
       ]}
       placeholder="Search devices…"
     />
@@ -572,12 +631,7 @@
 
 <section>
   <h2>DataTable</h2>
-  <DataTable
-    columns={tableColumns}
-    rows={tableRows}
-    pageSize={10}
-    rowKey={(r) => r.id}
-  >
+  <DataTable columns={tableColumns} rows={tableRows} pageSize={10} rowKey={(r) => r.id}>
     {#snippet cell(row, col)}
       {#if col.id === 'hostname'}
         <span class="mono">{row.hostname}</span>
@@ -644,19 +698,22 @@
     <Card title="Notifications" subtitle="Per-user; persisted in your profile.">
       <div class="col" style="gap: var(--space-3)">
         <div class="settings-row">
-          <div><strong>Email on critical alerts</strong>
+          <div>
+            <strong>Email on critical alerts</strong>
             <p class="muted">Sent immediately when any device enters the critical state.</p>
           </div>
           <Checkbox checked label="" />
         </div>
         <div class="settings-row">
-          <div><strong>Weekly digest</strong>
+          <div>
+            <strong>Weekly digest</strong>
             <p class="muted">Summary every Monday at 09:00 in your timezone.</p>
           </div>
           <Checkbox label="" />
         </div>
         <div class="settings-row">
-          <div><strong>Theme</strong>
+          <div>
+            <strong>Theme</strong>
             <p class="muted">Match the OS or pick a fixed appearance.</p>
           </div>
           <ThemeSwitch />
@@ -693,7 +750,8 @@
 <section>
   <h2>Bulk action footer</h2>
   <p class="muted">
-    Floating bar that appears when one or more rows are selected. Anchored bottom; on top of the page.
+    Floating bar that appears when one or more rows are selected. Anchored bottom; on top of the
+    page.
   </p>
   <div class="bulk-demo">
     <div class="bulk-bar">
@@ -729,7 +787,10 @@
   <Card title="Agent v0.4.3 → v0.5.0" subtitle="In progress · started 12 min ago">
     <div class="col" style="gap: var(--space-3)">
       <ProgressBar value={62} label="Devices updated" tone="brand" />
-      <div class="row" style="gap: var(--space-4); font-size: var(--text-xs); color: var(--color-text-secondary)">
+      <div
+        class="row"
+        style="gap: var(--space-4); font-size: var(--text-xs); color: var(--color-text-secondary)"
+      >
         <span><StatusDot status="online" /> 621 done</span>
         <span><StatusDot status="degraded" /> 12 retrying</span>
         <span><StatusDot status="critical" /> 1 failed</span>
@@ -777,7 +838,9 @@
 <style>
   /* PageHeader owns the top H1; section h2s and inline labels match the
      stamp/lbl style used by the device-detail and fleet pages. */
-  section { margin: var(--s-6) 0 var(--s-7); }
+  section {
+    margin: var(--s-6) 0 var(--s-7);
+  }
   h2 {
     font-family: var(--f-mono);
     font-size: var(--t-2xs);
@@ -795,8 +858,16 @@
     gap: var(--s-6);
     margin: var(--s-6) 0 var(--s-7);
   }
-  @media (max-width: 720px) { .cart-row { grid-template-columns: 1fr; } }
-  .cart-pair { display: flex; flex-direction: column; gap: var(--s-3); }
+  @media (max-width: 720px) {
+    .cart-row {
+      grid-template-columns: 1fr;
+    }
+  }
+  .cart-pair {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+  }
 
   .cm-demo {
     padding: var(--s-5);
@@ -804,7 +875,11 @@
     max-width: 480px;
     margin-top: var(--s-3);
   }
-  .cm-body { padding: var(--s-5); color: var(--fg-1); font-size: var(--t-sm); }
+  .cm-body {
+    padding: var(--s-5);
+    color: var(--fg-1);
+    font-size: var(--t-sm);
+  }
 
   .vital-band {
     display: grid;
@@ -812,7 +887,11 @@
     border: 1px solid var(--line);
     margin-top: var(--s-3);
   }
-  @media (max-width: 720px) { .vital-band { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 720px) {
+    .vital-band {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
 
   .sev-band {
     display: grid;
@@ -820,7 +899,11 @@
     border: 1px solid var(--line);
     margin-top: var(--s-3);
   }
-  @media (max-width: 720px) { .sev-band { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) {
+    .sev-band {
+      grid-template-columns: 1fr;
+    }
+  }
 
   .bigm-band {
     display: grid;
@@ -828,7 +911,11 @@
     border: 1px solid var(--line);
     margin-top: var(--s-3);
   }
-  @media (max-width: 720px) { .bigm-band { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) {
+    .bigm-band {
+      grid-template-columns: 1fr;
+    }
+  }
 
   .stat-band {
     display: grid;
@@ -836,9 +923,23 @@
     border: 1px solid var(--line);
     margin-top: var(--s-3);
   }
-  @media (max-width: 720px) { .stat-band { grid-template-columns: repeat(2, 1fr); } }
-  .row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-2); }
-  .col { display: flex; flex-direction: column; gap: var(--space-2); }
+  @media (max-width: 720px) {
+    .stat-band {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  .row {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: var(--space-2);
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -865,7 +966,10 @@
     padding-bottom: var(--space-3);
     border-bottom: var(--border-width) solid var(--color-border-default);
   }
-  .settings-row:last-child { padding-bottom: 0; border-bottom: none; }
+  .settings-row:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
   .settings-row strong {
     display: block;
     color: var(--color-text-primary);
@@ -883,7 +987,10 @@
     align-items: center;
     gap: var(--space-4);
   }
-  .entity-text { flex: 1; min-width: 0; }
+  .entity-text {
+    flex: 1;
+    min-width: 0;
+  }
   .entity-title-row {
     display: flex;
     align-items: center;

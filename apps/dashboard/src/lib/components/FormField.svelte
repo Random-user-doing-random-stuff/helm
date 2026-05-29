@@ -9,7 +9,7 @@
     hint,
     error,
     required = false,
-    children
+    children,
   }: {
     label: string;
     hint?: string;
@@ -19,13 +19,7 @@
   } = $props();
 </script>
 
-<!--
-  The <label> wraps the control directly, which is the spec-blessed way to
-  implicitly associate them — no `for` / `id` plumbing required from the
-  caller. Svelte's a11y lint doesn't see the wrapped control through the
-  snippet boundary, so we silence it for this single line.
--->
-<!-- svelte-ignore a11y_label_has_associated_control -->
+<!-- The <label> wraps its control directly — implicit a11y association, no for/id. -->
 <label class="field">
   <span class="label-text">
     {label}
@@ -52,12 +46,19 @@
     color: var(--color-text-secondary);
     font-weight: var(--weight-medium);
   }
-  .req { color: var(--color-status-critical); margin-left: 2px; }
-  .control > :global(*) { width: 100%; }
+  .req {
+    color: var(--color-status-critical);
+    margin-left: 2px;
+  }
+  .control > :global(*) {
+    width: 100%;
+  }
   .helper {
     margin: 0;
     font-size: var(--text-xs);
     color: var(--color-text-tertiary);
   }
-  .helper.error { color: var(--color-status-critical); }
+  .helper.error {
+    color: var(--color-status-critical);
+  }
 </style>

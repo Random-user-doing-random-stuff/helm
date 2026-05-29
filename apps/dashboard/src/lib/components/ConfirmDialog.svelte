@@ -6,6 +6,10 @@
   let {
     open = $bindable(false),
     title,
+    // Rendered as {body} inside the same-named `body` snippet below; the svelte
+    // parser's scope analysis misses that cross-reference (the prop does render
+    // — see ConfirmDialog.test), so silence the false "unused" here.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     body,
     confirmLabel = 'Confirm',
     cancelLabel = 'Cancel',
@@ -13,7 +17,7 @@
     /** If set, user must type this string verbatim to enable the confirm button. */
     typeToConfirm,
     onconfirm,
-    oncancel
+    oncancel,
   }: {
     open?: boolean;
     title: string;
@@ -87,5 +91,10 @@
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
   }
-  code { font-size: var(--text-xs); padding: 1px 6px; background: var(--color-bg-subtle); border-radius: var(--radius-sm); }
+  code {
+    font-size: var(--text-xs);
+    padding: 1px 6px;
+    background: var(--color-bg-subtle);
+    border-radius: var(--radius-sm);
+  }
 </style>

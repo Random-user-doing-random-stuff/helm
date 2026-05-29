@@ -6,25 +6,21 @@
     type Device,
     type MetricsSeries,
     type CommandHistory,
-    type CommandKind
+    type CommandKind,
   } from '$lib/api/client';
   import { live } from '$lib/stores/live.svelte';
   import { toast } from '$lib/stores/toast.svelte';
   import Divider from '$lib/components/Divider.svelte';
   import Badge from '$lib/components/Badge.svelte';
   import Skeleton from '$lib/components/Skeleton.svelte';
-  import Button from '$lib/components/Button.svelte';
   import Icon from '$lib/components/Icon.svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
   import StatCell from '$lib/components/StatCell.svelte';
   import BigMetric from '$lib/components/BigMetric.svelte';
   import InfoGrid from '$lib/components/InfoGrid.svelte';
   import Segmented from '$lib/components/Segmented.svelte';
   import SearchInput from '$lib/components/SearchInput.svelte';
-  import {
-    ChevronRight, RefreshCw, HardDrive, Trash2, Power, PowerOff
-  } from '@lucide/svelte';
+  import { ChevronRight, RefreshCw, HardDrive, Trash2, Power, PowerOff } from '@lucide/svelte';
 
   // ─────────────────────────────────────────────────────────────────
   // State + load
@@ -58,7 +54,7 @@
       const [d, m, cs] = await Promise.all([
         helm.getDevice(deviceId),
         helm.getMetrics(deviceId, windowMinutes),
-        helm.listCommands(deviceId)
+        helm.listCommands(deviceId),
       ]);
       device = d;
       series = m;
@@ -75,7 +71,10 @@
   $effect(() => {
     if (!device) return;
     const win = windowMinutes;
-    helm.getMetrics(deviceId, win).then((s) => (series = s)).catch(() => {});
+    helm
+      .getMetrics(deviceId, win)
+      .then((s) => (series = s))
+      .catch(() => {});
   });
 
   // ─────────────────────────────────────────────────────────────────
@@ -99,7 +98,10 @@
     return null;
   });
 
-  function tone(v: number | null | undefined, kind: 'cpu' | 'mem' | 'disk' | 'temp' = 'cpu'): 'ok' | 'warn' | 'crit' {
+  function tone(
+    v: number | null | undefined,
+    kind: 'cpu' | 'mem' | 'disk' | 'temp' = 'cpu',
+  ): 'ok' | 'warn' | 'crit' {
     if (v == null) return 'ok';
     if (kind === 'temp') return v > 75 ? 'crit' : v > 60 ? 'warn' : 'ok';
     return v > 80 ? 'crit' : v > 60 ? 'warn' : 'ok';
@@ -113,15 +115,13 @@
     return 'unk';
   }
 
-  function dotStatus(s: 'ok' | 'warn' | 'crit' | 'unk'): 'online' | 'degraded' | 'critical' | 'unknown' {
-    return s === 'ok' ? 'online' : s === 'warn' ? 'degraded' : s === 'crit' ? 'critical' : 'unknown';
-  }
-
   function statusLabel(s: 'ok' | 'warn' | 'crit' | 'unk'): string {
     return s === 'ok' ? 'Online' : s === 'warn' ? 'Degraded' : s === 'crit' ? 'Offline' : 'Unknown';
   }
 
-  function statusBadgeTone(s: 'ok' | 'warn' | 'crit' | 'unk'): 'success' | 'warn' | 'danger' | 'neutral' {
+  function statusBadgeTone(
+    s: 'ok' | 'warn' | 'crit' | 'unk',
+  ): 'success' | 'warn' | 'danger' | 'neutral' {
     return s === 'ok' ? 'success' : s === 'warn' ? 'warn' : s === 'crit' ? 'danger' : 'neutral';
   }
 
@@ -136,12 +136,42 @@
   // ─────────────────────────────────────────────────────────────────
   // Commands
   // ─────────────────────────────────────────────────────────────────
-  const COMMANDS: { kind: CommandKind; label: string; destructive: boolean; icon: typeof RefreshCw; desc: string }[] = [
-    { kind: 'clear_tmp',          label: 'Clear /tmp',          destructive: false, icon: Trash2,    desc: 'Free workspace' },
-    { kind: 'collect_diagnostics',label: 'Collect diagnostics', destructive: false, icon: HardDrive, desc: 'Tarball logs' },
-    { kind: 'restart_service',    label: 'Restart service',     destructive: false, icon: RefreshCw, desc: 'Re-push config' },
-    { kind: 'reboot',             label: 'Reboot',              destructive: true,  icon: Power,     desc: 'Drops SSH sessions' },
-    { kind: 'shutdown',           label: 'Shutdown',            destructive: true,  icon: PowerOff,  desc: 'Manual restart needed' }
+  const COMMANDS: {
+    kind: CommandKind;
+    label: string;
+    destructive: boolean;
+    icon: typeof RefreshCw;
+    desc: string;
+  }[] = [
+    {
+      kind: 'clear_tmp',
+      label: 'Clear /tmp',
+      destructive: false,
+      icon: Trash2,
+      desc: 'Free workspace',
+    },
+    {
+      kind: 'collect_diagnostics',
+      label: 'Collect diagnostics',
+      destructive: false,
+      icon: HardDrive,
+      desc: 'Tarball logs',
+    },
+    {
+      kind: 'restart_service',
+      label: 'Restart service',
+      destructive: false,
+      icon: RefreshCw,
+      desc: 'Re-push config',
+    },
+    { kind: 'reboot', label: 'Reboot', destructive: true, icon: Power, desc: 'Drops SSH sessions' },
+    {
+      kind: 'shutdown',
+      label: 'Shutdown',
+      destructive: true,
+      icon: PowerOff,
+      desc: 'Manual restart needed',
+    },
   ];
 
   const filteredCommands = $derived.by(() => {
@@ -157,8 +187,12 @@
     });
   });
 
-  function toggleExpand(id: string) { expanded = { ...expanded, [id]: !expanded[id] }; }
-  function hasDetail(c: CommandHistory) { return Boolean(c.stdout || c.stderr || c.error_message); }
+  function toggleExpand(id: string) {
+    expanded = { ...expanded, [id]: !expanded[id] };
+  }
+  function hasDetail(c: CommandHistory) {
+    return Boolean(c.stdout || c.stderr || c.error_message);
+  }
 
   function requestCommand(kind: CommandKind, label: string, destructive: boolean) {
     pendingKind = kind;
@@ -203,7 +237,9 @@
     return fmtRelative(d.last_seen_at).replace(' ago', '');
   }
 
-  function commandTone(status: CommandHistory['status']): 'success' | 'danger' | 'info' | 'neutral' {
+  function commandTone(
+    status: CommandHistory['status'],
+  ): 'success' | 'danger' | 'info' | 'neutral' {
     if (status === 'succeeded') return 'success';
     if (status === 'failed' || status === 'timeout') return 'danger';
     if (status === 'running' || status === 'dispatched') return 'info';
@@ -215,11 +251,15 @@
   <Divider stamp="[02]" label="DEVICE · LOADING…" />
   <div class="head-skel">
     <Skeleton width="220px" height="22px" variant="block" />
-    <div class="head-meta"><Skeleton width="80px" /><Skeleton width="60px" /><Skeleton width="100px" /></div>
+    <div class="head-meta">
+      <Skeleton width="80px" /><Skeleton width="60px" /><Skeleton width="100px" />
+    </div>
   </div>
   <div class="stats-skel">
     {#each Array(4) as _, i (i)}
-      <div class="stat-skel"><Skeleton width="60%" /><Skeleton width="100px" height="20px" variant="block" /></div>
+      <div class="stat-skel">
+        <Skeleton width="60%" /><Skeleton width="100px" height="20px" variant="block" />
+      </div>
     {/each}
   </div>
   <div class="grid-skel">
@@ -240,42 +280,89 @@
     <div class="head-row1">
       <span class="stamp">[02] DEVICE · {device.id.slice(0, 8)}</span>
       <span class="stamp" style="color: var(--fg-4);">·</span>
-      <span class="stamp" style="color: var(--fg-2);">{fmtRelative(device.last_seen_at)} since last seen</span>
+      <span class="stamp" style="color: var(--fg-2);"
+        >{fmtRelative(device.last_seen_at)} since last seen</span
+      >
     </div>
     <div class="head-row2">
       <h2 class="device-name mono">{device.hostname}</h2>
       <div class="head-badges">
         <Badge tone={statusBadgeTone(status)} mono dot>{statusLabel(status)}</Badge>
-        {#if device.agent_version}<Badge tone="neutral" mono>agent {device.agent_version}</Badge>{/if}
-        {#each Object.entries(device.tags) as [k, v]}
+        {#if device.agent_version}<Badge tone="neutral" mono>agent {device.agent_version}</Badge
+          >{/if}
+        {#each Object.entries(device.tags) as [k, v] (k)}
           <Badge tone="info" mono>{k}:{v}</Badge>
         {/each}
       </div>
     </div>
     <div class="stats">
-      <StatCell label="ID"        value={device.id} />
-      <StatCell label="HOSTNAME"  value={device.hostname} />
-      <StatCell label="UPTIME"    value={status === 'crit' ? '—' : uptime(device)} />
+      <StatCell label="ID" value={device.id} />
+      <StatCell label="HOSTNAME" value={device.hostname} />
+      <StatCell label="UPTIME" value={status === 'crit' ? '—' : uptime(device)} />
       <StatCell label="LAST SEEN" value={fmtRelative(device.last_seen_at)} last />
     </div>
   </div>
 
   <!-- ── Tabs ─────────────────────────────────────────────────── -->
   <div class="tabs">
-    <button type="button" class="tab" data-active={tab === 'overview'} onclick={() => (tab = 'overview')}>OVERVIEW</button>
-    <button type="button" class="tab" data-active={tab === 'commands'} onclick={() => (tab = 'commands')}>COMMANDS&nbsp;<span class="tab-n">{commands.length}</span></button>
-    <button type="button" class="tab" data-active={tab === 'info'}     onclick={() => (tab = 'info')}>INFO</button>
+    <button
+      type="button"
+      class="tab"
+      data-active={tab === 'overview'}
+      onclick={() => (tab = 'overview')}>OVERVIEW</button
+    >
+    <button
+      type="button"
+      class="tab"
+      data-active={tab === 'commands'}
+      onclick={() => (tab = 'commands')}
+      >COMMANDS&nbsp;<span class="tab-n">{commands.length}</span></button
+    >
+    <button type="button" class="tab" data-active={tab === 'info'} onclick={() => (tab = 'info')}
+      >INFO</button
+    >
   </div>
 
   <!-- ── OVERVIEW ─────────────────────────────────────────────── -->
   {#if tab === 'overview'}
-    <Divider stamp="[02.A]" label={`TELEMETRY · LAST ${windowMinutes >= 60 ? `${windowMinutes / 60}H` : `${windowMinutes}M`}`} />
+    <Divider
+      stamp="[02.A]"
+      label={`TELEMETRY · LAST ${windowMinutes >= 60 ? `${windowMinutes / 60}H` : `${windowMinutes}M`}`}
+    />
     {@const winLabel = windowMinutes >= 60 ? `${windowMinutes / 60}h` : `${windowMinutes}m`}
     <div class="bigm-row">
-      <BigMetric label="CPU"  value={liveCpu}  unit="%"  tone={tone(liveCpu, 'cpu')}   hist={denseSeries(series?.cpu_pct)}    windowLabel={winLabel} />
-      <BigMetric label="MEM"  value={liveMem}  unit="%"  tone={tone(liveMem, 'mem')}   hist={denseSeries(series?.mem_pct)}    windowLabel={winLabel} />
-      <BigMetric label="DISK" value={lastDisk} unit="%"  tone={tone(lastDisk, 'disk')} hist={denseSeries(series?.disk_pct)}   windowLabel={winLabel} />
-      <BigMetric label="TEMP" value={lastTemp} unit="°C" tone={tone(lastTemp, 'temp')} hist={denseSeries(series?.temp_cpu_c)} windowLabel={winLabel} />
+      <BigMetric
+        label="CPU"
+        value={liveCpu}
+        unit="%"
+        tone={tone(liveCpu, 'cpu')}
+        hist={denseSeries(series?.cpu_pct)}
+        windowLabel={winLabel}
+      />
+      <BigMetric
+        label="MEM"
+        value={liveMem}
+        unit="%"
+        tone={tone(liveMem, 'mem')}
+        hist={denseSeries(series?.mem_pct)}
+        windowLabel={winLabel}
+      />
+      <BigMetric
+        label="DISK"
+        value={lastDisk}
+        unit="%"
+        tone={tone(lastDisk, 'disk')}
+        hist={denseSeries(series?.disk_pct)}
+        windowLabel={winLabel}
+      />
+      <BigMetric
+        label="TEMP"
+        value={lastTemp}
+        unit="°C"
+        tone={tone(lastTemp, 'temp')}
+        hist={denseSeries(series?.temp_cpu_c)}
+        windowLabel={winLabel}
+      />
     </div>
 
     <div class="window-row">
@@ -284,10 +371,10 @@
         ariaLabel="Telemetry window"
         value={String(windowMinutes)}
         options={[
-          { value: '5',    label: '5M' },
-          { value: '60',   label: '1H' },
-          { value: '360',  label: '6H' },
-          { value: '1440', label: '24H' }
+          { value: '5', label: '5M' },
+          { value: '60', label: '1H' },
+          { value: '360', label: '6H' },
+          { value: '1440', label: '24H' },
         ]}
         onchange={(v) => (windowMinutes = parseInt(v, 10))}
       />
@@ -325,13 +412,13 @@
           bind:value={cmdStatusFilter}
           ariaLabel="Command status filter"
           options={[
-            { value: '',           label: 'ALL' },
-            { value: 'pending',    label: 'PENDING' },
+            { value: '', label: 'ALL' },
+            { value: 'pending', label: 'PENDING' },
             { value: 'dispatched', label: 'DISPATCHED' },
-            { value: 'running',    label: 'RUNNING' },
-            { value: 'succeeded',  label: 'SUCCEEDED' },
-            { value: 'failed',     label: 'FAILED' },
-            { value: 'timeout',    label: 'TIMEOUT' }
+            { value: 'running', label: 'RUNNING' },
+            { value: 'succeeded', label: 'SUCCEEDED' },
+            { value: 'failed', label: 'FAILED' },
+            { value: 'timeout', label: 'TIMEOUT' },
           ]}
         />
         <span class="grow"></span>
@@ -360,11 +447,15 @@
             >
               <span class="th-expand">
                 {#if detail}
-                  <span class="expand-icon" data-open={open}><Icon icon={ChevronRight} size="xs" /></span>
+                  <span class="expand-icon" data-open={open}
+                    ><Icon icon={ChevronRight} size="xs" /></span
+                  >
                 {/if}
               </span>
               <span class="td-kind mono">{c.kind}</span>
-              <span class="td-status"><Badge tone={commandTone(c.status)} mono>{c.status}</Badge></span>
+              <span class="td-status"
+                ><Badge tone={commandTone(c.status)} mono>{c.status}</Badge></span
+              >
               <span class="td-exit mono">{c.exit_code ?? '—'}</span>
               <span class="td-time num">{fmtTime(c.created_at)}</span>
               <span class="td-time num">{c.completed_at ? fmtTime(c.completed_at) : '—'}</span>
@@ -400,21 +491,26 @@
   <!-- ── INFO ─────────────────────────────────────────────────── -->
   {#if tab === 'info'}
     <Divider stamp="[02.A]" label="IDENTITY" />
-    <InfoGrid items={[
-      ['DEVICE ID',   device.id],
-      ['HOSTNAME',    device.hostname],
-      ['STATUS',      device.status],
-      ['AGENT',       device.agent_version ?? '—'],
-      ['LAST SEEN',   device.last_seen_at ? new Date(device.last_seen_at).toISOString() : 'never'],
-      ['TENANT',      'inherited from JWT']
-    ]} />
+    <InfoGrid
+      items={[
+        ['DEVICE ID', device.id],
+        ['HOSTNAME', device.hostname],
+        ['STATUS', device.status],
+        ['AGENT', device.agent_version ?? '—'],
+        ['LAST SEEN', device.last_seen_at ? new Date(device.last_seen_at).toISOString() : 'never'],
+        ['TENANT', 'inherited from JWT'],
+      ]}
+    />
 
     <div class="info-gap"></div>
 
     <Divider stamp="[02.B]" label="TAGS" />
     <div class="tags-frame">
       {#if Object.keys(device.tags).length === 0}
-        <span class="num" style="color: var(--fg-3); padding: var(--s-5) var(--s-6); display: block;">no tags</span>
+        <span
+          class="num"
+          style="color: var(--fg-3); padding: var(--s-5) var(--s-6); display: block;">no tags</span
+        >
       {:else}
         <div class="tags">
           {#each Object.entries(device.tags) as [k, v] (k)}
@@ -438,7 +534,9 @@
 
 <style>
   /* ── Header band ───────────────────────────────────────────── */
-  .head { margin-bottom: var(--s-7); }
+  .head {
+    margin-bottom: var(--s-7);
+  }
   .head-row1 {
     display: flex;
     align-items: center;
@@ -500,7 +598,9 @@
       color var(--d-fast) var(--ease-out),
       border-color var(--d-fast) var(--ease-out);
   }
-  .tab:hover { color: var(--fg); }
+  .tab:hover {
+    color: var(--fg);
+  }
   .tab[data-active='true'] {
     color: var(--fg);
     border-bottom-color: var(--accent);
@@ -510,7 +610,9 @@
     color: var(--fg-3);
     margin-left: 4px;
   }
-  .tab[data-active='true'] .tab-n { color: var(--accent); }
+  .tab[data-active='true'] .tab-n {
+    color: var(--accent);
+  }
 
   /* BigMetric internals live in <BigMetric> now. This page only owns
      the grid container that holds the four cells side-by-side. */
@@ -521,7 +623,9 @@
     border: 1px solid var(--line);
   }
   @media (max-width: 768px) {
-    .bigm-row { grid-template-columns: repeat(2, 1fr); }
+    .bigm-row {
+      grid-template-columns: repeat(2, 1fr);
+    }
   }
 
   /* ── Window selector ───────────────────────────────────────── */
@@ -550,11 +654,20 @@
     flex-direction: column;
     gap: 8px;
     color: var(--fg);
-    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
   }
-  .action:last-child { border-right: none; }
-  .action:hover { background: var(--bg-1); color: var(--accent); }
-  .action[data-dest='true']:hover { color: var(--crit); }
+  .action:last-child {
+    border-right: none;
+  }
+  .action:hover {
+    background: var(--bg-1);
+    color: var(--accent);
+  }
+  .action[data-dest='true']:hover {
+    color: var(--crit);
+  }
   .action-label {
     font-family: var(--f-sans);
     font-size: var(--t-base);
@@ -573,12 +686,19 @@
     margin: var(--s-5) 0;
     flex-wrap: wrap;
   }
-  .grow { flex: 1; }
-  .filter-count { font-size: 11px; color: var(--fg-3); }
+  .grow {
+    flex: 1;
+  }
+  .filter-count {
+    font-size: 11px;
+    color: var(--fg-3);
+  }
 
   /* .search + .seg are now <SearchInput> + <Segmented> DS components. */
 
-  .cmd-table { border: 1px solid var(--line); }
+  .cmd-table {
+    border: 1px solid var(--line);
+  }
   .cmd-head {
     display: grid;
     grid-template-columns: 28px 1fr 1fr 60px 1fr 1fr;
@@ -587,12 +707,26 @@
     background: var(--bg-1);
     border-bottom: 1px solid var(--line);
   }
-  .th { font-family: var(--f-mono); font-size: 10px; color: var(--fg-3); text-transform: uppercase; letter-spacing: var(--tr-wider); }
-  .th-r { text-align: right; }
-  .th-expand { width: 28px; }
+  .th {
+    font-family: var(--f-mono);
+    font-size: 10px;
+    color: var(--fg-3);
+    text-transform: uppercase;
+    letter-spacing: var(--tr-wider);
+  }
+  .th-r {
+    text-align: right;
+  }
+  .th-expand {
+    width: 28px;
+  }
 
-  .cmd-row { border-bottom: 1px solid var(--line); }
-  .cmd-row[data-last='true'] { border-bottom: none; }
+  .cmd-row {
+    border-bottom: 1px solid var(--line);
+  }
+  .cmd-row[data-last='true'] {
+    border-bottom: none;
+  }
   .cmd-line {
     display: grid;
     grid-template-columns: 28px 1fr 1fr 60px 1fr 1fr;
@@ -606,8 +740,12 @@
     width: 100%;
     color: inherit;
   }
-  .cmd-line[data-expandable='true'] { cursor: pointer; }
-  .cmd-line[data-expandable='true']:hover { background: var(--bg-1); }
+  .cmd-line[data-expandable='true'] {
+    cursor: pointer;
+  }
+  .cmd-line[data-expandable='true']:hover {
+    background: var(--bg-1);
+  }
 
   .expand-icon {
     color: var(--fg-3);
@@ -619,17 +757,31 @@
     color: var(--accent);
   }
 
-  .td-kind { font-size: var(--t-sm); color: var(--fg); }
-  .td-status { font-size: var(--t-sm); }
-  .td-exit { font-size: var(--t-sm); color: var(--fg); text-align: right; }
-  .td-time { font-size: 11px; color: var(--fg-2); }
+  .td-kind {
+    font-size: var(--t-sm);
+    color: var(--fg);
+  }
+  .td-status {
+    font-size: var(--t-sm);
+  }
+  .td-exit {
+    font-size: var(--t-sm);
+    color: var(--fg);
+    text-align: right;
+  }
+  .td-time {
+    font-size: 11px;
+    color: var(--fg-2);
+  }
 
   .cmd-detail {
     background: var(--bg-2);
     padding: var(--s-5) var(--s-6) var(--s-6);
     border-top: 1px solid var(--line);
   }
-  .stream + .stream { margin-top: var(--s-5); }
+  .stream + .stream {
+    margin-top: var(--s-5);
+  }
   .stream-label {
     font-family: var(--f-mono);
     font-size: 10px;
@@ -638,7 +790,9 @@
     color: var(--fg-3);
     margin-bottom: var(--s-2);
   }
-  .stream-label.crit { color: var(--crit); }
+  .stream-label.crit {
+    color: var(--crit);
+  }
   .stream-body {
     margin: 0;
     padding: var(--s-4) var(--s-5);
@@ -655,7 +809,9 @@
 
   /* InfoGrid internals live in <InfoGrid>. */
 
-  .info-gap { height: var(--s-7); }
+  .info-gap {
+    height: var(--s-7);
+  }
 
   .tags-frame {
     border: 1px solid var(--line);
@@ -679,7 +835,10 @@
     color: var(--fg-3);
     margin-top: var(--s-5);
   }
-  .empty .sub { font-size: 12px; color: var(--fg-2); }
+  .empty .sub {
+    font-size: 12px;
+    color: var(--fg-2);
+  }
 
   .error-banner {
     padding: var(--s-6);
@@ -690,8 +849,16 @@
     gap: var(--s-5);
   }
 
-  .head-skel { display: flex; flex-direction: column; gap: var(--s-3); margin: var(--s-5) 0 var(--s-7); }
-  .head-meta { display: flex; gap: var(--s-3); }
+  .head-skel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+    margin: var(--s-5) 0 var(--s-7);
+  }
+  .head-meta {
+    display: flex;
+    gap: var(--s-3);
+  }
   .stats-skel {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -705,7 +872,9 @@
     flex-direction: column;
     gap: 6px;
   }
-  .stat-skel:last-child { border-right: none; }
+  .stat-skel:last-child {
+    border-right: none;
+  }
   .grid-skel {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

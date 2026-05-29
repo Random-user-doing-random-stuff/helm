@@ -16,7 +16,7 @@
     label = 'value',
     unit = 'pct' as Unit,
     height = 160,
-    stroke
+    stroke,
   }: {
     timestamps: number[]; // unix seconds
     values: (number | null)[];
@@ -41,7 +41,10 @@
         const units = ['B', 'KB', 'MB', 'GB', 'TB'];
         let i = 0;
         let n = v;
-        while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+        while (n >= 1024 && i < units.length - 1) {
+          n /= 1024;
+          i++;
+        }
         return `${n.toFixed(1)} ${units[i]}`;
       }
       case 'count':
@@ -62,7 +65,7 @@
     const time = d.toLocaleTimeString(undefined, {
       hour: '2-digit',
       minute: '2-digit',
-      second: '2-digit'
+      second: '2-digit',
     });
     return sameDay ? time : `${d.toLocaleDateString()} ${time}`;
   }
@@ -89,15 +92,15 @@
       height,
       scales: {
         x: { time: true },
-        y: { auto: true }
+        y: { auto: true },
       },
       axes: [
         { stroke: axisColor, grid: { show: false } },
         {
           stroke: axisColor,
           values: (_u, splits) => splits.map((v: number) => fmt(v)),
-          grid: { stroke: gridColor, width: 1 }
-        }
+          grid: { stroke: gridColor, width: 1 },
+        },
       ],
       series: [
         { label: 'time' },
@@ -106,15 +109,15 @@
           stroke: strokeColor,
           width: 1.5,
           fill: `${strokeColor}22`,
-          points: { show: false } // we draw our own via cursor
-        }
+          points: { show: false }, // we draw our own via cursor
+        },
       ],
       cursor: {
         // Vertical crosshair on hover; native uPlot point marker.
         x: true,
         y: false,
         drag: { x: true, y: false },
-        points: { show: true, size: 6, stroke: strokeColor, fill: strokeColor }
+        points: { show: true, size: 6, stroke: strokeColor, fill: strokeColor },
       },
       legend: { show: false },
       hooks: {
@@ -129,6 +132,9 @@
             const ts = timestamps[idx];
             const val = values[idx];
             tooltipEl.style.display = 'block';
+            // uplot owns this overlay node; Svelte renders nothing into it, so
+            // writing innerHTML here can't desync the Svelte-managed DOM.
+            // eslint-disable-next-line svelte/no-dom-manipulating
             tooltipEl.innerHTML =
               `<span class="t">${fmtTime(ts)}</span>` +
               `<span class="v">${fmt(val as number | null)}</span>`;
@@ -139,9 +145,9 @@
             const left = Math.min(cw - tw - 8, Math.max(8, (u.cursor.left ?? 0) + 12));
             const top = Math.max(4, (u.cursor.top ?? 0) - 36);
             tooltipEl.style.transform = `translate(${left}px, ${top}px)`;
-          }
-        ]
-      }
+          },
+        ],
+      },
     };
 
     plot = new uPlot(opts, [timestamps, values as number[]], container);
@@ -149,7 +155,12 @@
 
   $effect(() => {
     untrack(() => build());
-    timestamps; values; label; unit; height; stroke;
+    // Touch every input so the effect re-runs when any changes; build() is
+    // untracked above so it can freely read/write plot state without looping.
+    // One sequence expression (not six statements) so prettier keeps it on a
+    // single line and the disable below covers all of it.
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+    (timestamps, values, label, unit, height, stroke);
   });
 
   onMount(() => {

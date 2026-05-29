@@ -19,7 +19,7 @@
   // Severity filter — a Set so the toggle pills are independent. By default
   // we show every sev; clicking a tile removes that sev from the visible set.
   let visibleSevs = $state<Set<'critical' | 'error' | 'warn' | 'info'>>(
-    new Set(['critical', 'error', 'warn', 'info'])
+    new Set(['critical', 'error', 'warn', 'info']),
   );
 
   type Tab = 'active' | 'resolved' | 'all';
@@ -67,21 +67,31 @@
       if (!visibleSevs.has(sevKey as never)) {
         // The Set is typed against the server's enum; we keep `critical` and
         // `error` separate there. Map both onto the crit pill toggle.
-        if (sev === 'crit' && !(visibleSevs.has('critical') || visibleSevs.has('error'))) return false;
+        if (sev === 'crit' && !(visibleSevs.has('critical') || visibleSevs.has('error')))
+          return false;
         if (sev !== 'crit') return false;
       }
-      if (q && !a.title.toLowerCase().includes(q) && !a.device_id.toLowerCase().includes(q)) return false;
+      if (q && !a.title.toLowerCase().includes(q) && !a.device_id.toLowerCase().includes(q))
+        return false;
       return true;
     });
   });
 
   function toggleSev(s: 'crit' | 'warn' | 'info') {
+    // Transient copy for computing the next selection, then assigned back to
+    // the $state set as a whole — no need for SvelteSet's deep reactivity.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const next = new Set(visibleSevs);
     if (s === 'crit') {
       // The crit pill toggles BOTH `critical` and `error` together.
       const any = next.has('critical') || next.has('error');
-      if (any) { next.delete('critical'); next.delete('error'); }
-      else { next.add('critical'); next.add('error'); }
+      if (any) {
+        next.delete('critical');
+        next.delete('error');
+      } else {
+        next.add('critical');
+        next.add('error');
+      }
     } else if (s === 'warn') {
       if (next.has('warn')) next.delete('warn');
       else next.add('warn');
@@ -126,17 +136,26 @@
 <Divider stamp="[02.A]" label="ACTIVE ALERTS · STREAM LIVE" />
 <div class="sev-row stagger">
   <SevTile
-    label="CRITICAL" count={counts.crit} tone="crit" index="01"
+    label="CRITICAL"
+    count={counts.crit}
+    tone="crit"
+    index="01"
     on={visibleSevs.has('critical') || visibleSevs.has('error')}
     onclick={() => toggleSev('crit')}
   />
   <SevTile
-    label="WARNING" count={counts.warn} tone="warn" index="02"
+    label="WARNING"
+    count={counts.warn}
+    tone="warn"
+    index="02"
     on={visibleSevs.has('warn')}
     onclick={() => toggleSev('warn')}
   />
   <SevTile
-    label="INFO" count={counts.info} tone="info" index="03"
+    label="INFO"
+    count={counts.info}
+    tone="info"
+    index="03"
     on={visibleSevs.has('info')}
     onclick={() => toggleSev('info')}
   />
@@ -148,9 +167,9 @@
     bind:value={tab as string}
     ariaLabel="Alert state filter"
     options={[
-      { value: 'active',   label: 'ACTIVE' },
+      { value: 'active', label: 'ACTIVE' },
       { value: 'resolved', label: 'RESOLVED' },
-      { value: 'all',      label: 'ALL' }
+      { value: 'all', label: 'ALL' },
     ]}
   />
 
@@ -190,14 +209,20 @@
   <div class="empty">
     <Icon icon={Bell} size="lg" />
     <span class="lbl">NO ALERTS MATCH</span>
-    <span class="num sub">{alerts.length === 0 ? 'history is empty' : 'try widening the severity filter'}</span>
+    <span class="num sub"
+      >{alerts.length === 0 ? 'history is empty' : 'try widening the severity filter'}</span
+    >
   </div>
 {:else}
   <ul class="frame" aria-label="Alerts">
     {#each filtered as a, i (a.id)}
       {@const sev = cartoSev(a.severity)}
       {@const isLast = i === filtered.length - 1}
-      <li class="row" data-last={isLast} aria-label={`${sevLabel(sev)} · ${a.title} · ${timeAgo(a.fired_at)}`}>
+      <li
+        class="row"
+        data-last={isLast}
+        aria-label={`${sevLabel(sev)} · ${a.title} · ${timeAgo(a.fired_at)}`}
+      >
         {#if sev === 'crit'}
           <span class="row-bar" aria-hidden="true" style:background={sevColor(sev)}></span>
         {/if}
@@ -263,7 +288,9 @@
     margin: var(--s-5) 0;
     flex-wrap: wrap;
   }
-  .grow { flex: 1; }
+  .grow {
+    flex: 1;
+  }
 
   /* .seg + .search styles now live in <Segmented> + <SearchInput>. */
 
@@ -280,9 +307,15 @@
     font-size: 12px;
     font-weight: var(--weight-medium);
     text-decoration: none;
-    transition: background var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
+    transition:
+      background var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
   }
-  .link-rules:hover { background: var(--accent); color: var(--accent-fg); text-decoration: none; }
+  .link-rules:hover {
+    background: var(--accent);
+    color: var(--accent-fg);
+    text-decoration: none;
+  }
 
   /* ── Frame / row ───────────────────────────────────────────── */
   .frame {
@@ -302,8 +335,12 @@
     position: relative;
     transition: background var(--d-fast) var(--ease-out);
   }
-  .row:hover { background: var(--bg-1); }
-  .row[data-last='true'] { border-bottom: none; }
+  .row:hover {
+    background: var(--bg-1);
+  }
+  .row[data-last='true'] {
+    border-bottom: none;
+  }
   .row-bar {
     position: absolute;
     left: 0;
@@ -319,7 +356,9 @@
     border-bottom: 1px solid var(--line);
     align-items: center;
   }
-  .row-skel:last-child { border-bottom: none; }
+  .row-skel:last-child {
+    border-bottom: none;
+  }
 
   .sev-col {
     width: 56px;
@@ -331,10 +370,17 @@
     border-right: 1px solid var(--line);
     margin-right: 4px;
   }
-  .sev-lbl { font-size: 9px; }
-  .sev-code { font-size: 10px; color: var(--fg-3); }
+  .sev-lbl {
+    font-size: 9px;
+  }
+  .sev-code {
+    font-size: 10px;
+    color: var(--fg-3);
+  }
 
-  .body { min-width: 0; }
+  .body {
+    min-width: 0;
+  }
   .title-row {
     display: flex;
     align-items: center;
@@ -353,13 +399,26 @@
     font-size: var(--t-sm);
     color: var(--fg-2);
   }
-  .meta .sep { color: var(--fg-4); }
+  .meta .sep {
+    color: var(--fg-4);
+  }
 
-  .ago { text-align: right; }
-  .ago-time { font-size: var(--t-sm); color: var(--fg-1); }
-  .ago-src  { font-size: 10px; color: var(--fg-3); }
+  .ago {
+    text-align: right;
+  }
+  .ago-time {
+    font-size: var(--t-sm);
+    color: var(--fg-1);
+  }
+  .ago-src {
+    font-size: 10px;
+    color: var(--fg-3);
+  }
 
-  .actions { display: flex; gap: 6px; }
+  .actions {
+    display: flex;
+    gap: 6px;
+  }
 
   /* ── Empty / error ─────────────────────────────────────────── */
   .empty {
@@ -371,7 +430,10 @@
     gap: 10px;
     color: var(--fg-3);
   }
-  .empty .sub { font-size: 12px; color: var(--fg-2); }
+  .empty .sub {
+    font-size: 12px;
+    color: var(--fg-2);
+  }
 
   .error-banner {
     padding: var(--s-6);
