@@ -23,7 +23,7 @@ See [`docs/handoff.md`](handoff.md). Short version:
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
 - ✅ Test pyramid: ~59 Rust unit + 187 vitest + 13 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e) + 7 Playwright + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: enrollment (server path has e2e coverage, not yet driven by a real agent on a Pi), metric collection on a Pi, command executor on Linux.
-- 🟥 Stubbed / partial: `update_agent`, `run_script` (allow-list hash match), Prometheus / OpenTelemetry observability.
+- 🟥 Stubbed / partial: `update_agent`, Prometheus / OpenTelemetry observability.
 
 ---
 
@@ -86,7 +86,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [x] **EA · M** — Enrollment e2e test — server-side path (token claim → CSR sign → device persist → token binding → replay/expiry rejection) in `helm-server/tests/integration.rs`, real Postgres + CA. Only remaining: validate against a real agent on a Pi.
 - [x] **1.0 · M** — `RotateCert` background task — reads the cert's real `notAfter` (x509-parser) and rotates ~7 days before expiry; fresh keypair, atomic cert/key swap, picked up on next reconnect. Skipped in insecure mode.
 - [ ] **1.0 · L** — `update_agent` flow: A/B partition + rollback (write the ADR first)
-- [ ] **1.0 · M** — real `run_script`: match SHA-256 against `/etc/fleet/scripts/`
+- [x] **1.0 · M** — real `run_script`: the command carries a SHA-256; the agent runs the matching file in `scripts_dir` (default `/etc/fleet/scripts`) under an allow-listed interpreter, args as argv (no shell). Code is never shipped over the wire. Pure `plan_run_script` unit-tested (hash/interpreter validation, hash→file resolution, no-match rejection).
 - [ ] **1.0 · S** — Real network counters (`collector/network.rs` is currently a stub)
 - [ ] **1.0 · S** — Periodic heartbeat echoing `cert_expires_at` (sanity)
 - [ ] **1.5 · M** — Configurable sample interval (server push, not hardcoded)
@@ -103,7 +103,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 
 - [x] **1.0 · S** — new `RotateCert` RPC in `agent.proto`
 - [ ] **1.0 · S** — `update_agent` payload: `target_version`, `binary_url`, `signature`
-- [ ] **1.0 · S** — `script_hash` field in the `run_script` payload
+- [x] **1.0 · S** — `script_hash` in the `run_script` payload — rides the opaque `payload_json` (JSON: `script_hash` + optional `interpreter`/`args`), so no `.proto` change was needed.
 - [ ] **1.0 · S** — `Heartbeat` enriched with `cert_expires_at`
 
 ## CI / DevOps
@@ -143,12 +143,10 @@ EA is functionally close — what's left there is hardware-bound (validate the
 executor on a real Pi) and a GitHub setting (branch protection). The
 substantive backlog, in the order it pays off:
 
-1. **Real `run_script`** — agent SHA-256 match against `/etc/fleet/scripts/`
-    - the `script_hash` proto field. Completes the feature whose UI already ships.
-2. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
+1. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
    there's real traffic to debug blind.
-3. **Hardening** — graceful SIGTERM shutdown + per-device rate limiting.
-4. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
+2. **Hardening** — graceful SIGTERM shutdown + per-device rate limiting.
+3. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
 
 (Done this cycle: mTLS transport, then **`RotateCert`** — proto + server
 handler + agent auto-rotation — which mTLS made load-bearing, since an

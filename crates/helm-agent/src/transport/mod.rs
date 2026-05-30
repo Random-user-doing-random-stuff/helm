@@ -12,6 +12,7 @@ use helm_proto::v1::{
     agent_message::Payload as A, agent_service_client::AgentServiceClient,
     server_message::Payload as S, AgentMessage, CommandAck, CommandAckState, Hello, MetricSample,
 };
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, Mutex};
@@ -108,8 +109,9 @@ pub async fn connect_and_run(cfg: &Config, buffer: Arc<Buffer>) -> anyhow::Resul
                         S::Command(cmd) => {
                             let key = *verifying_key.lock().await;
                             let tx = tx.clone();
+                            let scripts_dir = cfg.scripts_dir.clone();
                             tokio::spawn(async move {
-                                handle_command(cmd, key, tx).await;
+                                handle_command(cmd, key, tx, scripts_dir).await;
                             });
                         }
                     }
@@ -128,6 +130,7 @@ async fn handle_command(
     cmd: helm_proto::v1::Command,
     key: Option<VerifyingKey>,
     tx: mpsc::Sender<AgentMessage>,
+    scripts_dir: PathBuf,
 ) {
     let now = std::time::SystemTime::now();
     let now_ts = prost_types::Timestamp::from(now);
@@ -200,7 +203,7 @@ async fn handle_command(
     let payload: serde_json::Value =
         serde_json::from_slice(&cmd.payload_json).unwrap_or(serde_json::Value::Null);
 
-    let result = executor::execute(kind, &payload).await;
+    let result = executor::execute(kind, &payload, &scripts_dir).await;
     let final_state = if result.exit_code == 0 {
         CommandAckState::Succeeded
     } else {

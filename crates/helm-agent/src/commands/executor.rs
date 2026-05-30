@@ -3,17 +3,21 @@
 //! enum is the only switch.
 
 use super::{allowlist::Kind, CommandResult};
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
 use tokio::process::Command;
 
-pub async fn execute(kind: Kind, payload: &serde_json::Value) -> CommandResult {
+pub async fn execute(kind: Kind, payload: &serde_json::Value, scripts_dir: &Path) -> CommandResult {
     match kind {
         Kind::Reboot => reboot().await,
         Kind::Shutdown => shutdown().await,
         Kind::RestartService => restart_service(payload).await,
         Kind::ClearTmp => clear_tmp().await,
+        Kind::RunScript => run_script(payload, scripts_dir).await,
         Kind::CollectDiagnostics => collect_diagnostics().await,
-        // Defer to a follow-up commit; mark as rejected so the operator sees it.
-        Kind::UpdateAgent | Kind::RotateCert | Kind::RunScript => {
+        // update_agent + the command-triggered rotate_cert path are follow-ups;
+        // autonomous cert rotation already runs in `rotation.rs`.
+        Kind::UpdateAgent | Kind::RotateCert => {
             CommandResult::fail(64, format!("{kind:?} not yet implemented"))
         }
     }
@@ -90,5 +94,216 @@ async fn run_shell(cmd: &str) -> CommandResult {
             }
         }
         Err(e) => CommandResult::fail(-1, format!("spawn failed: {e}")),
+    }
+}
+
+/// Interpreters the agent will run scripts under. Mirrors the server's
+/// `ALLOWED_INTERPRETERS` so a script approved in the UI can actually run.
+const ALLOWED_INTERPRETERS: &[&str] = &["/bin/sh", "/bin/bash", "/usr/bin/python3"];
+
+/// `run_script`: the command carries a SHA-256 (`script_hash`), never code.
+/// The agent runs the file in `scripts_dir` whose contents hash to it — a
+/// disk-side allow-list. The interpreter must be allow-listed and args are
+/// passed as argv (no shell, no interpolation); the server never names a path,
+/// so there is no traversal surface.
+///
+/// Payload: `{ "script_hash": <64-hex>, "interpreter"?: str, "args"?: [str] }`.
+async fn run_script(payload: &serde_json::Value, scripts_dir: &Path) -> CommandResult {
+    let plan = match plan_run_script(payload, scripts_dir) {
+        Ok(p) => p,
+        Err(reason) => return CommandResult::fail(2, reason),
+    };
+
+    let output = Command::new(&plan.interpreter)
+        .arg(&plan.script)
+        .args(&plan.args)
+        .output()
+        .await;
+    match output {
+        Ok(o) => {
+            let exit = o.status.code().unwrap_or(-1);
+            let stdout = String::from_utf8_lossy(&o.stdout).into_owned();
+            let stderr = String::from_utf8_lossy(&o.stderr).into_owned();
+            if exit == 0 {
+                CommandResult::ok().with_stdout(stdout)
+            } else {
+                let mut r = CommandResult::fail(exit, stderr);
+                r.stdout = super::truncate(stdout, 16 * 1024);
+                r
+            }
+        }
+        Err(e) => CommandResult::fail(-1, format!("spawn failed: {e}")),
+    }
+}
+
+struct ScriptPlan {
+    interpreter: String,
+    script: PathBuf,
+    args: Vec<String>,
+}
+
+/// Pure planning step (parse + validate + resolve), split out so it's
+/// unit-testable without spawning a process (the executor only runs on Linux).
+fn plan_run_script(payload: &serde_json::Value, scripts_dir: &Path) -> Result<ScriptPlan, String> {
+    let hash = payload
+        .get("script_hash")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("run_script requires a 64-char SHA-256 'script_hash'".into());
+    }
+
+    let interpreter = payload
+        .get("interpreter")
+        .and_then(|v| v.as_str())
+        .unwrap_or("/bin/sh");
+    if !ALLOWED_INTERPRETERS.contains(&interpreter) {
+        return Err(format!("interpreter not allowed: {interpreter}"));
+    }
+
+    let args: Vec<String> = payload
+        .get("args")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let script = find_script_by_hash(scripts_dir, &hash)
+        .map_err(|e| format!("scanning {}: {e}", scripts_dir.display()))?
+        .ok_or_else(|| {
+            format!(
+                "no approved script in {} matches hash {hash}",
+                scripts_dir.display()
+            )
+        })?;
+
+    Ok(ScriptPlan {
+        interpreter: interpreter.to_string(),
+        script,
+        args,
+    })
+}
+
+/// Find a regular file directly under `dir` whose SHA-256 (lowercase hex)
+/// equals `want_hex`. Only the directory is scanned; a missing dir is no match.
+fn find_script_by_hash(dir: &Path, want_hex: &str) -> std::io::Result<Option<PathBuf>> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    for entry in entries {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let digest: [u8; 32] = Sha256::digest(&bytes).into();
+        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+        if hex == want_hex {
+            return Ok(Some(path));
+        }
+    }
+    Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp_scripts() -> PathBuf {
+        let d = std::env::temp_dir().join(format!("helm-scripts-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn sha256_hex(bytes: &[u8]) -> String {
+        let d: [u8; 32] = Sha256::digest(bytes).into();
+        d.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[test]
+    fn plans_a_matching_script_with_args() {
+        let dir = tmp_scripts();
+        let body = b"#!/bin/sh\necho hi\n";
+        std::fs::write(dir.join("hello.sh"), body).unwrap();
+
+        let payload = serde_json::json!({
+            "script_hash": sha256_hex(body),
+            "interpreter": "/bin/bash",
+            "args": ["--flag", "x"],
+        });
+        let plan = plan_run_script(&payload, &dir).expect("should plan");
+        assert_eq!(plan.interpreter, "/bin/bash");
+        assert!(plan.script.ends_with("hello.sh"));
+        assert_eq!(plan.args, vec!["--flag", "x"]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn defaults_interpreter() {
+        let dir = tmp_scripts();
+        let body = b"echo default";
+        std::fs::write(dir.join("d.sh"), body).unwrap();
+        let plan = plan_run_script(
+            &serde_json::json!({ "script_hash": sha256_hex(body) }),
+            &dir,
+        )
+        .unwrap();
+        assert_eq!(plan.interpreter, "/bin/sh");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn rejects_hash_with_no_matching_file() {
+        let dir = tmp_scripts();
+        std::fs::write(dir.join("a.sh"), b"echo a").unwrap();
+        assert!(
+            plan_run_script(&serde_json::json!({ "script_hash": "0".repeat(64) }), &dir).is_err()
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn rejects_malformed_hash() {
+        let dir = tmp_scripts();
+        for bad in ["", "abc", &"g".repeat(64)] {
+            assert!(
+                plan_run_script(&serde_json::json!({ "script_hash": bad }), &dir).is_err(),
+                "bad hash: {bad}"
+            );
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn rejects_disallowed_interpreter_even_with_a_match() {
+        let dir = tmp_scripts();
+        let body = b"echo x";
+        std::fs::write(dir.join("s.sh"), body).unwrap();
+        let payload = serde_json::json!({
+            "script_hash": sha256_hex(body),
+            "interpreter": "/usr/bin/perl",
+        });
+        assert!(plan_run_script(&payload, &dir).is_err());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn missing_scripts_dir_is_a_clean_no_match() {
+        let dir = std::env::temp_dir().join(format!("helm-absent-{}", uuid::Uuid::new_v4()));
+        assert!(find_script_by_hash(&dir, &"a".repeat(64))
+            .unwrap()
+            .is_none());
+        assert!(
+            plan_run_script(&serde_json::json!({ "script_hash": "a".repeat(64) }), &dir).is_err()
+        );
     }
 }

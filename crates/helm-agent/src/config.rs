@@ -29,6 +29,12 @@ pub struct Config {
     #[serde(default = "default_ca_bundle_path")]
     pub ca_bundle_path: PathBuf,
 
+    /// Directory of pre-approved scripts the agent may run via `run_script`.
+    /// A command carries only a SHA-256; the agent runs the matching file from
+    /// here — code is never shipped over the wire.
+    #[serde(default = "default_scripts_dir")]
+    pub scripts_dir: PathBuf,
+
     /// Optional bootstrap path: present only on first boot.
     pub enrollment_token_path: Option<PathBuf>,
 
@@ -58,6 +64,9 @@ fn default_key_path() -> PathBuf {
 }
 fn default_ca_bundle_path() -> PathBuf {
     "./agent-data/ca.crt".into()
+}
+fn default_scripts_dir() -> PathBuf {
+    "/etc/fleet/scripts".into()
 }
 fn default_sample_interval() -> u64 {
     5
@@ -100,6 +109,7 @@ impl Config {
             cert_path: default_cert_path(),
             key_path: default_key_path(),
             ca_bundle_path: default_ca_bundle_path(),
+            scripts_dir: default_scripts_dir(),
             enrollment_token_path: None,
             sample_interval_seconds: default_sample_interval(),
             buffer_cap_mb: default_buffer_cap(),
