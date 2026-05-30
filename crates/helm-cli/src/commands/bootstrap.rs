@@ -224,6 +224,11 @@ fn write_dev_env(args: &Args, jwt_secret: &str) -> anyhow::Result<()> {
          HELM_SERVER__TLS_CERT_PATH={secrets}/server.crt\n\
          HELM_SERVER__TLS_KEY_PATH={secrets}/server.key\n\
          HELM_SERVER__INSECURE=true\n\
+         # The HELM_AGENT__* vars below are for running an agent on THIS machine\n\
+         # (the local dev loop). A separate device (e.g. a Pi) does NOT read this\n\
+         # file — it uses /etc/helm/agent.toml, where server_url must be this\n\
+         # host's reachable address (its tailnet IP), not localhost. See\n\
+         # docs/runbooks/deploy.md.\n\
          HELM_AGENT__SERVER_URL=http://localhost:50051\n\
          HELM_AGENT__INSECURE=true\n\
          RUST_LOG=info,helm_server=debug,helm_agent=debug\n",

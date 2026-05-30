@@ -5,6 +5,8 @@
 use super::{allowlist::Kind, CommandResult};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
 use tokio::process::Command;
 
 pub async fn execute(kind: Kind, payload: &serde_json::Value, scripts_dir: &Path) -> CommandResult {
@@ -107,20 +109,32 @@ const ALLOWED_INTERPRETERS: &[&str] = &["/bin/sh", "/bin/bash", "/usr/bin/python
 /// passed as argv (no shell, no interpolation); the server never names a path,
 /// so there is no traversal surface.
 ///
-/// Payload: `{ "script_hash": <64-hex>, "interpreter"?: str, "args"?: [str] }`.
+/// Payload: `{ "script_hash": <64-hex>, "interpreter"?: str, "args"?: [str],
+/// "timeout_seconds"?: u64 }`.
 async fn run_script(payload: &serde_json::Value, scripts_dir: &Path) -> CommandResult {
     let plan = match plan_run_script(payload, scripts_dir) {
         Ok(p) => p,
         Err(reason) => return CommandResult::fail(2, reason),
     };
 
-    let output = Command::new(&plan.interpreter)
+    // Spawn (not `.output()`) with kill_on_drop so that when the timeout future
+    // is dropped, the child is SIGKILLed — otherwise a runaway script keeps
+    // running on the Pi even after the server marks the command failed.
+    let child = Command::new(&plan.interpreter)
         .arg(&plan.script)
         .args(&plan.args)
-        .output()
-        .await;
-    match output {
-        Ok(o) => {
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn();
+    let child = match child {
+        Ok(c) => c,
+        Err(e) => return CommandResult::fail(-1, format!("spawn failed: {e}")),
+    };
+
+    match tokio::time::timeout(plan.timeout, child.wait_with_output()).await {
+        Ok(Ok(o)) => {
             let exit = o.status.code().unwrap_or(-1);
             let stdout = String::from_utf8_lossy(&o.stdout).into_owned();
             let stderr = String::from_utf8_lossy(&o.stderr).into_owned();
@@ -132,7 +146,13 @@ async fn run_script(payload: &serde_json::Value, scripts_dir: &Path) -> CommandR
                 r
             }
         }
-        Err(e) => CommandResult::fail(-1, format!("spawn failed: {e}")),
+        Ok(Err(e)) => CommandResult::fail(-1, format!("wait failed: {e}")),
+        // Exit 124 mirrors GNU `timeout`. The child is killed via kill_on_drop
+        // as this branch drops the wait_with_output future.
+        Err(_elapsed) => CommandResult::fail(
+            124,
+            format!("script timed out after {}s", plan.timeout.as_secs()),
+        ),
     }
 }
 
@@ -140,6 +160,7 @@ struct ScriptPlan {
     interpreter: String,
     script: PathBuf,
     args: Vec<String>,
+    timeout: Duration,
 }
 
 /// Pure planning step (parse + validate + resolve), split out so it's
@@ -172,6 +193,15 @@ fn plan_run_script(payload: &serde_json::Value, scripts_dir: &Path) -> Result<Sc
         })
         .unwrap_or_default();
 
+    // Clamp to [1, 3600]s (matches the server's script validation); default 60.
+    let timeout = Duration::from_secs(
+        payload
+            .get("timeout_seconds")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(60)
+            .clamp(1, 3600),
+    );
+
     let script = find_script_by_hash(scripts_dir, &hash)
         .map_err(|e| format!("scanning {}: {e}", scripts_dir.display()))?
         .ok_or_else(|| {
@@ -185,6 +215,7 @@ fn plan_run_script(payload: &serde_json::Value, scripts_dir: &Path) -> Result<Sc
         interpreter: interpreter.to_string(),
         script,
         args,
+        timeout,
     })
 }
 
@@ -239,16 +270,18 @@ mod tests {
             "script_hash": sha256_hex(body),
             "interpreter": "/bin/bash",
             "args": ["--flag", "x"],
+            "timeout_seconds": 5,
         });
         let plan = plan_run_script(&payload, &dir).expect("should plan");
         assert_eq!(plan.interpreter, "/bin/bash");
         assert!(plan.script.ends_with("hello.sh"));
         assert_eq!(plan.args, vec!["--flag", "x"]);
+        assert_eq!(plan.timeout, Duration::from_secs(5));
         std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
-    fn defaults_interpreter() {
+    fn defaults_interpreter_and_timeout() {
         let dir = tmp_scripts();
         let body = b"echo default";
         std::fs::write(dir.join("d.sh"), body).unwrap();
@@ -258,6 +291,51 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plan.interpreter, "/bin/sh");
+        assert_eq!(plan.timeout, Duration::from_secs(60));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn timeout_is_clamped() {
+        let dir = tmp_scripts();
+        let body = b"echo clamp";
+        std::fs::write(dir.join("c.sh"), body).unwrap();
+        let h = sha256_hex(body);
+        let too_big = plan_run_script(
+            &serde_json::json!({ "script_hash": h, "timeout_seconds": 99_999 }),
+            &dir,
+        )
+        .unwrap();
+        assert_eq!(too_big.timeout, Duration::from_secs(3600), "clamped to max");
+        let zero = plan_run_script(
+            &serde_json::json!({ "script_hash": h, "timeout_seconds": 0 }),
+            &dir,
+        )
+        .unwrap();
+        assert_eq!(zero.timeout, Duration::from_secs(1), "clamped to min");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    // Behavioural: actually spawn a sleeping script and prove the timeout fires
+    // (exit 124) well before the script's own sleep. Unix-only — the executor
+    // needs /bin/sh; skipped on the Windows dev box, runs on the Pi + CI.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn run_script_kills_on_timeout() {
+        let dir = tmp_scripts();
+        let body = b"#!/bin/sh\nsleep 30\n";
+        std::fs::write(dir.join("slow.sh"), body).unwrap();
+        let payload = serde_json::json!({
+            "script_hash": sha256_hex(body),
+            "timeout_seconds": 1,
+        });
+        let started = std::time::Instant::now();
+        let result = run_script(&payload, &dir).await;
+        assert_eq!(result.exit_code, 124, "timed-out script reports exit 124");
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "must return at the timeout, not wait out the 30s sleep"
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
