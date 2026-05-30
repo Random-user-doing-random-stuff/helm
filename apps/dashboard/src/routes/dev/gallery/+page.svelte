@@ -281,8 +281,7 @@
     {/each}
   </div>
   <div class="row">
-    <Badge variant="outline">outline</Badge>
-    <Badge variant="solid" tone="brand">solid</Badge>
+    <Badge dot tone="ok">dot</Badge>
     <Badge mono>v1.2.3</Badge>
     <Badge size="sm">small</Badge>
   </div>
@@ -636,7 +635,7 @@
       {#if col.id === 'hostname'}
         <span class="mono">{row.hostname}</span>
       {:else}
-        {row[col.id]}
+        {row[col.id as keyof typeof row]}
       {/if}
     {/snippet}
   </DataTable>
@@ -648,7 +647,7 @@
     <Form
       values={formValues}
       validate={validateForm}
-      onsubmit={(v) => toast.success('Form submitted', v.email)}
+      onsubmit={(v) => void toast.success('Form submitted', v.email)}
     >
       {#snippet body({ errors, submitting })}
         <div class="col" style="gap: var(--space-3)">
@@ -822,7 +821,7 @@
   body="This will reboot every production device in the eu-west region."
   destructive
   confirmLabel="Reboot"
-  onconfirm={() => toast.success('Reboot queued')}
+  onconfirm={() => void toast.success('Reboot queued')}
 />
 
 <ConfirmDialog
@@ -832,7 +831,7 @@
   destructive
   confirmLabel="Delete"
   typeToConfirm="DELETE"
-  onconfirm={() => toast.success('Tenant deleted')}
+  onconfirm={() => void toast.success('Tenant deleted')}
 />
 
 <style>

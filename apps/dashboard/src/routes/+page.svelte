@@ -741,9 +741,7 @@
   .th-r {
     text-align: right;
   }
-  .th-status {
-    /* status header has no label */
-  }
+  /* .th-status intentionally has no styles — the status header carries no label. */
 
   .th-check,
   .td-check {

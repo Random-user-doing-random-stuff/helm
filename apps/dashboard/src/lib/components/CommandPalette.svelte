@@ -139,7 +139,7 @@
           autocomplete="off"
           spellcheck="false"
         />
-        <Kbd>ESC</Kbd>
+        <Kbd keys={['ESC']} />
       </div>
 
       <div class="results">
@@ -189,8 +189,8 @@
       </div>
 
       <footer class="foot">
-        <span class="footer-item"><Kbd>↑↓</Kbd> nav</span>
-        <span class="footer-item"><Kbd>⏎</Kbd> open</span>
+        <span class="footer-item"><Kbd keys={['↑↓']} /> nav</span>
+        <span class="footer-item"><Kbd keys={['⏎']} /> open</span>
         <span class="footer-grow"></span>
         <span>helm.local</span>
       </footer>

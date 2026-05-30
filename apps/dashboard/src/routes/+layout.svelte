@@ -363,7 +363,7 @@
           >
             <Icon icon={Search} size="xs" />
             <span>Search</span>
-            <span class="cmd-kbd"><Kbd>⌘</Kbd><Kbd>K</Kbd></span>
+            <span class="cmd-kbd"><Kbd keys={['⌘']} /><Kbd keys={['K']} /></span>
           </button>
 
           <a class="iconbtn" href="/alerts" aria-label="Alerts" title="Alerts">

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { HTMLInputAttributes } from 'svelte/elements';
 
   type Size = 'sm' | 'md' | 'lg';
 
@@ -29,7 +30,7 @@
     disabled?: boolean;
     invalid?: boolean;
     mono?: boolean;
-    autocomplete?: string;
+    autocomplete?: HTMLInputAttributes['autocomplete'];
     required?: boolean;
     inputmode?: 'text' | 'numeric' | 'tel' | 'email' | 'search' | 'url' | 'decimal';
     name?: string;

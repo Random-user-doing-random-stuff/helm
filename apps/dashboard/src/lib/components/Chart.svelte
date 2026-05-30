@@ -154,13 +154,12 @@
   }
 
   $effect(() => {
-    untrack(() => build());
-    // Touch every input so the effect re-runs when any changes; build() is
-    // untracked above so it can freely read/write plot state without looping.
-    // One sequence expression (not six statements) so prettier keeps it on a
-    // single line and the disable below covers all of it.
+    // Rebuild whenever any input changes. build() is untracked so its reads of
+    // the plot + bind:this refs don't feed back into this effect; the array
+    // below registers the props as the effect's real dependencies.
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-    (timestamps, values, label, unit, height, stroke);
+    void [timestamps, values, label, unit, height, stroke];
+    untrack(() => build());
   });
 
   onMount(() => {

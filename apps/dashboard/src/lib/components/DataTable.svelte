@@ -8,7 +8,9 @@
   import Icon from './Icon.svelte';
   import { ChevronUp, ChevronDown, ChevronsUpDown } from '@lucide/svelte';
 
-  export type Column<Row> = {
+  // Not `export`: Svelte 5 disallows export modifiers in an instance script
+  // (esp. with generics), and nothing outside this component imports the type.
+  type Column<Row> = {
     id: string;
     header: string;
     sortable?: boolean;

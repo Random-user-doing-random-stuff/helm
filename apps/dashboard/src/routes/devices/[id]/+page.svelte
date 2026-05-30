@@ -47,7 +47,9 @@
   let cmdQuery = $state('');
   let expanded = $state<Record<string, boolean>>({});
 
-  const deviceId = $derived($page.params.id);
+  // The [id] route guarantees the param; assert it so it's `string`, not
+  // `string | undefined` (noUncheckedIndexedAccess), for the calls below.
+  const deviceId = $derived($page.params.id!);
 
   async function refresh() {
     try {

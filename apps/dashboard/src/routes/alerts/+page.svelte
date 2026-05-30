@@ -10,7 +10,7 @@
   import SevTile from '$lib/components/SevTile.svelte';
   import Segmented from '$lib/components/Segmented.svelte';
   import SearchInput from '$lib/components/SearchInput.svelte';
-  import { Bell, Check, CheckCheck, BellOff, Settings2, ArrowRight } from '@lucide/svelte';
+  import { Bell, Check, CheckCheck, BellOff, Settings2, ArrowRight, Server } from '@lucide/svelte';
 
   let alerts = $state<Alert[]>([]);
   let loading = $state(true);
@@ -236,7 +236,7 @@
         <div class="body">
           <div class="title-row">
             <span class="title">{a.title}</span>
-            <Badge tone="neu" icon="server" mono>{a.device_id.slice(0, 8)}</Badge>
+            <Badge tone="neu" icon={Server} mono>{a.device_id.slice(0, 8)}</Badge>
             {#if a.state !== 'firing'}
               <Badge tone={a.state === 'resolved' ? 'success' : 'neutral'} mono>{a.state}</Badge>
             {/if}

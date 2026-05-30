@@ -21,7 +21,7 @@ function carto(serverStatus: Device['status']): CartStatus {
   return 'unk'; // pending / decommissioned
 }
 
-function cartoFromLive(s: ReturnType<(typeof live.statuses)[string]>): CartStatus {
+function cartoFromLive(s: (typeof live.statuses)[string]): CartStatus {
   if (s === 'online') return 'ok';
   if (s === 'degraded') return 'warn';
   if (s === 'critical' || s === 'offline') return 'crit';
