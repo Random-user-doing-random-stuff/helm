@@ -95,6 +95,61 @@ async fn upsert_by_hostname_roundtrips() {
 
 #[tokio::test]
 #[ignore]
+async fn upsert_revives_a_decommissioned_device() {
+    // Regression: a real Pi that had been decommissioned kept reconnecting but
+    // stayed hidden, because the reconnect upsert set status='online' yet never
+    // cleared decommissioned_at (and the fleet list filters it out). A
+    // returning device must resurrect.
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+    let hostname = format!("pi-{}", uuid::Uuid::new_v4());
+
+    let id = storage::devices::upsert_by_hostname(&p, tenant, &hostname, Some("0.1.0"))
+        .await
+        .unwrap();
+
+    // Tombstone it (as the decommission action / our psql one-liner does).
+    sqlx::query("UPDATE helm.devices SET decommissioned_at = now() WHERE id = $1")
+        .bind(id)
+        .execute(&p)
+        .await
+        .unwrap();
+    let tid = helm_core::TenantId::from_uuid(tenant);
+    assert!(
+        !storage::devices::list_for_tenant(&p, tid)
+            .await
+            .unwrap()
+            .iter()
+            .any(|r| r.id == id),
+        "decommissioned device should be hidden from the fleet list"
+    );
+
+    // Agent reconnects → same upsert path → should revive.
+    let id2 = storage::devices::upsert_by_hostname(&p, tenant, &hostname, Some("0.1.0"))
+        .await
+        .unwrap();
+    assert_eq!(id2, id, "revived in place, not a new row");
+
+    let (decommissioned_at, status): (Option<chrono::DateTime<chrono::Utc>>, String) =
+        sqlx::query_as("SELECT decommissioned_at, status::text FROM helm.devices WHERE id = $1")
+            .bind(id)
+            .fetch_one(&p)
+            .await
+            .unwrap();
+    assert!(decommissioned_at.is_none(), "tombstone must be cleared");
+    assert_eq!(status, "online");
+    assert!(
+        storage::devices::list_for_tenant(&p, tid)
+            .await
+            .unwrap()
+            .iter()
+            .any(|r| r.id == id),
+        "revived device should be back in the fleet list"
+    );
+}
+
+#[tokio::test]
+#[ignore]
 async fn list_for_tenant_is_filtered_by_tenant() {
     let p = pool().await;
     let t1 = make_tenant(&p).await;

@@ -47,7 +47,11 @@ pub async fn upsert_by_hostname(
            ON CONFLICT (tenant_id, hostname) DO UPDATE
               SET status = 'online',
                   agent_version = COALESCE(EXCLUDED.agent_version, helm.devices.agent_version),
-                  last_seen_at = now()
+                  last_seen_at = now(),
+                  -- A device that reconnects is alive again: clear any prior
+                  -- tombstone, otherwise it streams happily but stays hidden
+                  -- from the (decommissioned_at IS NULL) fleet list forever.
+                  decommissioned_at = NULL
            RETURNING id"#,
     )
     .bind(tenant_id)
@@ -88,7 +92,9 @@ pub async fn insert_enrolled(
                   cert_issued_at = now(),
                   cert_expires_at = EXCLUDED.cert_expires_at,
                   status = 'online',
-                  last_seen_at = now()
+                  last_seen_at = now(),
+                  -- Re-enrolling a decommissioned device revives it.
+                  decommissioned_at = NULL
            RETURNING id"#,
     )
     .bind(tenant_id)
