@@ -35,6 +35,14 @@ Login: `admin@helm.local` / `admin`.
 cargo run -p helm-cli -- fake-fleet --count 10
 ```
 
+### Connect a real device
+
+Want to run the agent on an actual Raspberry Pi (server on your laptop, over
+Tailscale)? Follow the step-by-step
+[**first Pi test guide**](docs/runbooks/first-pi-test.md). For the production
+deployment path (systemd, mTLS, hardening) see
+[`docs/runbooks/deploy.md`](docs/runbooks/deploy.md).
+
 ## What the bootstrap does
 
 `bootstrap.{ps1,sh}` is a thin wrapper around `helmctl bootstrap`. It:
