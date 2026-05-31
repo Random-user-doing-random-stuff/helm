@@ -118,7 +118,35 @@ impl Config {
 }
 
 fn detect_hostname() -> String {
-    std::env::var("HOSTNAME")
-        .or_else(|_| std::env::var("COMPUTERNAME"))
-        .unwrap_or_else(|_| "unknown-host".into())
+    // Ask the OS first. `$HOSTNAME` is a bash shell variable that is NOT
+    // exported to child processes, so under systemd (which starts services
+    // with a near-empty environment) it's absent and we used to fall through
+    // to the literal "unknown-host". `sysinfo::System::host_name()` reads the
+    // real kernel hostname cross-platform. Env vars remain a last-ditch
+    // fallback for the rare host where sysinfo can't resolve it.
+    sysinfo::System::host_name()
+        .filter(|h| !h.trim().is_empty())
+        .or_else(|| std::env::var("HOSTNAME").ok())
+        .or_else(|| std::env::var("COMPUTERNAME").ok())
+        .map(|h| h.trim().to_string())
+        .filter(|h| !h.is_empty())
+        .unwrap_or_else(|| "unknown-host".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detect_hostname_resolves_a_real_name() {
+        // On any normal dev/CI box sysinfo resolves the kernel hostname, so we
+        // must NOT get the fallback sentinel. (Guards the systemd regression:
+        // the old env-only path returned "unknown-host" under an empty env.)
+        let h = detect_hostname();
+        assert!(!h.is_empty());
+        assert_ne!(
+            h, "unknown-host",
+            "should resolve a real hostname via sysinfo"
+        );
+    }
 }
