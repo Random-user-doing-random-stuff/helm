@@ -88,7 +88,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [x] **1.0 · M** — `RotateCert` background task — reads the cert's real `notAfter` (x509-parser) and rotates ~7 days before expiry; fresh keypair, atomic cert/key swap, picked up on next reconnect. Skipped in insecure mode.
 - [ ] **1.0 · L** — `update_agent` flow: A/B partition + rollback (write the ADR first)
 - [x] **1.0 · M** — real `run_script`: the command carries a SHA-256; the agent runs the matching file in `scripts_dir` (default `/etc/fleet/scripts`) under an allow-listed interpreter, args as argv (no shell). Code is never shipped over the wire. Pure `plan_run_script` unit-tested (hash/interpreter validation, hash→file resolution, no-match rejection).
-- [ ] **1.0 · S** — Real network counters (`collector/network.rs` is currently a stub)
+- [ ] **1.0 · S** — Real network counters (`crates/helm-agent/src/collector/network.rs` is currently a stub)
 - [ ] **1.0 · S** — Periodic heartbeat echoing `cert_expires_at` (sanity)
 - [ ] **1.5 · M** — Configurable sample interval (server push, not hardcoded)
 - [x] **EA · S** — Hostname detection via `sysinfo` (not `$HOSTNAME`, which is empty under systemd); explicit `agent.toml` value still wins. Found on a real Pi (registered as "unknown-host").
