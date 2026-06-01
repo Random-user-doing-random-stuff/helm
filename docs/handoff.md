@@ -193,7 +193,7 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 - **Multi-tenant switching** — `/tenants/me` is read-only; needs a
   `helm.user_tenants` join table + JWT re-issue. RLS exists but the per-request
   `SET LOCAL helm.current_tenant_id` GUC isn't wired (hence `helm_app` has
-  `BYPASSRLS` as a dev stopgap — see Pitfall #4).
+  `BYPASSRLS` as a dev stopgap — see Pitfall #5).
 - **CRL / revocation endpoint** — revocation is a DB flag; no `/ca/crl.pem`.
 - **Hardening** — no graceful SIGTERM drain, no per-device gRPC rate limiting.
 - **Map view** (`/map`) — `location_lat`/`lng` exist in schema; deferred to 1.5.
