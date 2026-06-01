@@ -215,7 +215,10 @@ async fn flush_inserts(
     tx_out: &mpsc::Sender<Result<ServerMessage, Status>>,
 ) {
     match storage::metrics::insert_batch(&state.db, pending).await {
-        Ok(n) => tracing::debug!(rows = n, "inserted metrics batch"),
+        Ok(n) => {
+            state.metrics.inc_ingested(n);
+            tracing::debug!(rows = n, "inserted metrics batch");
+        }
         Err(e) => tracing::warn!(error = %e, "metric insert failed"),
     }
     pending.clear();

@@ -11,6 +11,7 @@ pub mod bus;
 pub mod config;
 pub mod crypto;
 pub mod ingestion;
+pub mod metrics;
 pub mod storage;
 
 use std::sync::Arc;
@@ -29,6 +30,8 @@ pub struct AppState {
     pub shutdown: CancellationToken,
     /// Per-device token-bucket limiter guarding the gRPC ingestion RPCs.
     pub ratelimit: Arc<ingestion::ratelimit::RateLimiter>,
+    /// Process-lifetime counters exported at `GET /metrics`.
+    pub metrics: Arc<metrics::Metrics>,
 }
 
 impl AppState {
@@ -54,6 +57,7 @@ impl AppState {
             signer,
             shutdown: CancellationToken::new(),
             ratelimit,
+            metrics: Arc::new(metrics::Metrics::default()),
         }
     }
 }

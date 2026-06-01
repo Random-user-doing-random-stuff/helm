@@ -44,6 +44,7 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         .route("/ws", axum::routing::get(ws::handler))
         .route("/healthz", axum::routing::get(routes::health::live))
         .route("/readyz", axum::routing::get(routes::health::ready))
+        .route("/metrics", axum::routing::get(crate::metrics::handler))
         .layer(TraceLayer::new_for_http())
         .layer(CompressionLayer::new())
         .layer(CorsLayer::permissive())

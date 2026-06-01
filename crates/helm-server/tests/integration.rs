@@ -1152,3 +1152,70 @@ async fn grpc_graceful_shutdown_drains_active_stream() {
 
     std::fs::remove_dir_all(&d).ok();
 }
+
+// ── Observability: /metrics scrape ───────────────────────────────────────────
+//
+// `gather()` runs the DB-backed gauge queries against the real schema (catching
+// drift in column/enum names), and the in-process ingested counter is reflected.
+
+#[tokio::test]
+#[ignore]
+async fn metrics_gather_reflects_db_and_counter() {
+    use helm_server::metrics;
+
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+
+    // An online device and a firing alert this test owns.
+    let device = storage::devices::upsert_by_hostname(&p, tenant, "metrics-host", Some("0.1.0"))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE helm.devices SET status = 'online' WHERE id = $1")
+        .bind(device)
+        .execute(&p)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO helm.alerts (tenant_id, device_id, severity, state, title, dedup_key)
+         VALUES ($1, $2, 'warn'::helm.alert_severity, 'firing', 'metrics test', $3)",
+    )
+    .bind(tenant)
+    .bind(device)
+    .bind(format!("metrics-test:{}", uuid::Uuid::new_v4()))
+    .execute(&p)
+    .await
+    .unwrap();
+
+    let d = enroll_tmp_dir();
+    let state = AppState::new(
+        Arc::new(Config::load().expect("config")),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap()),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
+    state.metrics.inc_ingested(42);
+
+    let snap = metrics::gather(&state)
+        .await
+        .expect("gather should query cleanly");
+
+    // Aggregate counts are cross-tenant, so assert "at least ours" rather than
+    // exact totals (the shared DB may hold rows from other tests).
+    assert!(
+        snap.devices_online >= 1,
+        "our online device should be counted"
+    );
+    assert!(snap.devices_total >= 1);
+    assert!(
+        snap.alerts_firing >= 1,
+        "our firing alert should be counted"
+    );
+    assert_eq!(snap.metrics_ingested_total, 42);
+
+    let text = metrics::render_exposition(&snap);
+    assert!(text.contains("helm_metrics_ingested_total 42"));
+    assert!(text.contains("# TYPE helm_devices_online gauge"));
+
+    std::fs::remove_dir_all(&d).ok();
+}
