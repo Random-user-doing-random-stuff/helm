@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 # Helm - one-shot dev setup.
-# Prerequisites: Rust 1.85+, Node 20+, Docker Desktop.
+# Prerequisites: Rust 1.95+, Node 20+, Docker Desktop.
 
 $ErrorActionPreference = "Stop"
 
