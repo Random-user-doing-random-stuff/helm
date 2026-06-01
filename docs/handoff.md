@@ -188,7 +188,7 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
   signed-binary download, rollback. Write an ADR first.
 - **Observability** — no Prometheus `/metrics` export, no OpenTelemetry tracing.
   This is the top post-EA ROI item.
-- **Network counters** — `collector/network.rs` is still a stub (no `/proc/net/dev`
+- **Network counters** — `crates/helm-agent/src/collector/network.rs` is still a stub (no `/proc/net/dev`
   diffing yet).
 - **Multi-tenant switching** — `/tenants/me` is read-only; needs a
   `helm.user_tenants` join table + JWT re-issue. RLS exists but the per-request
