@@ -4,7 +4,7 @@ Fleet management platform for edge devices (Raspberry Pi-class). Monorepo: Rust 
 
 ## 🛑 New to this conversation? Read [`docs/handoff.md`](docs/handoff.md) first
 
-It has: project state, user profile (Portuguese, Windows, has `act`+docker), known pitfalls already discovered, file map, recent commits, and a prioritized backlog. Skim it before starting work — it will save you re-deriving things from `git log`.
+It has: project state, user profile (Windows, has `act`+docker), known pitfalls already discovered, file map, recent commits, and a prioritized backlog. Skim it before starting work — it will save you re-deriving things from `git log`.
 
 ## Layout
 
@@ -67,5 +67,15 @@ Then login `admin@helm.local` / `admin` and (optionally) `cargo run -p helm-cli 
 
 ## Recent changes
 
-- 2026-05-20: Bumped Rust toolchain to 1.95, tonic 0.12 → 0.14 (with tonic-prost-build), rcgen 0.13 → 0.14 (Issuer-based CSR signing), rand 0.8 → 0.10 (using getrandom directly for crypto bytes, RngExt for non-crypto), axum 0.7 → 0.8 (`{id}` path syntax, `Utf8Bytes` for Message::Text), jsonwebtoken 10, sha2 0.11, sysinfo 0.39.
+> For a full synthesis of project state (so you don't read the git log commit by
+> commit), see [`docs/handoff.md`](docs/handoff.md). The live backlog is
+> [`docs/roadmap.md`](docs/roadmap.md). Newest first:
+
+- 2026-06-01: Real-Pi testing. `run_script` (SHA-256 disk allow-list, no shell, enforced timeout). Hostname via `sysinfo` not `$HOSTNAME` (empty under systemd). Reconnecting device clears its `decommissioned_at` tombstone. First-Pi-test runbook. **Current frontier: onboarding real devices over Tailscale.**
+- 2026-05-31: **mTLS gRPC transport** wired (server requires CA-signed client certs; identity = peer cert fingerprint) and **`RotateCert`** end-to-end (agent auto-rotates ~7d before expiry; migration 0015 adds the `cert_rotated` audit action). Installs the rustls `ring` provider explicitly to dodge the dual-provider panic. ESLint flat config + Prettier + svelte-check all green.
+- 2026-05-28: Backend + UI for alert-rule CRUD, TOTP enrollment, scripts/users/tenants CRUD, bulk command dispatch, `GET /users/me`. "Industrial Cartography" design-system rebrand + WCAG 2.1 AA pass.
+- 2026-05-22: Full design system (~34 contract-tested primitives + `/dev/gallery`), self-hosted OpenAPI/Swagger at `/docs`, test pyramid (integration on pg16/17, proptest, cargo-mutants, Playwright e2e).
+- 2026-05-20: Bumped Rust toolchain to 1.95, tonic 0.12 → 0.14 (with tonic-prost-build), rcgen 0.13 → 0.14 (Issuer-based CSR signing), rand 0.8 → 0.10 (using getrandom directly for crypto bytes, RngExt for non-crypto), axum 0.7 → 0.8 (`{id}` path syntax, `Utf8Bytes` for Message::Text), jsonwebtoken 10, sha2 0.11, sysinfo 0.39. Core MVP behaviour (signed command dispatch via outbox, agent executor, anti-flap alert engine, live WebSocket dashboard).
 - 2026-05-19: Eliminated `protoc`, `just`, `sqlx-cli`, `buf`, `cross` from required prerequisites. Added `helmctl bootstrap` + `bootstrap.{ps1,sh}` wrappers. Added `--insecure` mode for dev/CI.
+
+> DB schema is at migration **0015** (forward-only). Server is a `[lib] + [bin]`.

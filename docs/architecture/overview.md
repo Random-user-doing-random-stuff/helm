@@ -10,7 +10,7 @@
                          │ mTLS, bi-directional gRPC streaming
                          ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│                    SERVIDOR CENTRAL                               │
+│                    CENTRAL SERVER                                 │
 │  helm-server (Rust):                                              │
 │    • tonic gRPC ingestion (helm.v1.AgentService)                 │
 │    • axum HTTP + WebSocket API                                   │
