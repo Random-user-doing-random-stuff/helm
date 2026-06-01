@@ -1227,3 +1227,55 @@ async fn metrics_gather_reflects_db_and_counter() {
 
     std::fs::remove_dir_all(&d).ok();
 }
+
+// ── Agent updates: binary store (ADR-0005) ───────────────────────────────────
+//
+// Exercises storage::agent_binaries against the real schema (migration 0016):
+// upsert is keyed by (version, arch) so re-pushing replaces in place, and
+// get/list read it back.
+
+#[tokio::test]
+#[ignore]
+async fn agent_binaries_upsert_is_keyed_by_version_arch() {
+    use helm_server::storage::agent_binaries;
+
+    let p = pool().await;
+    let version = format!("0.0.0-test-{}", uuid::Uuid::new_v4());
+    let arch = "aarch64-unknown-linux-gnu";
+    let sha_a = "a".repeat(64);
+    let sha_b = "b".repeat(64);
+
+    let row = agent_binaries::upsert(&p, &version, arch, &sha_a, 1234, &[1, 2, 3], None)
+        .await
+        .unwrap();
+    assert_eq!(row.version, version);
+    assert_eq!(row.size_bytes, 1234);
+    assert_eq!(row.signature, vec![1, 2, 3]);
+
+    let got = agent_binaries::get(&p, &version, arch)
+        .await
+        .unwrap()
+        .expect("row should exist");
+    assert_eq!(got.id, row.id);
+    assert_eq!(got.sha256, sha_a);
+
+    // Re-push the same (version, arch) → updates in place (same id, new bytes).
+    let row2 = agent_binaries::upsert(&p, &version, arch, &sha_b, 4321, &[9], None)
+        .await
+        .unwrap();
+    assert_eq!(
+        row2.id, row.id,
+        "conflict updates the existing row, not a new one"
+    );
+    assert_eq!(row2.sha256, sha_b);
+    assert_eq!(row2.size_bytes, 4321);
+
+    assert!(
+        agent_binaries::list(&p)
+            .await
+            .unwrap()
+            .iter()
+            .any(|r| r.version == version && r.sha256 == sha_b),
+        "the published binary should appear in the list"
+    );
+}

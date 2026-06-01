@@ -37,9 +37,63 @@ pub fn canonical_command_bytes(
     out
 }
 
+/// Canonical bytes for an agent-binary release manifest. helmctl signs these
+/// at upload; the agent verifies the signature (with the command-signing key it
+/// already trusts) before swapping in a downloaded binary. Binding all four
+/// fields means a tampered binary, a wrong-arch swap, or a size/hash mismatch
+/// all fail verification.
+///
+/// Layout (newline-terminated fields, then the size as raw big-endian bytes):
+///
+/// ```text
+///   helm.agentbin.v1\n
+///   <version>\n
+///   <arch>\n
+///   <sha256_hex>\n
+///   <size_bytes>            (big-endian u64, 8 raw bytes)
+/// ```
+pub fn canonical_manifest_bytes(
+    version: &str,
+    arch: &str,
+    sha256_hex: &str,
+    size_bytes: u64,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(96);
+    out.extend_from_slice(b"helm.agentbin.v1\n");
+    out.extend_from_slice(version.as_bytes());
+    out.push(b'\n');
+    out.extend_from_slice(arch.as_bytes());
+    out.push(b'\n');
+    out.extend_from_slice(sha256_hex.as_bytes());
+    out.push(b'\n');
+    out.extend_from_slice(&size_bytes.to_be_bytes());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manifest_byte_layout_is_pinned() {
+        let bytes = canonical_manifest_bytes("0.2.0", "aarch64-unknown-linux-gnu", "abcd", 1024);
+        let mut expected = Vec::new();
+        expected.extend_from_slice(b"helm.agentbin.v1\n");
+        expected.extend_from_slice(b"0.2.0\n");
+        expected.extend_from_slice(b"aarch64-unknown-linux-gnu\n");
+        expected.extend_from_slice(b"abcd\n");
+        expected.extend_from_slice(&1024u64.to_be_bytes());
+        assert_eq!(bytes, expected);
+    }
+
+    #[test]
+    fn manifest_any_field_change_yields_different_bytes() {
+        let base = canonical_manifest_bytes("0.2.0", "aarch64", "h", 10);
+        assert_ne!(base, canonical_manifest_bytes("0.2.1", "aarch64", "h", 10));
+        assert_ne!(base, canonical_manifest_bytes("0.2.0", "x86_64", "h", 10));
+        assert_ne!(base, canonical_manifest_bytes("0.2.0", "aarch64", "g", 10));
+        assert_ne!(base, canonical_manifest_bytes("0.2.0", "aarch64", "h", 11));
+    }
 
     #[test]
     fn byte_layout_is_pinned() {

@@ -21,9 +21,10 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 - ✅ End-to-end working: login, fleet, device detail with live charts + commands, alert-rule CRUD, TOTP enrollment, bulk dispatch, themes, `/docs`, `/dev/gallery`.
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
-- ✅ Test pyramid: ~85 Rust unit + 17 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain + /metrics gather) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
+- ✅ Test pyramid: ~87 Rust unit + 18 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain + /metrics gather + agent-binary store) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: a real agent has connected from a Pi in **insecure mode over Tailscale** (which surfaced + fixed the hostname-detection and decommission-tombstone bugs); the **mTLS path on real hardware** and the privileged executor commands (reboot/shutdown/restart_service) still need a live Pi pass.
-- 🟥 Stubbed / partial: `update_agent`, Prometheus / OpenTelemetry observability, agent network counters (`crates/helm-agent/src/collector/network.rs`).
+- 🟦 In progress: `update_agent` (ADR-0005) — slice 1 (server binary store + signed manifest + `helmctl agent-release`) done; download RPC, agent apply+rollback, and dashboard remain.
+- 🟥 Stubbed / partial: OpenTelemetry tracing, agent network counters (`crates/helm-agent/src/collector/network.rs`).
 
 ---
 
@@ -74,7 +75,10 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [ ] **1.0 · S** — Server-cert SAN config + regeneration via `helmctl` — `bootstrap` currently hardcodes `localhost` / `127.0.0.1`, so real deploys must re-issue the leaf with their host (see the deploy-runbook caveat). Also decide the renewal story for the ~825-day server leaf.
 - [ ] **1.0 · M** — `helm.user_tenants` join table + JWT re-issue for tenant switching
 - [x] **1.0 · M** — gRPC `RotateCert` RPC + handler — re-signs a CSR for an mTLS-authenticated device, rebinds the cert fingerprint atomically, audits `cert_rotated` (migration 0015 adds the action). Handler test + e2e mTLS rebind test (rotated cert identifies the device; the pre-rotation one stops).
-- [ ] **1.0 · L** — `update_agent` backend: binary store + signed URLs + signature manifest
+- [ ] **1.0 · L** — `update_agent` backend (ADR-0005, sliced):
+      - [x] **slice 1** — binary store: migration 0016 `helm.agent_binaries`, `helm_core::canonical_manifest_bytes`, `storage::agent_binaries`, `helmctl agent-release push/list` (signs the manifest with the command-signing key, stores bytes content-addressed on disk).
+      - [ ] **slice 2** — `FetchAgentBinary` server-streaming RPC + handler (serve bytes over the mTLS channel).
+      - [ ] dispatch: fill the `update_agent` command payload from the matching `agent_binaries` row for the device's arch.
 - [x] **1.0 · M** — `/metrics` Prometheus export — unauthenticated text-exposition endpoint (`crate::metrics`): `helm_build_info`, `helm_devices_online` / `helm_devices_total` / `helm_alerts_firing` (DB-derived gauges, queried at scrape time so they can't drift), and `helm_metrics_ingested_total` (process counter incremented on each persisted batch). Hand-rendered (no framework/global recorder); pure renderer is unit-tested, `gather()` has a DB integration test.
 - [x] **1.0 · S** — `/metrics` latency histograms — `helm_http_request_duration_seconds` (axum middleware) and `helm_ingest_batch_duration_seconds` (metric batch inserts), default Prometheus buckets. Hand-rolled lock-free `Histogram` (per-bucket atomics + ns sum), unit-tested for cumulative buckets/sum/count. Verified live against `GET /metrics`.
 - [ ] **1.0 · M** — OpenTelemetry tracing in HTTP + gRPC handlers
@@ -97,7 +101,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 
 ## Database — new migrations
 
-- [ ] **1.0 · S** — `helm.agent_binaries`: fingerprints + signing metadata for `update_agent`
+- [x] **1.0 · S** — `helm.agent_binaries` (migration 0016): version/arch/sha256/size + Ed25519 manifest signature; bytes stored on disk content-addressed by hash.
 - [ ] **1.5 · M** — `helm.device_groups` + join table (device groups)
 - [ ] **1.5 · M** — `helm.webhooks` for a plugin system
 - [ ] **1.5 · S** — Index review after there's real traffic
