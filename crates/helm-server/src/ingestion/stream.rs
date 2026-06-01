@@ -214,7 +214,10 @@ async fn flush_inserts(
     last_seq: i64,
     tx_out: &mpsc::Sender<Result<ServerMessage, Status>>,
 ) {
-    match storage::metrics::insert_batch(&state.db, pending).await {
+    let started = std::time::Instant::now();
+    let result = storage::metrics::insert_batch(&state.db, pending).await;
+    state.metrics.observe_ingest_batch(started.elapsed());
+    match result {
         Ok(n) => {
             state.metrics.inc_ingested(n);
             tracing::debug!(rows = n, "inserted metrics batch");

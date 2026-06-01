@@ -179,8 +179,10 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 - **`GET /metrics`** — Prometheus text exposition (`crate::metrics`,
   unauthenticated like `/healthz`): `helm_build_info`, DB-derived gauges
   (`helm_devices_online` / `_total`, `helm_alerts_firing`), and a process
-  counter `helm_metrics_ingested_total`. Latency histograms + OpenTelemetry
-  tracing are the remaining observability work.
+  counter `helm_metrics_ingested_total`, plus latency histograms
+  (`helm_http_request_duration_seconds` via an axum middleware,
+  `helm_ingest_batch_duration_seconds`). OpenTelemetry tracing is the one
+  remaining observability piece.
 
 ### Working, with at least some real-Pi exposure
 
@@ -202,9 +204,9 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 
 - **`update_agent`** — returns "not implemented." Needs A/B partition layout,
   signed-binary download, rollback. Write an ADR first.
-- **Observability** — Prometheus `/metrics` (counters + gauges) is **done**;
-  still missing: latency histograms and OpenTelemetry tracing in the HTTP/gRPC
-  handlers.
+- **Observability** — Prometheus `/metrics` (counters + gauges + latency
+  histograms) is **done**; only OpenTelemetry tracing in the HTTP/gRPC handlers
+  remains.
 - **Network counters** — `crates/helm-agent/src/collector/network.rs` is still a stub (no `/proc/net/dev`
   diffing yet).
 - **Multi-tenant switching** — `/tenants/me` is read-only; needs a
@@ -338,7 +340,7 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 # Rust: unit tests + strict clippy + fmt
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace            # ~83 unit tests
+cargo test --workspace            # ~85 unit tests
 
 # Dashboard: ~187 vitest tests across 31 files + build + check
 pnpm install --frozen-lockfile
@@ -376,16 +378,15 @@ truth and don't duplicate it here. In ROI order, the substantive next items are:
 1. **Validate the executor + mTLS path on a real Pi** — the EA milestone is
    hardware-bound now, not code-bound (reboot/shutdown/restart_service, and an
    agent enrolling over real mTLS rather than insecure mode).
-2. **Finish observability** — OpenTelemetry tracing in the HTTP/gRPC handlers,
-   and `/metrics` latency histograms. (Prometheus `/metrics` counters + gauges
-   are done.)
+2. **OpenTelemetry tracing** in the HTTP/gRPC handlers — the last observability
+   piece (Prometheus `/metrics` counters, gauges, and latency histograms done).
 3. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI and
    lets you remove the `BYPASSRLS` stopgap.
 4. **`update_agent`** (ADR first) — the largest remaining feature.
 
 (Landed this session: prod hardening — graceful SIGTERM drain + per-device gRPC
-rate limiting — and the Prometheus `/metrics` export; see "What works
-end-to-end".)
+rate limiting — and the full Prometheus `/metrics` export, including latency
+histograms; see "What works end-to-end".)
 
 ---
 

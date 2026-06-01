@@ -1195,6 +1195,9 @@ async fn metrics_gather_reflects_db_and_counter() {
         Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
     );
     state.metrics.inc_ingested(42);
+    state
+        .metrics
+        .observe_ingest_batch(std::time::Duration::from_millis(7));
 
     let snap = metrics::gather(&state)
         .await
@@ -1216,6 +1219,11 @@ async fn metrics_gather_reflects_db_and_counter() {
     let text = metrics::render_exposition(&snap);
     assert!(text.contains("helm_metrics_ingested_total 42"));
     assert!(text.contains("# TYPE helm_devices_online gauge"));
+    assert!(text.contains("# TYPE helm_ingest_batch_duration_seconds histogram"));
+    assert!(
+        text.contains("helm_ingest_batch_duration_seconds_count 1"),
+        "the one observed batch should be counted"
+    );
 
     std::fs::remove_dir_all(&d).ok();
 }

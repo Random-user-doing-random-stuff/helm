@@ -21,7 +21,7 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 - ✅ End-to-end working: login, fleet, device detail with live charts + commands, alert-rule CRUD, TOTP enrollment, bulk dispatch, themes, `/docs`, `/dev/gallery`.
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
-- ✅ Test pyramid: ~83 Rust unit + 17 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain + /metrics gather) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
+- ✅ Test pyramid: ~85 Rust unit + 17 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain + /metrics gather) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: a real agent has connected from a Pi in **insecure mode over Tailscale** (which surfaced + fixed the hostname-detection and decommission-tombstone bugs); the **mTLS path on real hardware** and the privileged executor commands (reboot/shutdown/restart_service) still need a live Pi pass.
 - 🟥 Stubbed / partial: `update_agent`, Prometheus / OpenTelemetry observability, agent network counters (`crates/helm-agent/src/collector/network.rs`).
 
@@ -75,9 +75,9 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [ ] **1.0 · M** — `helm.user_tenants` join table + JWT re-issue for tenant switching
 - [x] **1.0 · M** — gRPC `RotateCert` RPC + handler — re-signs a CSR for an mTLS-authenticated device, rebinds the cert fingerprint atomically, audits `cert_rotated` (migration 0015 adds the action). Handler test + e2e mTLS rebind test (rotated cert identifies the device; the pre-rotation one stops).
 - [ ] **1.0 · L** — `update_agent` backend: binary store + signed URLs + signature manifest
-- [x] **1.0 · M** — `/metrics` Prometheus export — unauthenticated text-exposition endpoint (`crate::metrics`): `helm_build_info`, `helm_devices_online` / `helm_devices_total` / `helm_alerts_firing` (DB-derived gauges, queried at scrape time so they can't drift), and `helm_metrics_ingested_total` (process counter incremented on each persisted batch). Hand-rendered (no framework/global recorder); pure renderer is unit-tested, `gather()` has a DB integration test. _Follow-up: latency histograms (ingestion + HTTP) — needs a histogram type._
+- [x] **1.0 · M** — `/metrics` Prometheus export — unauthenticated text-exposition endpoint (`crate::metrics`): `helm_build_info`, `helm_devices_online` / `helm_devices_total` / `helm_alerts_firing` (DB-derived gauges, queried at scrape time so they can't drift), and `helm_metrics_ingested_total` (process counter incremented on each persisted batch). Hand-rendered (no framework/global recorder); pure renderer is unit-tested, `gather()` has a DB integration test.
+- [x] **1.0 · S** — `/metrics` latency histograms — `helm_http_request_duration_seconds` (axum middleware) and `helm_ingest_batch_duration_seconds` (metric batch inserts), default Prometheus buckets. Hand-rolled lock-free `Histogram` (per-bucket atomics + ns sum), unit-tested for cumulative buckets/sum/count. Verified live against `GET /metrics`.
 - [ ] **1.0 · M** — OpenTelemetry tracing in HTTP + gRPC handlers
-- [ ] **1.0 · S** — `/metrics` latency histograms (ingest batch + HTTP request duration buckets) — deferred from the export above
 - [ ] **1.0 · S** — `/ca/crl.pem` endpoint for defense-in-depth
 - [x] **1.0 · S** — Per-device rate limiting on gRPC ingestion — a token-bucket limiter (`ingestion::ratelimit`) keyed by device id (Stream/RotateCert) or claimed hostname (Enroll), rejecting with `RESOURCE_EXHAUSTED`. Hand-rolled rather than `tower-governor` because the key is the *resolved device*, not the peer IP, and identity is only known inside the handler. Config: `grpc_rate_limit_burst` / `grpc_rate_limit_per_sec` (burst 0 disables). Unit-tested (deterministic clock) + gRPC-level integration test.
 - [x] **1.0 · S** — Graceful shutdown on SIGTERM/SIGINT (drain streams) — a `CancellationToken` in `AppState`; HTTP (`with_graceful_shutdown`), gRPC (`serve_with_shutdown`), the alert engine, live device streams, and WS sockets all observe it. Active streams flush their pending metric batch and close cleanly; `main` joins all tasks within `shutdown_grace_seconds` (default 25). Integration test drives an active stream across shutdown.
@@ -147,17 +147,17 @@ EA is functionally close — what's left there is hardware-bound (validate the
 executor on a real Pi) and a GitHub setting (branch protection). The
 substantive backlog, in the order it pays off:
 
-1. **Observability** — finish it: OpenTelemetry tracing in the HTTP + gRPC
-   handlers, and `/metrics` latency histograms. (Prometheus `/metrics`
-   counters + gauges are done.)
+1. **OpenTelemetry tracing** in the HTTP + gRPC handlers — the last
+   observability piece (Prometheus `/metrics` counters, gauges, and latency
+   histograms are all done).
 2. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
 
-(Done this cycle: **Prometheus `/metrics`** export (counters + DB gauges), and
-before it **prod hardening** — graceful SIGTERM/SIGINT shutdown that drains
-streams + per-device gRPC ingestion rate limiting. Earlier: mTLS transport,
-then **`RotateCert`** — proto + server handler + agent auto-rotation — which
-mTLS made load-bearing, since an un-rotated cert now means a locked-out
-device.)
+(Done this cycle: the full **Prometheus `/metrics`** export — counters + DB
+gauges + latency histograms — and before it **prod hardening** (graceful
+SIGTERM/SIGINT shutdown that drains streams + per-device gRPC ingestion rate
+limiting). Earlier: mTLS transport, then **`RotateCert`** — proto + server
+handler + agent auto-rotation — which mTLS made load-bearing, since an
+un-rotated cert now means a locked-out device.)
 
 ## Original plan (weeks 1–8 to EA)
 
