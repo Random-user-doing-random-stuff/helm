@@ -21,9 +21,9 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 - ✅ End-to-end working: login, fleet, device detail with live charts + commands, alert-rule CRUD, TOTP enrollment, bulk dispatch, themes, `/docs`, `/dev/gallery`.
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
-- ✅ Test pyramid: ~87 Rust unit + 18 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain + /metrics gather + agent-binary store) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
+- ✅ Test pyramid: ~87 Rust unit + 19 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain + /metrics gather + agent-binary store + binary download) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: a real agent has connected from a Pi in **insecure mode over Tailscale** (which surfaced + fixed the hostname-detection and decommission-tombstone bugs); the **mTLS path on real hardware** and the privileged executor commands (reboot/shutdown/restart_service) still need a live Pi pass.
-- 🟦 In progress: `update_agent` (ADR-0005) — slice 1 (server binary store + signed manifest + `helmctl agent-release`) done; download RPC, agent apply+rollback, and dashboard remain.
+- 🟦 In progress: `update_agent` (ADR-0005) — slices 1–2 done (server binary store + signed manifest + `helmctl agent-release`, and the `FetchAgentBinary` download RPC); agent apply+rollback and the dashboard trigger remain.
 - 🟥 Stubbed / partial: OpenTelemetry tracing, agent network counters (`crates/helm-agent/src/collector/network.rs`).
 
 ---
@@ -77,7 +77,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [x] **1.0 · M** — gRPC `RotateCert` RPC + handler — re-signs a CSR for an mTLS-authenticated device, rebinds the cert fingerprint atomically, audits `cert_rotated` (migration 0015 adds the action). Handler test + e2e mTLS rebind test (rotated cert identifies the device; the pre-rotation one stops).
 - [ ] **1.0 · L** — `update_agent` backend (ADR-0005, sliced):
       - [x] **slice 1** — binary store: migration 0016 `helm.agent_binaries`, `helm_core::canonical_manifest_bytes`, `storage::agent_binaries`, `helmctl agent-release push/list` (signs the manifest with the command-signing key, stores bytes content-addressed on disk).
-      - [ ] **slice 2** — `FetchAgentBinary` server-streaming RPC + handler (serve bytes over the mTLS channel).
+      - [x] **slice 2** — `FetchAgentBinary` server-streaming RPC + handler: authenticated devices download a published binary over the mTLS channel in 64 KiB chunks; the server re-verifies size + sha256 against the row before serving (catches on-disk corruption). Config `agent_binaries_dir`. Integration test reassembles a multi-chunk binary byte-for-byte + asserts NotFound.
       - [ ] dispatch: fill the `update_agent` command payload from the matching `agent_binaries` row for the device's arch.
 - [x] **1.0 · M** — `/metrics` Prometheus export — unauthenticated text-exposition endpoint (`crate::metrics`): `helm_build_info`, `helm_devices_online` / `helm_devices_total` / `helm_alerts_firing` (DB-derived gauges, queried at scrape time so they can't drift), and `helm_metrics_ingested_total` (process counter incremented on each persisted batch). Hand-rendered (no framework/global recorder); pure renderer is unit-tested, `gather()` has a DB integration test.
 - [x] **1.0 · S** — `/metrics` latency histograms — `helm_http_request_duration_seconds` (axum middleware) and `helm_ingest_batch_duration_seconds` (metric batch inserts), default Prometheus buckets. Hand-rolled lock-free `Histogram` (per-bucket atomics + ns sum), unit-tested for cumulative buckets/sum/count. Verified live against `GET /metrics`.

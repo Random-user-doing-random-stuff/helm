@@ -1279,3 +1279,113 @@ async fn agent_binaries_upsert_is_keyed_by_version_arch() {
         "the published binary should appear in the list"
     );
 }
+
+// ── Agent updates: FetchAgentBinary streaming RPC (ADR-0005 slice 2) ──────────
+//
+// Boots the insecure gRPC server, publishes a multi-chunk binary on disk + in
+// the DB, then downloads it over the RPC and asserts it reassembles
+// byte-for-byte. Also asserts an unknown (version, arch) is NotFound.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore]
+async fn fetch_agent_binary_streams_the_published_bytes() {
+    use helm_proto::v1::agent_service_client::AgentServiceClient;
+    use helm_proto::v1::FetchAgentBinaryRequest;
+    use helm_server::storage::agent_binaries;
+
+    let p = pool().await;
+    let slug = format!("ab-{}", uuid::Uuid::new_v4());
+    sqlx::query(
+        "INSERT INTO helm.tenants (slug, name, plan, max_devices) VALUES ($1,$1,'unlimited',1000)",
+    )
+    .bind(&slug)
+    .execute(&p)
+    .await
+    .unwrap();
+
+    // A binary larger than the 64 KiB chunk so we exercise multi-chunk streaming.
+    let mut payload = Vec::with_capacity(200_000);
+    for i in 0..200_000u32 {
+        payload.push((i % 251) as u8);
+    }
+    let sha = hex::encode(Sha256::digest(&payload));
+    let arch = "aarch64-unknown-linux-gnu";
+    let version = format!("9.9.9-fetch-{}", uuid::Uuid::new_v4());
+
+    let bins_dir = enroll_tmp_dir();
+    std::fs::write(bins_dir.join(&sha), &payload).unwrap();
+
+    let port = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+    let d = enroll_tmp_dir();
+    let mut cfg = Config::load().expect("config");
+    cfg.insecure = true;
+    cfg.grpc_bind = format!("127.0.0.1:{port}");
+    cfg.agent_binaries_dir = bins_dir.clone();
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap()),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
+    // Record the published binary (dummy signature — the RPC verifies size+hash).
+    agent_binaries::upsert(
+        &p,
+        &version,
+        arch,
+        &sha,
+        payload.len() as i64,
+        &[0u8; 64],
+        None,
+    )
+    .await
+    .unwrap();
+
+    let shutdown = state.shutdown.clone();
+    let serve = tokio::spawn(ingestion::serve(state));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+
+    let mut client = AgentServiceClient::connect(format!("http://127.0.0.1:{port}"))
+        .await
+        .expect("client connects");
+
+    let mk = |version: &str| {
+        let mut req = tonic::Request::new(FetchAgentBinaryRequest {
+            version: version.to_string(),
+            arch: arch.to_string(),
+        });
+        req.metadata_mut()
+            .insert("x-helm-tenant", slug.parse().unwrap());
+        req.metadata_mut()
+            .insert("x-helm-hostname", "ab-host".parse().unwrap());
+        req
+    };
+
+    // Happy path: reassemble the stream and compare.
+    let mut stream = client
+        .fetch_agent_binary(mk(&version))
+        .await
+        .expect("fetch should start")
+        .into_inner();
+    let mut got = Vec::new();
+    while let Some(chunk) = stream.message().await.expect("chunk") {
+        got.extend_from_slice(&chunk.data);
+    }
+    assert_eq!(got.len(), payload.len(), "reassembled length matches");
+    assert_eq!(got, payload, "reassembled bytes match the published binary");
+
+    // Unknown version → NotFound.
+    let err = client
+        .fetch_agent_binary(mk("0.0.0-does-not-exist"))
+        .await
+        .expect_err("unknown binary should error");
+    assert_eq!(err.code(), tonic::Code::NotFound);
+
+    shutdown.cancel();
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(10), serve).await;
+    std::fs::remove_dir_all(&bins_dir).ok();
+    std::fs::remove_dir_all(&d).ok();
+}

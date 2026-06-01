@@ -349,9 +349,9 @@ pnpm --filter dashboard check     # svelte-check: 0 errors
 pnpm --filter dashboard lint      # eslint + prettier
 pnpm --filter dashboard build
 
-# Integration tests (needs Postgres on :5433) — 18 tests incl. enrollment,
+# Integration tests (needs Postgres on :5433) — 19 tests incl. enrollment,
 # mTLS handshake, cert-rotation e2e, ingestion rate limit, graceful-shutdown
-# drain, /metrics gather, agent-binary store
+# drain, /metrics gather, agent-binary store + download
 docker compose -f deploy/compose/docker-compose.yml up -d postgres
 cargo run -p helm-cli -- bootstrap --no-wait    # idempotent
 HELM_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5433/helm \

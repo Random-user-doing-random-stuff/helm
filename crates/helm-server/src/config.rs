@@ -57,6 +57,12 @@ pub struct Config {
     /// burst is spent.
     #[serde(default = "default_grpc_rate_per_sec")]
     pub grpc_rate_limit_per_sec: f64,
+
+    /// Directory holding published agent binaries (content-addressed by sha256),
+    /// written by `helmctl agent-release push` and streamed to devices by
+    /// `FetchAgentBinary`. Must be on a backed-up volume in production.
+    #[serde(default = "default_agent_binaries_dir")]
+    pub agent_binaries_dir: PathBuf,
 }
 
 fn default_http_bind() -> String {
@@ -79,6 +85,9 @@ fn default_grpc_rate_burst() -> u32 {
 }
 fn default_grpc_rate_per_sec() -> f64 {
     2.0
+}
+fn default_agent_binaries_dir() -> PathBuf {
+    "./agent-binaries".into()
 }
 fn default_ca_key() -> PathBuf {
     "./secrets/ca.key".into()
@@ -152,6 +161,7 @@ impl Config {
             shutdown_grace_seconds: default_shutdown_grace(),
             grpc_rate_limit_burst: default_grpc_rate_burst(),
             grpc_rate_limit_per_sec: default_grpc_rate_per_sec(),
+            agent_binaries_dir: default_agent_binaries_dir(),
         }
     }
 }

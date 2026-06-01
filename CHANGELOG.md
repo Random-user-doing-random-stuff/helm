@@ -30,7 +30,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Tooling**: git hooks (`core.hooksPath=.githooks` — fmt/gitleaks/prettier on commit, clippy/tests/lint on push), gitleaks CI job, ESLint flat config + Prettier.
 - **Docs**: ADRs 0001–0004, threat model, compatibility matrix, deploy runbook, first-Pi-test guide, DB-restore runbook, handoff + roadmap.
 
-- **Agent over-the-air updates** (in progress, ADR-0005): server-side binary store — migration 0016 `helm.agent_binaries`, `helm_core::canonical_manifest_bytes`, and `helmctl agent-release push/list` which signs the release manifest with the command-signing key and stores binaries content-addressed on disk. (Download RPC, agent apply+rollback, and the dashboard trigger are the remaining slices.)
+- **Agent over-the-air updates** (in progress, ADR-0005): server-side binary store — migration 0016 `helm.agent_binaries`, `helm_core::canonical_manifest_bytes`, and `helmctl agent-release push/list` which signs the release manifest with the command-signing key and stores binaries content-addressed on disk; plus a `FetchAgentBinary` server-streaming gRPC RPC that serves a published binary (size + sha256 re-verified) to authenticated devices over the mTLS channel. (Agent apply+rollback and the dashboard trigger are the remaining slices.)
 
 ### Changed
 

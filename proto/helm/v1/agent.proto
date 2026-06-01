@@ -24,6 +24,21 @@ service AgentService {
   // The first AgentMessage from the agent MUST be a Hello with the
   // last_acked_seq it has, so the server can resume cleanly.
   rpc Stream(stream AgentMessage) returns (stream ServerMessage);
+
+  // Download a published agent binary over the authenticated channel, for the
+  // update_agent flow. Server-streaming so a multi-MB binary isn't one message.
+  // The agent re-verifies size + sha256 + the manifest signature (carried in
+  // the update_agent command) before swapping anything in.
+  rpc FetchAgentBinary(FetchAgentBinaryRequest) returns (stream AgentBinaryChunk);
+}
+
+message FetchAgentBinaryRequest {
+  string version = 1;
+  string arch = 2; // Rust target triple, e.g. aarch64-unknown-linux-gnu
+}
+
+message AgentBinaryChunk {
+  bytes data = 1;
 }
 
 message AgentMessage {
