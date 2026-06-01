@@ -126,7 +126,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [x] **EA · S** — `docs/runbooks/first-pi-test.md`: hold-your-hand onboarding (laptop server + one Pi over Tailscale, insecure mode); covers the `server_url`-not-localhost, Windows Firewall, and absolute-buffer-path gotchas
 - [ ] **1.0 · S** — `docs/runbooks/backup.md`: pgBackRest + monthly drill (`db-restore.md` exists as a starting point)
 - [ ] **1.0 · S** — `docs/runbooks/incident.md`: on-call template
-- [ ] **1.0 · S** — ADR-0005: `update_agent` design
+- [x] **1.0 · S** — ADR-0005: `update_agent` design — server-hosted delivery, Ed25519-signed manifest (reusing the command-signing key as the single trust root), health-confirmed auto-rollback via a detached guard. Implementation sliced into store → download RPC → agent apply → dashboard.
 - [ ] **1.0 · S** — ADR-0006: final multi-tenant decision (do we keep RLS?)
 - [ ] **1.0 · S** — ADR-0007: observability stack
 - [ ] **1.0 · S** — `docs/performance.md`: load-test numbers
@@ -175,7 +175,7 @@ Kept for reference. Weeks 1–4 shipped; week 5 onward is the live work.
 
 ## Open decisions (block work)
 
-1. **`update_agent` delivery:** GitHub Releases vs S3 vs self-served. _Recommendation: GitHub Releases until someone needs air-gapped._
+1. ~~**`update_agent` delivery:** GitHub Releases vs S3 vs self-served.~~ **Decided (ADR-0005): server-hosted** — the fleet's server isn't internet-facing, so binaries are stored on the server and streamed over the mTLS channel.
 2. **Multi-tenant separation:** shared DB with RLS vs DB-per-tenant. _Recommendation: shared + RLS until 1.5._
 3. **Hosted vs self-hosted only:** _Recommendation: self-hosted only until 1.0._
 4. **Agent telemetry / phone-home:** _Recommendation: opt-in, off by default._
