@@ -23,7 +23,7 @@ See [`docs/handoff.md`](handoff.md). Short version:
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
 - ✅ Test pyramid: ~74 Rust unit + 13 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: a real agent has connected from a Pi in **insecure mode over Tailscale** (which surfaced + fixed the hostname-detection and decommission-tombstone bugs); the **mTLS path on real hardware** and the privileged executor commands (reboot/shutdown/restart_service) still need a live Pi pass.
-- 🟥 Stubbed / partial: `update_agent`, Prometheus / OpenTelemetry observability, agent network counters (`collector/network.rs`).
+- 🟥 Stubbed / partial: `update_agent`, Prometheus / OpenTelemetry observability, agent network counters (`crates/helm-agent/src/collector/network.rs`).
 
 ---
 
