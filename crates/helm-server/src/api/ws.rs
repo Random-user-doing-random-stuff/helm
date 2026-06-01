@@ -44,74 +44,93 @@ async fn handle_socket(socket: WebSocket, state: AppState, tenant_id: uuid::Uuid
     let (mut sender, mut receiver) = socket.split();
     let mut rx = state.bus.subscribe();
 
-    let send_task = tokio::spawn(async move {
-        loop {
-            let evt = match rx.recv().await {
-                Ok(e) => e,
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                Err(_) => break,
-            };
-            let payload = match &evt {
-                Event::MetricSample {
-                    tenant_id: t,
-                    device_id,
-                    cpu_pct,
-                    mem_pct,
-                    ts_unix_ms,
-                } => {
-                    if *t != tenant_id {
-                        continue;
+    let shutdown = state.shutdown.clone();
+
+    let send_task = tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            loop {
+                let evt = tokio::select! {
+                    // On server shutdown, send a close frame so the dashboard
+                    // reconnects cleanly instead of the socket being reset.
+                    _ = shutdown.cancelled() => {
+                        let _ = sender.send(Message::Close(None)).await;
+                        break;
                     }
-                    serde_json::json!({
-                        "type": "metric",
-                        "device_id": device_id,
-                        "cpu_pct": cpu_pct,
-                        "mem_pct": mem_pct,
-                        "ts": ts_unix_ms,
-                    })
-                }
-                Event::StatusChanged {
-                    tenant_id: t,
-                    device_id,
-                    status,
-                } => {
-                    if *t != tenant_id {
-                        continue;
+                    r = rx.recv() => match r {
+                        Ok(e) => e,
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(_) => break,
+                    },
+                };
+                let payload = match &evt {
+                    Event::MetricSample {
+                        tenant_id: t,
+                        device_id,
+                        cpu_pct,
+                        mem_pct,
+                        ts_unix_ms,
+                    } => {
+                        if *t != tenant_id {
+                            continue;
+                        }
+                        serde_json::json!({
+                            "type": "metric",
+                            "device_id": device_id,
+                            "cpu_pct": cpu_pct,
+                            "mem_pct": mem_pct,
+                            "ts": ts_unix_ms,
+                        })
                     }
-                    serde_json::json!({
-                        "type": "status",
-                        "device_id": device_id,
-                        "status": status,
-                    })
-                }
-                Event::AlertFired {
-                    tenant_id: t,
-                    alert_id,
-                    severity,
-                } => {
-                    if *t != tenant_id {
-                        continue;
+                    Event::StatusChanged {
+                        tenant_id: t,
+                        device_id,
+                        status,
+                    } => {
+                        if *t != tenant_id {
+                            continue;
+                        }
+                        serde_json::json!({
+                            "type": "status",
+                            "device_id": device_id,
+                            "status": status,
+                        })
                     }
-                    serde_json::json!({
-                        "type": "alert",
-                        "alert_id": alert_id,
-                        "severity": severity,
-                    })
+                    Event::AlertFired {
+                        tenant_id: t,
+                        alert_id,
+                        severity,
+                    } => {
+                        if *t != tenant_id {
+                            continue;
+                        }
+                        serde_json::json!({
+                            "type": "alert",
+                            "alert_id": alert_id,
+                            "severity": severity,
+                        })
+                    }
+                };
+                if sender
+                    .send(Message::Text(Utf8Bytes::from(payload.to_string())))
+                    .await
+                    .is_err()
+                {
+                    break;
                 }
-            };
-            if sender
-                .send(Message::Text(Utf8Bytes::from(payload.to_string())))
-                .await
-                .is_err()
-            {
-                break;
             }
         }
     });
 
-    while let Some(Ok(msg)) = receiver.next().await {
-        if matches!(msg, Message::Close(_)) {
-            break;
+    // Inbound: stop on a client close frame or on server shutdown.
+    loop {
+        tokio::select! {
+            _ = shutdown.cancelled() => break,
+            msg = receiver.next() => match msg {
+                Some(Ok(Message::Close(_))) | None => break,
+                Some(Ok(_)) => {}
+                Some(Err(_)) => break,
+            },
         }
     }
 

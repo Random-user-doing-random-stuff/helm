@@ -359,13 +359,13 @@ async fn enroll_state(pool: &PgPool) -> AppState {
     let ca = Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap();
     let signer = CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap();
     let cfg = Config::load().expect("config defaults");
-    AppState {
-        cfg: Arc::new(cfg),
-        db: pool.clone(),
-        bus: Arc::new(Bus::new(64)),
-        ca: Arc::new(ca),
-        signer: Arc::new(signer),
-    }
+    AppState::new(
+        Arc::new(cfg),
+        pool.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(ca),
+        Arc::new(signer),
+    )
 }
 
 /// Insert an enrollment token the way `helmctl enroll` does — raw token
@@ -631,13 +631,13 @@ async fn mtls_requires_a_ca_signed_client_cert() {
     cfg.ca_cert_path = d.join("ca.crt");
     cfg.tls_cert_path = d.join("server.crt");
     cfg.tls_key_path = d.join("server.key");
-    let state = AppState {
-        cfg: Arc::new(cfg),
-        db: p.clone(),
-        bus: Arc::new(Bus::new(64)),
-        ca: Arc::new(ca),
-        signer: Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
-    };
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(ca),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
 
     // Enrol a device → its signed client cert. Keep the agent keypair so we
     // can present (cert, key) as the client identity.
@@ -850,13 +850,13 @@ async fn rotate_cert_over_mtls_rebinds_identity() {
     cfg.ca_cert_path = d.join("ca.crt");
     cfg.tls_cert_path = d.join("server.crt");
     cfg.tls_key_path = d.join("server.key");
-    let state = AppState {
-        cfg: Arc::new(cfg),
-        db: p.clone(),
-        bus: Arc::new(Bus::new(64)),
-        ca: Arc::new(ca),
-        signer: Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
-    };
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(ca),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
 
     // Enrol → original client identity (cert + matching key).
     let hostname = format!("pi-{}", uuid::Uuid::new_v4());
@@ -972,6 +972,183 @@ async fn rotate_cert_over_mtls_rebinds_identity() {
             .is_err(),
         "the pre-rotation cert must no longer identify the device"
     );
+
+    std::fs::remove_dir_all(&d).ok();
+}
+
+// ── Hardening: ingestion rate limiting ───────────────────────────────────────
+//
+// The per-device token bucket guards the gRPC RPCs. We drive `AgentSvc::enroll`
+// in-process (no listener needed) with a tiny burst and no refill, and assert
+// that once the burst is spent the limiter rejects with RESOURCE_EXHAUSTED —
+// distinct from the INVALID_ARGUMENT the bogus token would otherwise produce,
+// which proves the limiter fires *before* the enrollment logic.
+
+#[tokio::test]
+#[ignore]
+async fn ingestion_rate_limit_rejects_after_burst() {
+    use helm_proto::v1::agent_service_server::AgentService;
+    use helm_server::ingestion::AgentSvc;
+    use tonic::{Code, Request};
+
+    let p = pool().await;
+
+    let d = enroll_tmp_dir();
+    let mut cfg = Config::load().expect("config");
+    cfg.insecure = true;
+    cfg.grpc_rate_limit_burst = 2;
+    cfg.grpc_rate_limit_per_sec = 0.0; // no refill within the test
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap()),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
+    let svc = AgentSvc::new(state);
+
+    let hostname = format!("rl-{}", uuid::Uuid::new_v4());
+    let mk = || {
+        Request::new(EnrollRequest {
+            enrollment_token: "definitely-not-a-real-token".into(),
+            hostname: hostname.clone(),
+            csr_pem: b"not-a-csr".to_vec(),
+            ..Default::default()
+        })
+    };
+
+    // The first `burst` calls pass the limiter and fail downstream on the bogus
+    // token → INVALID_ARGUMENT.
+    for i in 0..2 {
+        let err = svc.enroll(mk()).await.unwrap_err();
+        assert_eq!(
+            err.code(),
+            Code::InvalidArgument,
+            "call {i} should reach enrollment logic, got {err:?}"
+        );
+    }
+
+    // Burst spent → the next call from the same hostname is rate limited.
+    let err = svc.enroll(mk()).await.unwrap_err();
+    assert_eq!(
+        err.code(),
+        Code::ResourceExhausted,
+        "burst exhausted should be rejected by the limiter, got {err:?}"
+    );
+
+    // A different hostname has its own bucket and still reaches enroll logic.
+    let other = Request::new(EnrollRequest {
+        enrollment_token: "nope".into(),
+        hostname: format!("rl-other-{}", uuid::Uuid::new_v4()),
+        csr_pem: b"x".to_vec(),
+        ..Default::default()
+    });
+    assert_eq!(
+        svc.enroll(other).await.unwrap_err().code(),
+        Code::InvalidArgument,
+        "an independent key must not be affected by another's limit"
+    );
+
+    std::fs::remove_dir_all(&d).ok();
+}
+
+// ── Hardening: graceful shutdown ─────────────────────────────────────────────
+//
+// On shutdown the gRPC server must drain an *active* stream and return promptly
+// rather than hang. We boot `ingestion::serve` (insecure mode) on an ephemeral
+// port, open a long-lived stream (kept active by holding the outbound sender),
+// confirm it's live via the HelloAck, then cancel the shutdown token and assert
+// `serve()` returns well within the grace window.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore]
+async fn grpc_graceful_shutdown_drains_active_stream() {
+    use helm_proto::v1::agent_service_client::AgentServiceClient;
+    use helm_proto::v1::{agent_message, AgentMessage, Hello};
+
+    let p = pool().await;
+
+    // A tenant with a known slug for the insecure-mode identity header.
+    let slug = format!("gs-{}", uuid::Uuid::new_v4());
+    sqlx::query(
+        "INSERT INTO helm.tenants (slug, name, plan, max_devices) VALUES ($1,$1,'unlimited',1000)",
+    )
+    .bind(&slug)
+    .execute(&p)
+    .await
+    .unwrap();
+
+    // Grab a free port, then release it for the server to bind.
+    let port = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+
+    let d = enroll_tmp_dir();
+    let mut cfg = Config::load().expect("config");
+    cfg.insecure = true;
+    cfg.grpc_bind = format!("127.0.0.1:{port}");
+    cfg.shutdown_grace_seconds = 10;
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap()),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
+    let shutdown = state.shutdown.clone();
+
+    let serve = tokio::spawn(ingestion::serve(state));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+
+    // Open a long-lived stream; hold `tx` so the session stays active.
+    let (tx, rx) = tokio::sync::mpsc::channel::<AgentMessage>(4);
+    tx.send(AgentMessage {
+        payload: Some(agent_message::Payload::Hello(Hello {
+            agent_version: "test".into(),
+            last_metric_seq_sent: 0,
+            ..Default::default()
+        })),
+    })
+    .await
+    .unwrap();
+
+    let mut client = AgentServiceClient::connect(format!("http://127.0.0.1:{port}"))
+        .await
+        .expect("client connects to the insecure server");
+    let mut req = tonic::Request::new(tokio_stream::wrappers::ReceiverStream::new(rx));
+    req.metadata_mut()
+        .insert("x-helm-tenant", slug.parse().unwrap());
+    req.metadata_mut()
+        .insert("x-helm-hostname", "gs-host".parse().unwrap());
+    let mut inbound = client.stream(req).await.expect("stream opens").into_inner();
+
+    // Session is live: the server answers Hello with a HelloAck.
+    let first = tokio::time::timeout(std::time::Duration::from_secs(3), inbound.message())
+        .await
+        .expect("HelloAck should arrive promptly")
+        .expect("stream ok");
+    assert!(
+        first.is_some(),
+        "server should send a HelloAck on the active stream"
+    );
+    assert!(
+        !serve.is_finished(),
+        "server should still be up before shutdown"
+    );
+
+    // Signal shutdown. Drop the client side so the connection can close, then
+    // assert serve() drains and returns inside the grace window.
+    shutdown.cancel();
+    drop(inbound);
+    drop(client);
+    drop(tx);
+
+    let joined = tokio::time::timeout(std::time::Duration::from_secs(10), serve).await;
+    joined
+        .expect("serve() must return after shutdown is signalled, not hang")
+        .expect("serve task should not panic")
+        .expect("serve() returns Ok on graceful shutdown");
 
     std::fs::remove_dir_all(&d).ok();
 }

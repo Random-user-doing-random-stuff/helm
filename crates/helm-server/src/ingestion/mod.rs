@@ -7,6 +7,7 @@
 // wrapper over `enroll::handle`.
 pub mod enroll;
 mod identify;
+pub mod ratelimit;
 pub mod rotate;
 mod stream;
 
@@ -40,10 +41,23 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         tracing::info!("grpc mTLS enabled — client certificate required");
     }
 
+    if state.ratelimit.is_enabled() {
+        tracing::info!(
+            burst = state.cfg.grpc_rate_limit_burst,
+            per_sec = state.cfg.grpc_rate_limit_per_sec,
+            "per-device ingestion rate limiting enabled"
+        );
+    }
+
+    // On shutdown, stop accepting new connections and let active streams drain.
+    // The stream handlers themselves observe `state.shutdown` and end, so open
+    // connections close rather than hang until the grace deadline.
+    let shutdown = state.shutdown.clone();
     builder
         .add_service(AgentServiceServer::new(AgentSvc::new(state)))
-        .serve(addr)
+        .serve_with_shutdown(addr, async move { shutdown.cancelled().await })
         .await?;
+    tracing::info!("grpc server stopped");
     Ok(())
 }
 
@@ -86,7 +100,18 @@ impl AgentService for AgentSvc {
         &self,
         req: Request<EnrollRequest>,
     ) -> Result<Response<EnrollResponse>, Status> {
-        enroll::handle(&self.state, req.into_inner())
+        let req = req.into_inner();
+        // No device identity yet (that's what enrollment establishes), so key
+        // the limiter by the claimed hostname to cap a token-guessing or
+        // retry storm from one source.
+        if !self
+            .state
+            .ratelimit
+            .check(&format!("enroll:{}", req.hostname))
+        {
+            return Err(Status::resource_exhausted("enrollment rate limit exceeded"));
+        }
+        enroll::handle(&self.state, req)
             .await
             .map(Response::new)
             .map_err(|e| {
@@ -105,6 +130,13 @@ impl AgentService for AgentSvc {
         // peer can't be resolved to a device row.
         let (metadata, extensions, req) = request.into_parts();
         let identity = identify::identify(&self.state, &metadata, &extensions).await?;
+        if !self
+            .state
+            .ratelimit
+            .check(&format!("device:{}", identity.device_id))
+        {
+            return Err(Status::resource_exhausted("rate limit exceeded"));
+        }
         rotate::handle(&self.state, identity.tenant_id, identity.device_id, req)
             .await
             .map(Response::new)
@@ -123,6 +155,15 @@ impl AgentService for AgentSvc {
     ) -> Result<Response<Self::StreamStream>, Status> {
         let (metadata, extensions, inbound) = request.into_parts();
         let identity = identify::identify(&self.state, &metadata, &extensions).await?;
+        // Cap a device that's stuck reconnecting in a hot loop. Shares the
+        // bucket with RotateCert under the same `device:` key.
+        if !self
+            .state
+            .ratelimit
+            .check(&format!("device:{}", identity.device_id))
+        {
+            return Err(Status::resource_exhausted("rate limit exceeded"));
+        }
         let out = stream::handle(self.state.clone(), identity, inbound).await;
         Ok(Response::new(Box::pin(out)))
     }

@@ -45,13 +45,19 @@ pub async fn run(state: AppState) -> anyhow::Result<()> {
             last_reload = std::time::Instant::now();
         }
 
-        let event = match rx.recv().await {
-            Ok(e) => e,
-            Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
-                tracing::warn!(skipped = n, "alert engine lagging");
-                continue;
+        let event = tokio::select! {
+            _ = state.shutdown.cancelled() => {
+                tracing::info!("alert engine stopping");
+                break;
             }
-            Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            r = rx.recv() => match r {
+                Ok(e) => e,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                    tracing::warn!(skipped = n, "alert engine lagging");
+                    continue;
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            },
         };
 
         let Event::MetricSample {

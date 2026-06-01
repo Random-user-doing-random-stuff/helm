@@ -18,12 +18,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Alert engine**: anti-flap sliding-window evaluation, dedup + auto-resolve, reloads rules every 30s. Alert-rule CRUD (REST + `/settings/alerts` UI).
 - **mTLS gRPC transport**: server presents a CA-signed leaf and requires a CA-signed client cert; identity is the peer cert fingerprint. Insecure header mode remains for dev/CI.
 - **`RotateCert`**: agent auto-rotates ~7 days before cert expiry; server re-signs the CSR, rebinds the fingerprint atomically, and writes a `cert_rotated` audit row (migration 0015).
+- **Graceful shutdown**: SIGTERM/SIGINT drains the HTTP server, gRPC server, alert engine, and live device/WS streams (active streams flush their pending metric batch) within `shutdown_grace_seconds` (default 25).
+- **Per-device ingestion rate limiting**: token-bucket limiter on the gRPC RPCs keyed by device id (Stream/RotateCert) or claimed hostname (Enroll); over-limit calls get `RESOURCE_EXHAUSTED`. Configurable via `grpc_rate_limit_burst` / `grpc_rate_limit_per_sec` (burst 0 disables).
 - **TOTP** enrollment (REST + `/settings/security` UI), enforced at login when enabled.
 - **Bulk command dispatch**: `POST /commands/bulk` (per-device transaction) + multi-select fleet UI.
 - **CRUD** for scripts, users (incl. `GET /users/me`), and a read-only tenant view.
 - **Dashboard**: live WebSocket store (metrics/statuses/alerts), Fleet overview, device detail with live charts + command timeline, alerts, audit, settings; "Industrial Cartography" design system (~34 primitives, `/dev/gallery`); WCAG 2.1 AA pass.
 - **Self-hosted OpenAPI** + Swagger UI at `/docs` (utoipa code-first).
-- **Tests**: ~74 Rust unit + 13 integration (pg16/pg17, incl. enrollment, mTLS handshake, cert-rotation e2e) + proptest + cargo-mutants; ~187 vitest across 31 files; 4 Playwright e2e specs.
+- **Tests**: ~79 Rust unit + 16 integration (pg16/pg17, incl. enrollment, mTLS handshake, cert-rotation e2e, ingestion rate limit, graceful-shutdown drain) + proptest + cargo-mutants; ~187 vitest across 31 files; 4 Playwright e2e specs.
 - **Tooling**: git hooks (`core.hooksPath=.githooks` — fmt/gitleaks/prettier on commit, clippy/tests/lint on push), gitleaks CI job, ESLint flat config + Prettier.
 - **Docs**: ADRs 0001–0004, threat model, compatibility matrix, deploy runbook, first-Pi-test guide, DB-restore runbook, handoff + roadmap.
 

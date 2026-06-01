@@ -10,7 +10,8 @@ If you read **one** other doc, read [`docs/architecture/overview.md`](architectu
 If you read **two**, also read [`docs/testing.md`](testing.md).
 For what's left to build, see [`docs/roadmap.md`](roadmap.md) (the live punchlist).
 
-> **Last synced:** 2026-06-01, at commit `737490a`. If `git log` shows many
+> **Last synced:** 2026-06-01, after the prod-hardening work (graceful shutdown
+> + ingestion rate limiting). If `git log` shows many
 > commits since then, trust the code over this doc and re-sync this file.
 
 ---
@@ -165,6 +166,15 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 - **RotateCert** — agent reads its cert's real `notAfter` and rotates ~7 days
   before expiry; server re-signs the CSR, rebinds the fingerprint atomically, and
   writes a `cert_rotated` audit row. Covered by handler + e2e mTLS rebind tests.
+- **Graceful shutdown** — SIGTERM/SIGINT cancels a `CancellationToken` in
+  `AppState`; HTTP, gRPC, the alert engine, live device streams, and WS sockets
+  all watch it. Active streams flush their pending metric batch and close cleanly;
+  `main` joins all tasks within `shutdown_grace_seconds` (default 25). Integration
+  test drives an active stream across shutdown.
+- **Per-device ingestion rate limiting** — token-bucket limiter
+  (`ingestion::ratelimit`) keyed by device id (Stream/RotateCert) or claimed
+  hostname (Enroll); over-limit RPCs get `RESOURCE_EXHAUSTED`. Tunable via
+  `grpc_rate_limit_burst` / `grpc_rate_limit_per_sec` (burst 0 disables).
 
 ### Working, with at least some real-Pi exposure
 
@@ -195,7 +205,6 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
   `SET LOCAL helm.current_tenant_id` GUC isn't wired (hence `helm_app` has
   `BYPASSRLS` as a dev stopgap — see Pitfall #5).
 - **CRL / revocation endpoint** — revocation is a DB flag; no `/ca/crl.pem`.
-- **Hardening** — no graceful SIGTERM drain, no per-device gRPC rate limiting.
 - **Map view** (`/map`) — `location_lat`/`lng` exist in schema; deferred to 1.5.
 - **Device groups beyond flat JSONB tags** — deferred to 1.5.
 - **Storybook** — `/dev/gallery` is the deliberate lighter alternative;
@@ -322,7 +331,7 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 # Rust: unit tests + strict clippy + fmt
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace            # ~74 unit tests
+cargo test --workspace            # ~79 unit tests
 
 # Dashboard: ~187 vitest tests across 31 files + build + check
 pnpm install --frozen-lockfile
@@ -331,8 +340,8 @@ pnpm --filter dashboard check     # svelte-check: 0 errors
 pnpm --filter dashboard lint      # eslint + prettier
 pnpm --filter dashboard build
 
-# Integration tests (needs Postgres on :5433) — 13 tests incl. enrollment,
-# mTLS handshake, and cert-rotation e2e
+# Integration tests (needs Postgres on :5433) — 16 tests incl. enrollment,
+# mTLS handshake, cert-rotation e2e, ingestion rate limit, graceful-shutdown drain
 docker compose -f deploy/compose/docker-compose.yml up -d postgres
 cargo run -p helm-cli -- bootstrap --no-wait    # idempotent
 HELM_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5433/helm \
@@ -361,10 +370,12 @@ truth and don't duplicate it here. In ROI order, the substantive next items are:
    agent enrolling over real mTLS rather than insecure mode).
 2. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
    there's real traffic to debug blind.
-3. **Hardening** — graceful SIGTERM drain + per-device gRPC rate limiting.
-4. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI and
+3. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI and
    lets you remove the `BYPASSRLS` stopgap.
-5. **`update_agent`** (ADR first) — the largest remaining feature.
+4. **`update_agent`** (ADR first) — the largest remaining feature.
+
+(Prod hardening — graceful SIGTERM drain + per-device gRPC rate limiting —
+landed; see "What works end-to-end".)
 
 ---
 

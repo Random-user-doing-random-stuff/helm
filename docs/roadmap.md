@@ -21,7 +21,7 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 - ✅ End-to-end working: login, fleet, device detail with live charts + commands, alert-rule CRUD, TOTP enrollment, bulk dispatch, themes, `/docs`, `/dev/gallery`.
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
-- ✅ Test pyramid: ~74 Rust unit + 13 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
+- ✅ Test pyramid: ~79 Rust unit + 16 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: a real agent has connected from a Pi in **insecure mode over Tailscale** (which surfaced + fixed the hostname-detection and decommission-tombstone bugs); the **mTLS path on real hardware** and the privileged executor commands (reboot/shutdown/restart_service) still need a live Pi pass.
 - 🟥 Stubbed / partial: `update_agent`, Prometheus / OpenTelemetry observability, agent network counters (`crates/helm-agent/src/collector/network.rs`).
 
@@ -78,8 +78,8 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [ ] **1.0 · M** — `/metrics` Prometheus export (`helm_devices_online`, `helm_metrics_ingested_total`, latency buckets)
 - [ ] **1.0 · M** — OpenTelemetry tracing in HTTP + gRPC handlers
 - [ ] **1.0 · S** — `/ca/crl.pem` endpoint for defense-in-depth
-- [ ] **1.0 · S** — Per-device rate limiting (`tower-governor`) on gRPC ingestion
-- [ ] **1.0 · S** — Graceful shutdown on SIGTERM (drain streams)
+- [x] **1.0 · S** — Per-device rate limiting on gRPC ingestion — a token-bucket limiter (`ingestion::ratelimit`) keyed by device id (Stream/RotateCert) or claimed hostname (Enroll), rejecting with `RESOURCE_EXHAUSTED`. Hand-rolled rather than `tower-governor` because the key is the *resolved device*, not the peer IP, and identity is only known inside the handler. Config: `grpc_rate_limit_burst` / `grpc_rate_limit_per_sec` (burst 0 disables). Unit-tested (deterministic clock) + gRPC-level integration test.
+- [x] **1.0 · S** — Graceful shutdown on SIGTERM/SIGINT (drain streams) — a `CancellationToken` in `AppState`; HTTP (`with_graceful_shutdown`), gRPC (`serve_with_shutdown`), the alert engine, live device streams, and WS sockets all observe it. Active streams flush their pending metric batch and close cleanly; `main` joins all tasks within `shutdown_grace_seconds` (default 25). Integration test drives an active stream across shutdown.
 - [ ] **1.0 · M** — Multi-tenant: `SET LOCAL helm.current_tenant_id` GUC per request (RLS is already there)
 
 ## Agent (`helm-agent`)
@@ -148,12 +148,13 @@ substantive backlog, in the order it pays off:
 
 1. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
    there's real traffic to debug blind.
-2. **Hardening** — graceful SIGTERM shutdown + per-device rate limiting.
-3. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
+2. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
 
-(Done this cycle: mTLS transport, then **`RotateCert`** — proto + server
-handler + agent auto-rotation — which mTLS made load-bearing, since an
-un-rotated cert now means a locked-out device.)
+(Done this cycle: **prod hardening** — graceful SIGTERM/SIGINT shutdown that
+drains streams + per-device gRPC ingestion rate limiting. Earlier: mTLS
+transport, then **`RotateCert`** — proto + server handler + agent
+auto-rotation — which mTLS made load-bearing, since an un-rotated cert now
+means a locked-out device.)
 
 ## Original plan (weeks 1–8 to EA)
 

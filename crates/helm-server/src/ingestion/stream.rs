@@ -34,7 +34,10 @@ pub async fn handle(
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(COMMAND_POLL_INTERVAL);
             loop {
-                ticker.tick().await;
+                tokio::select! {
+                    _ = ticker.tick() => {}
+                    _ = state.shutdown.cancelled() => break,
+                }
                 if tx.is_closed() {
                     break;
                 }
@@ -82,6 +85,10 @@ pub async fn handle(
             let mut flush = tokio::time::interval(ACK_FLUSH_INTERVAL);
             loop {
                 tokio::select! {
+                    _ = state.shutdown.cancelled() => {
+                        tracing::info!(device = %identity.device_id, "server shutting down, closing stream");
+                        break;
+                    }
                     msg = inbound.next() => {
                         match msg {
                             Some(Ok(am)) => {

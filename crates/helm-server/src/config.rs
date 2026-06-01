@@ -42,6 +42,21 @@ pub struct Config {
 
     #[serde(default = "default_offline_threshold")]
     pub offline_threshold_seconds: u64,
+
+    /// On SIGTERM/SIGINT, how long to let in-flight streams and HTTP requests
+    /// drain before forcing exit. Keep it under your orchestrator's kill grace
+    /// (e.g. Kubernetes `terminationGracePeriodSeconds`, default 30s).
+    #[serde(default = "default_shutdown_grace")]
+    pub shutdown_grace_seconds: u64,
+
+    /// Per-device burst allowance for gRPC ingestion RPCs (Stream/Enroll/
+    /// RotateCert). `0` disables ingestion rate limiting entirely.
+    #[serde(default = "default_grpc_rate_burst")]
+    pub grpc_rate_limit_burst: u32,
+    /// Sustained per-device RPC rate (tokens refilled per second) once the
+    /// burst is spent.
+    #[serde(default = "default_grpc_rate_per_sec")]
+    pub grpc_rate_limit_per_sec: f64,
 }
 
 fn default_http_bind() -> String {
@@ -55,6 +70,15 @@ fn default_cert_validity_days() -> u32 {
 }
 fn default_offline_threshold() -> u64 {
     60
+}
+fn default_shutdown_grace() -> u64 {
+    25
+}
+fn default_grpc_rate_burst() -> u32 {
+    20
+}
+fn default_grpc_rate_per_sec() -> f64 {
+    2.0
 }
 fn default_ca_key() -> PathBuf {
     "./secrets/ca.key".into()
@@ -125,6 +149,9 @@ impl Config {
             command_signing_key_path: default_signing_key(),
             device_cert_validity_days: default_cert_validity_days(),
             offline_threshold_seconds: default_offline_threshold(),
+            shutdown_grace_seconds: default_shutdown_grace(),
+            grpc_rate_limit_burst: default_grpc_rate_burst(),
+            grpc_rate_limit_per_sec: default_grpc_rate_per_sec(),
         }
     }
 }

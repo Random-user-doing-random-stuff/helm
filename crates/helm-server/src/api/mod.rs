@@ -56,6 +56,13 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         spec = "/api-doc/openapi.json",
         "http listening"
     );
-    axum::serve(listener, app).await?;
+    // Stop accepting new connections on shutdown and let in-flight requests
+    // finish. WebSocket handlers observe `state.shutdown` too, so long-lived
+    // dashboard sockets close instead of blocking the drain.
+    let shutdown = state.shutdown.clone();
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move { shutdown.cancelled().await })
+        .await?;
+    tracing::info!("http server stopped");
     Ok(())
 }
