@@ -9,17 +9,38 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- Initial scaffold: Rust workspace (`helm-agent`, `helm-server`, `helm-cli`, `helm-core`, `helm-proto`, `helm-testkit`).
-- SvelteKit 5 dashboard with design tokens, `StatusDot`, `MetricGauge`, `Button`, `Badge` primitives.
-- PostgreSQL 16 + TimescaleDB schema (12 migrations): tenants, users, devices, commands, alerts, audit log, metrics hypertable, continuous aggregates, internal outbox, RLS policies, application roles.
-- gRPC contract under `proto/helm/v1/`: `AgentService` with `Enroll` + bi-directional `Stream`.
-- One-shot setup: `bootstrap.{ps1,sh}` wraps `helmctl bootstrap` (CA generation, JWT secret, dev tenant + admin seed).
-- `--insecure` gRPC mode for dev/CI — identifies devices via metadata headers instead of mTLS.
-- `helmctl fake-fleet` synthetic-metrics simulator for load tests and UI demos.
-- ADRs 0001–0004 (Rust on edge, gRPC streaming, TimescaleDB, monorepo), threat model, compatibility matrix.
+- **Initial scaffold**: Rust workspace (`helm-agent`, `helm-server`, `helm-cli`, `helm-core`, `helm-proto`, `helm-testkit`), SvelteKit 5 dashboard, PostgreSQL 16 + TimescaleDB schema.
+- **gRPC contract** under `proto/helm/v1/`: `AgentService` with `Enroll`, `RotateCert`, and a bi-directional `Stream`.
+- **One-shot setup**: `bootstrap.{ps1,sh}` wraps `helmctl bootstrap` (migrations, CA, JWT secret, command-signing key, server TLS leaf, dev tenant + admin seed). Idempotent.
+- **`--insecure` gRPC mode** for dev/CI — identifies devices via metadata headers instead of mTLS; `helmctl fake-fleet` synthetic-metrics simulator uses it.
+- **Command dispatch**: Ed25519-signed commands persisted via an outbox in one transaction + an audit row. Agent verifies signatures against a compile-time allow-list; implementations for reboot, shutdown, restart_service, clear_tmp, collect_diagnostics, and `run_script`.
+- **`run_script`**: command carries a SHA-256 only; the agent runs the matching file in `scripts_dir` under an allow-listed interpreter (no shell, argv only), with enforced timeout (SIGKILL → exit 124). Server-side script CRUD with content-hash + soft delete.
+- **Alert engine**: anti-flap sliding-window evaluation, dedup + auto-resolve, reloads rules every 30s. Alert-rule CRUD (REST + `/settings/alerts` UI).
+- **mTLS gRPC transport**: server presents a CA-signed leaf and requires a CA-signed client cert; identity is the peer cert fingerprint. Insecure header mode remains for dev/CI.
+- **`RotateCert`**: agent auto-rotates ~7 days before cert expiry; server re-signs the CSR, rebinds the fingerprint atomically, and writes a `cert_rotated` audit row (migration 0015).
+- **TOTP** enrollment (REST + `/settings/security` UI), enforced at login when enabled.
+- **Bulk command dispatch**: `POST /commands/bulk` (per-device transaction) + multi-select fleet UI.
+- **CRUD** for scripts, users (incl. `GET /users/me`), and a read-only tenant view.
+- **Dashboard**: live WebSocket store (metrics/statuses/alerts), Fleet overview, device detail with live charts + command timeline, alerts, audit, settings; "Industrial Cartography" design system (~34 primitives, `/dev/gallery`); WCAG 2.1 AA pass.
+- **Self-hosted OpenAPI** + Swagger UI at `/docs` (utoipa code-first).
+- **Tests**: ~74 Rust unit + 13 integration (pg16/pg17, incl. enrollment, mTLS handshake, cert-rotation e2e) + proptest + cargo-mutants; ~187 vitest across 31 files; 4 Playwright e2e specs.
+- **Tooling**: git hooks (`core.hooksPath=.githooks` — fmt/gitleaks/prettier on commit, clippy/tests/lint on push), gitleaks CI job, ESLint flat config + Prettier.
+- **Docs**: ADRs 0001–0004, threat model, compatibility matrix, deploy runbook, first-Pi-test guide, DB-restore runbook, handoff + roadmap.
+
+### Changed
+
+- **Toolchain/deps**: Rust → 1.95; tonic 0.12 → 0.14 (tonic-prost-build); rcgen 0.13 → 0.14 (Issuer-based CSR signing); rand 0.8 → 0.10 (getrandom for crypto bytes); axum 0.7 → 0.8; jsonwebtoken 9 → 10; sha2 0.10 → 0.11; sysinfo 0.32 → 0.39; Vite 5 → 8; Vitest 2 → 4.
+- **DB schema** grown to 15 forward-only migrations.
+
+### Fixed
+
+- Dev workflow unblocked: Postgres moved to host port **5433**, pre-auth RLS chicken-and-egg (migration 0013), config env vars silently swallowed, jsonwebtoken crypto-provider panic.
+- rustls 0.23 dual-provider startup panic — install the `ring` provider explicitly before any TLS.
+- Agent hostname via `sysinfo` instead of `$HOSTNAME` (empty under systemd).
+- Reconnecting/re-enrolling device clears its `decommissioned_at` tombstone (was "online but invisible forever").
 
 ### Notes
 
-This is the pre-1.0 scaffold. Public APIs may change between minor versions until 1.0.
+This is the pre-1.0 development line. Public APIs may change between minor versions until 1.0.
 
 [Unreleased]: https://github.com/Random-user-doing-random-stuff/helm/commits/main

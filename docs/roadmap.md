@@ -21,9 +21,9 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 - ✅ End-to-end working: login, fleet, device detail with live charts + commands, alert-rule CRUD, TOTP enrollment, bulk dispatch, themes, `/docs`, `/dev/gallery`.
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
-- ✅ Test pyramid: ~59 Rust unit + 187 vitest + 13 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e) + 7 Playwright + proptest + mutation testing.
-- ⚠️ Working but lightly real-world tested: enrollment (server path has e2e coverage, not yet driven by a real agent on a Pi), metric collection on a Pi, command executor on Linux.
-- 🟥 Stubbed / partial: `update_agent`, Prometheus / OpenTelemetry observability.
+- ✅ Test pyramid: ~74 Rust unit + 13 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
+- ⚠️ Working but lightly real-world tested: a real agent has connected from a Pi in **insecure mode over Tailscale** (which surfaced + fixed the hostname-detection and decommission-tombstone bugs); the **mTLS path on real hardware** and the privileged executor commands (reboot/shutdown/restart_service) still need a live Pi pass.
+- 🟥 Stubbed / partial: `update_agent`, Prometheus / OpenTelemetry observability, agent network counters (`crates/helm-agent/src/collector/network.rs`).
 
 ---
 
@@ -70,6 +70,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [x] **1.0 · M** — REST CRUD for `scripts`, `users` (incl. `GET /users/me`), `tenants` (tenants read-only for now)
 - [x] **EA · S** — Bulk command dispatch endpoint (`POST /commands/bulk`, per-device tx)
 - [x] **1.0 · M** — mTLS gRPC transport: `ingestion::serve` negotiates TLS + requires a CA-signed client cert (`ServerTlsConfig` + client-CA root); `helmctl bootstrap` issues the server leaf; agent already presents its enrolled cert. Verified by an in-process handshake test (accepts enrolled cert, rejects no-cert). Fixed the rustls-provider startup panic this surfaced.
+- [x] **EA · S** — Reconnecting/re-enrolling device clears its `decommissioned_at` tombstone in both registration paths (`upsert_by_hostname` + `insert_enrolled`). Found on a real Pi (decommissioned device stayed online-but-invisible forever). Regression test added.
 - [ ] **1.0 · S** — Server-cert SAN config + regeneration via `helmctl` — `bootstrap` currently hardcodes `localhost` / `127.0.0.1`, so real deploys must re-issue the leaf with their host (see the deploy-runbook caveat). Also decide the renewal story for the ~825-day server leaf.
 - [ ] **1.0 · M** — `helm.user_tenants` join table + JWT re-issue for tenant switching
 - [x] **1.0 · M** — gRPC `RotateCert` RPC + handler — re-signs a CSR for an mTLS-authenticated device, rebinds the cert fingerprint atomically, audits `cert_rotated` (migration 0015 adds the action). Handler test + e2e mTLS rebind test (rotated cert identifies the device; the pre-rotation one stops).
@@ -87,10 +88,11 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [x] **1.0 · M** — `RotateCert` background task — reads the cert's real `notAfter` (x509-parser) and rotates ~7 days before expiry; fresh keypair, atomic cert/key swap, picked up on next reconnect. Skipped in insecure mode.
 - [ ] **1.0 · L** — `update_agent` flow: A/B partition + rollback (write the ADR first)
 - [x] **1.0 · M** — real `run_script`: the command carries a SHA-256; the agent runs the matching file in `scripts_dir` (default `/etc/fleet/scripts`) under an allow-listed interpreter, args as argv (no shell). Code is never shipped over the wire. Pure `plan_run_script` unit-tested (hash/interpreter validation, hash→file resolution, no-match rejection).
-- [ ] **1.0 · S** — Real network counters (`collector/network.rs` is currently a stub)
+- [ ] **1.0 · S** — Real network counters (`crates/helm-agent/src/collector/network.rs` is currently a stub)
 - [ ] **1.0 · S** — Periodic heartbeat echoing `cert_expires_at` (sanity)
 - [ ] **1.5 · M** — Configurable sample interval (server push, not hardcoded)
-- [ ] **EA · S** — Validate the executor on a real Pi (reboot/shutdown/restart_service)
+- [x] **EA · S** — Hostname detection via `sysinfo` (not `$HOSTNAME`, which is empty under systemd); explicit `agent.toml` value still wins. Found on a real Pi (registered as "unknown-host").
+- [ ] **EA · S** — Validate the privileged executor on a real Pi (reboot/shutdown/restart_service) + enroll over real mTLS rather than insecure mode
 
 ## Database — new migrations
 
@@ -120,7 +122,8 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 ## Docs / Runbooks
 
 - [x] **EA · S** — `docs/runbooks/deploy.md`: compose + bare-host/systemd, bootstrap, enrol a Pi, Tailscale, mTLS-as-production note + server-cert SAN caveat, troubleshooting table
-- [ ] **1.0 · S** — `docs/runbooks/backup.md`: pgBackRest + monthly drill
+- [x] **EA · S** — `docs/runbooks/first-pi-test.md`: hold-your-hand onboarding (laptop server + one Pi over Tailscale, insecure mode); covers the `server_url`-not-localhost, Windows Firewall, and absolute-buffer-path gotchas
+- [ ] **1.0 · S** — `docs/runbooks/backup.md`: pgBackRest + monthly drill (`db-restore.md` exists as a starting point)
 - [ ] **1.0 · S** — `docs/runbooks/incident.md`: on-call template
 - [ ] **1.0 · S** — ADR-0005: `update_agent` design
 - [ ] **1.0 · S** — ADR-0006: final multi-tenant decision (do we keep RLS?)
@@ -161,8 +164,8 @@ Kept for reference. Weeks 1–4 shipped; week 5 onward is the live work.
 | 1    | Alert rules CRUD UI (frontend + backend) + `Form` component                          | ✅                                   |
 | 2    | TOTP enrollment UI + login redirect + 404 page                                       | ✅                                   |
 | 3    | Enrollment e2e test (blocks EA — load-bearing)                                       | ✅                                   |
-| 4    | Deploy guide + bulk commands; test with a friend on a real Pi                        | ✅ guide + commands; ⏳ real-Pi test |
-| 5    | EA week: 2 friends onboarded, watch what breaks                                      | ⏳                                   |
+| 4    | Deploy guide + bulk commands; test with a friend on a real Pi                        | ✅ guide + commands; 🔵 real-Pi test in progress (insecure mode works; mTLS pending) |
+| 5    | EA week: 2 friends onboarded, watch what breaks                                      | 🔵 in progress — first Pi onboarded, bugs found + fixed |
 | 6–7  | Cert rotation + Prometheus export — what you'll want the moment there's real traffic | ⏳                                   |
 | 8    | Kick off the external threat-model review                                            | ⏳                                   |
 
