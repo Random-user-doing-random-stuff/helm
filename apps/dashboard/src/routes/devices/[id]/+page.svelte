@@ -7,6 +7,7 @@
     type MetricsSeries,
     type CommandHistory,
     type CommandKind,
+    type AgentRelease,
   } from '$lib/api/client';
   import { live } from '$lib/stores/live.svelte';
   import { toast } from '$lib/stores/toast.svelte';
@@ -20,6 +21,7 @@
   import InfoGrid from '$lib/components/InfoGrid.svelte';
   import Segmented from '$lib/components/Segmented.svelte';
   import SearchInput from '$lib/components/SearchInput.svelte';
+  import Select from '$lib/components/Select.svelte';
   import { ChevronRight, RefreshCw, HardDrive, Trash2, Power, PowerOff } from '@lucide/svelte';
 
   // ─────────────────────────────────────────────────────────────────
@@ -40,6 +42,12 @@
   let pendingKind = $state<CommandKind | null>(null);
   let pendingLabel = $state('');
   let destructiveCmd = $state(false);
+  let pendingPayload = $state<Record<string, unknown>>({});
+
+  // Agent self-update: published releases + the picked one (option value is
+  // the array index, so version/arch never need parsing back out).
+  let releases = $state<AgentRelease[]>([]);
+  let selectedReleaseIdx = $state('');
 
   // Command table state.
   let cmdStatusFilter = $state('');
@@ -50,17 +58,22 @@
   // The [id] route guarantees the param; assert it so it's `string`, not
   // `string | undefined` (noUncheckedIndexedAccess), for the calls below.
   const deviceId = $derived($page.params.id!);
+  const releaseOptions = $derived(
+    releases.map((r, i) => ({ value: String(i), label: `${r.version} · ${r.arch}` })),
+  );
 
   async function refresh() {
     try {
-      const [d, m, cs] = await Promise.all([
+      const [d, m, cs, rel] = await Promise.all([
         helm.getDevice(deviceId),
         helm.getMetrics(deviceId, windowMinutes),
         helm.listCommands(deviceId),
+        helm.listAgentReleases().catch(() => [] as AgentRelease[]),
       ]);
       device = d;
       series = m;
       commands = cs;
+      releases = rel;
     } catch (e) {
       error = (e as Error).message;
     } finally {
@@ -200,15 +213,30 @@
     pendingKind = kind;
     pendingLabel = label;
     destructiveCmd = destructive;
+    pendingPayload = {};
+    confirmOpen = true;
+  }
+
+  function requestUpdate() {
+    const rel = releases[Number(selectedReleaseIdx)];
+    if (!rel) {
+      toast.error('Pick a version', 'choose a published build to roll out');
+      return;
+    }
+    pendingKind = 'update_agent';
+    pendingLabel = `Update to ${rel.version}`;
+    destructiveCmd = true; // the agent swaps its binary and restarts
+    pendingPayload = { version: rel.version, arch: rel.arch };
     confirmOpen = true;
   }
 
   async function executeCommand() {
     if (!pendingKind) return;
     try {
-      const r = await helm.issueCommand(deviceId, pendingKind);
+      const r = await helm.issueCommand(deviceId, pendingKind, pendingPayload);
       toast.success(`${pendingLabel} queued`, `command ${r.command_id.slice(0, 8)} dispatched`);
       pendingKind = null;
+      pendingPayload = {};
       setTimeout(refresh, 500);
     } catch (e) {
       toast.error('Command failed', (e as Error).message);
@@ -399,6 +427,37 @@
           <div class="action-desc">{c.desc}</div>
         </button>
       {/each}
+    </div>
+
+    <Divider stamp="[02.U]" label="UPDATE AGENT" />
+    <div class="update-agent">
+      {#if releases.length === 0}
+        <div class="empty">
+          <span class="lbl">NO RELEASES PUBLISHED</span>
+          <span class="num sub">publish one with <code>helmctl agent-release push</code></span>
+        </div>
+      {:else}
+        <div class="update-row">
+          <Select
+            bind:value={selectedReleaseIdx}
+            options={releaseOptions}
+            placeholder="select a version…"
+          />
+          <button
+            type="button"
+            class="action update-btn"
+            data-dest="true"
+            disabled={!selectedReleaseIdx}
+            onclick={requestUpdate}
+          >
+            <Icon icon={RefreshCw} size="md" />
+            <div class="action-label">Update agent</div>
+          </button>
+        </div>
+        <div class="update-hint num sub">
+          current: {device?.agent_version ?? '—'} · the agent verifies + swaps, then reconnects
+        </div>
+      {/if}
     </div>
 
     <Divider stamp="[02.B]" label="HISTORY" />
@@ -678,6 +737,32 @@
   .action-desc {
     font-size: 11px;
     color: var(--fg-3);
+  }
+  .update-agent {
+    margin-bottom: var(--s-6);
+  }
+  .update-row {
+    display: flex;
+    gap: var(--s-4, 0.75rem);
+    align-items: stretch;
+    padding: var(--s-6);
+  }
+  .update-row :global(.select) {
+    min-width: 280px;
+  }
+  .update-btn {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--s-4, 0.75rem);
+    border: 1px solid var(--line);
+  }
+  .update-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .update-hint {
+    padding: 0 var(--s-6) var(--s-6);
   }
 
   /* ── Command history table ────────────────────────────────── */

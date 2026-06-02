@@ -68,6 +68,14 @@ export type CommandKind =
   | 'run_script'
   | 'collect_diagnostics';
 
+export type AgentRelease = {
+  version: string;
+  arch: string;
+  sha256: string;
+  size_bytes: number;
+  created_at: string;
+};
+
 export class HelmClient {
   constructor(
     private baseUrl: string = '/api/v1',
@@ -148,6 +156,10 @@ export class HelmClient {
 
   listCommands(id: string) {
     return this.req<CommandHistory[]>(`/devices/${id}/commands`);
+  }
+
+  listAgentReleases() {
+    return this.req<AgentRelease[]>('/agent-releases');
   }
 
   issueCommand(

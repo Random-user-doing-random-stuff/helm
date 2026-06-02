@@ -202,12 +202,13 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 
 ### Stubbed / not built yet (this is the real backlog — see roadmap.md)
 
-- **`update_agent`** (ADR-0005) — mostly built: server binary store +
-  `helmctl agent-release`, the `FetchAgentBinary` download RPC, and the agent
-  apply (verify → swap → restart) with a health-confirmed rollback guard. **Not
-  yet wired:** the command-dispatch payload (server fills version/arch/sha256/
-  size/signature from the matching `agent_binaries` row) and a dashboard
-  trigger. Also untested on real hardware — the swap+rollback is Linux/systemd.
+- **`update_agent`** (ADR-0005) — **built end to end**: server binary store +
+  `helmctl agent-release`, the `FetchAgentBinary` download RPC, agent
+  apply (verify → swap → restart) with a health-confirmed rollback guard,
+  server-side dispatch (fills the payload from the `agent_binaries` row),
+  `GET /agent-releases`, and a dashboard device-detail "Update agent" picker.
+  **Remaining:** a live swap+rollback test on a real Pi (the swap/guard are
+  Linux/systemd) and an optional bulk fleet-rollout UI.
 - **Observability** — Prometheus `/metrics` (counters + gauges + latency
   histograms) is **done**; only OpenTelemetry tracing in the HTTP/gRPC handlers
   remains.
@@ -386,9 +387,8 @@ truth and don't duplicate it here. In ROI order, the substantive next items are:
    piece (Prometheus `/metrics` counters, gauges, and latency histograms done).
 3. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI and
    lets you remove the `BYPASSRLS` stopgap.
-4. **Finish `update_agent`** (ADR-0005) — slices 1–3 are in; left: command
-   dispatch wiring (fill the payload from the `agent_binaries` row) + a
-   dashboard "Update agent" trigger, then a live swap+rollback test on a Pi.
+4. **`update_agent`** (ADR-0005) — built end to end; only a live swap+rollback
+   test on a real Pi remains (and an optional bulk fleet-rollout UI).
 
 (Landed this session: prod hardening — graceful SIGTERM drain + per-device gRPC
 rate limiting — and the full Prometheus `/metrics` export, including latency
