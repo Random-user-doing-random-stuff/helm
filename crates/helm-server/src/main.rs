@@ -1,6 +1,6 @@
 use anyhow::Context;
 use helm_core::telemetry;
-use helm_server::{alerts, api, bus, config, crypto, ingestion, storage, AppState};
+use helm_server::{alerts, api, bus, config, crypto, ingestion, liveness, storage, AppState};
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
@@ -70,6 +70,11 @@ async fn main() -> anyhow::Result<()> {
         shutdown.clone(),
         alerts::run(state.clone()),
     ));
+    let liveness_task = tokio::spawn(supervised(
+        "liveness",
+        shutdown.clone(),
+        liveness::run(state.clone()),
+    ));
 
     // Block here until shutdown is requested (by signal, or by any task exiting
     // — `supervised` cancels on the way out). During normal running this waits
@@ -79,11 +84,16 @@ async fn main() -> anyhow::Result<()> {
     // Give the tasks a bounded window to finish draining; don't let a stuck
     // stream hang the process indefinitely.
     let grace = Duration::from_secs(cfg.shutdown_grace_seconds);
-    match tokio::time::timeout(grace, async { tokio::join!(http, grpc, alerts_task) }).await {
-        Ok((h, g, a)) => {
+    match tokio::time::timeout(grace, async {
+        tokio::join!(http, grpc, alerts_task, liveness_task)
+    })
+    .await
+    {
+        Ok((h, g, a, l)) => {
             h.context("http task panicked")??;
             g.context("grpc task panicked")??;
             a.context("alerts task panicked")??;
+            l.context("liveness task panicked")??;
             tracing::info!("shutdown complete");
         }
         Err(_) => {

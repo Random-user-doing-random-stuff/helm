@@ -1389,3 +1389,63 @@ async fn fetch_agent_binary_streams_the_published_bytes() {
     std::fs::remove_dir_all(&bins_dir).ok();
     std::fs::remove_dir_all(&d).ok();
 }
+
+// ── Liveness: offline sweep + revival ────────────────────────────────────────
+//
+// touch_seen keeps a streaming device online; mark_stale_offline flips a quiet
+// one to offline and reports the transition so the server can publish it.
+
+#[tokio::test]
+#[ignore]
+async fn liveness_sweep_marks_stale_offline_and_touch_revives() {
+    use helm_server::storage::devices;
+
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+    let device = devices::upsert_by_hostname(&p, tenant, "live-host", Some("0.1.0"))
+        .await
+        .unwrap();
+
+    // Force it online but last seen 10 minutes ago.
+    sqlx::query(
+        "UPDATE helm.devices SET status = 'online', last_seen_at = now() - interval '10 minutes' WHERE id = $1",
+    )
+    .bind(device)
+    .execute(&p)
+    .await
+    .unwrap();
+
+    // A 60s threshold should sweep it offline and report the transition.
+    let transitioned = devices::mark_stale_offline(&p, 60.0).await.unwrap();
+    assert!(
+        transitioned
+            .iter()
+            .any(|(d, t)| *d == device && *t == tenant),
+        "stale device should be reported as transitioned"
+    );
+    let status: String = sqlx::query_scalar("SELECT status::text FROM helm.devices WHERE id = $1")
+        .bind(device)
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(status, "offline");
+
+    // A fresh signal revives it (returns true only on the offline→online edge).
+    assert!(
+        devices::touch_seen(&p, device).await.unwrap(),
+        "touch_seen should report the revival"
+    );
+    let status: String = sqlx::query_scalar("SELECT status::text FROM helm.devices WHERE id = $1")
+        .bind(device)
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(status, "online");
+
+    // Already online → no transition reported.
+    assert!(!devices::touch_seen(&p, device).await.unwrap());
+
+    // A fresh device is not swept (last_seen is recent).
+    let again = devices::mark_stale_offline(&p, 60.0).await.unwrap();
+    assert!(!again.iter().any(|(d, _)| *d == device));
+}

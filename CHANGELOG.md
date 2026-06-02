@@ -35,9 +35,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - **Toolchain/deps**: Rust → 1.95; tonic 0.12 → 0.14 (tonic-prost-build); rcgen 0.13 → 0.14 (Issuer-based CSR signing); rand 0.8 → 0.10 (getrandom for crypto bytes); axum 0.7 → 0.8; jsonwebtoken 9 → 10; sha2 0.10 → 0.11; sysinfo 0.32 → 0.39; Vite 5 → 8; Vitest 2 → 4.
-- **DB schema** grown to 15 forward-only migrations.
+- **DB schema** grown to 16 forward-only migrations.
 
 ### Fixed
+
+- **Device liveness was dishonest.** `last_seen_at` only advanced on heartbeats (which the agent never sends), there was no offline detection, and `StatusChanged` was never published — so a streaming device showed a stale "last seen" and a dead agent stayed "online" forever. Now `last_seen_at` updates on every metric flush, a background sweep marks quiet devices `offline` past `offline_threshold_seconds` and publishes the transition, revival is published on the next signal, and the device-detail page overlays the live metric timestamp + status so it reflects reality without a reload.
 
 - Dev workflow unblocked: Postgres moved to host port **5433**, pre-auth RLS chicken-and-egg (migration 0013), config env vars silently swallowed, jsonwebtoken crypto-provider panic.
 - rustls 0.23 dual-provider startup panic — install the `ring` provider explicitly before any TLS.

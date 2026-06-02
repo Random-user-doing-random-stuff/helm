@@ -98,7 +98,7 @@ pub async fn handle(
                                     tracing::warn!(error = %e, "msg handling failed");
                                 }
                                 if pending_inserts.len() >= ACK_BATCH {
-                                    flush_inserts(&state, &mut pending_inserts, last_seq, &tx_out).await;
+                                    flush_inserts(&state, &identity, &mut pending_inserts, last_seq, &tx_out).await;
                                 }
                             }
                             Some(Err(e)) => {
@@ -113,14 +113,14 @@ pub async fn handle(
                     }
                     _ = flush.tick() => {
                         if !pending_inserts.is_empty() {
-                            flush_inserts(&state, &mut pending_inserts, last_seq, &tx_out).await;
+                            flush_inserts(&state, &identity, &mut pending_inserts, last_seq, &tx_out).await;
                         }
                     }
                 }
             }
             // Final flush
             if !pending_inserts.is_empty() {
-                flush_inserts(&state, &mut pending_inserts, last_seq, &tx_out).await;
+                flush_inserts(&state, &identity, &mut pending_inserts, last_seq, &tx_out).await;
             }
         });
     }
@@ -202,14 +202,31 @@ async fn handle_agent_message(
             .await?;
         }
         AgentPayload::Heartbeat(_) => {
-            let _ = storage::devices::touch_seen(&state.db, identity.device_id).await;
+            mark_seen(state, identity).await;
         }
     }
     Ok(())
 }
 
+/// Update `last_seen_at` for the streaming device and, if it had been marked
+/// offline, publish the offline→online transition so the dashboard updates
+/// live. Called on every metric flush (a streaming device is, by definition,
+/// alive) and on heartbeats.
+async fn mark_seen(state: &AppState, identity: &Identity) {
+    match storage::devices::touch_seen(&state.db, identity.device_id).await {
+        Ok(true) => state.bus.publish(crate::bus::Event::StatusChanged {
+            tenant_id: identity.tenant_id,
+            device_id: identity.device_id,
+            status: "online".into(),
+        }),
+        Ok(false) => {}
+        Err(e) => tracing::warn!(error = %e, "touch_seen failed"),
+    }
+}
+
 async fn flush_inserts(
     state: &AppState,
+    identity: &Identity,
     pending: &mut Vec<storage::metrics::InsertSample>,
     last_seq: i64,
     tx_out: &mpsc::Sender<Result<ServerMessage, Status>>,
@@ -225,6 +242,9 @@ async fn flush_inserts(
         Err(e) => tracing::warn!(error = %e, "metric insert failed"),
     }
     pending.clear();
+    // A device that just streamed metrics is alive now — keep last_seen fresh
+    // and revive it if the offline sweep had marked it down.
+    mark_seen(state, identity).await;
     let ack = ServerMessage {
         payload: Some(ServerPayload::MetricAck(MetricAck {
             up_to_seq: last_seq,

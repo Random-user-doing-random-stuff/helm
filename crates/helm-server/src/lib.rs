@@ -11,6 +11,7 @@ pub mod bus;
 pub mod config;
 pub mod crypto;
 pub mod ingestion;
+pub mod liveness;
 pub mod metrics;
 pub mod storage;
 
