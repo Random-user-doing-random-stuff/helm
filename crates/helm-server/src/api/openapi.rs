@@ -8,7 +8,8 @@ use utoipa::{
 };
 
 use crate::api::routes::{
-    alert_rules, alerts, audit, auth, commands, devices, scripts, security, tenants, users,
+    agent_releases, alert_rules, alerts, audit, auth, commands, devices, scripts, security,
+    tenants, users,
 };
 
 #[derive(OpenApi)]
@@ -29,6 +30,7 @@ use crate::api::routes::{
         devices::list_commands,
         devices::list_metrics,
         commands::bulk,
+        agent_releases::list,
         alerts::list,
         alert_rules::list,
         alert_rules::get_one,
@@ -67,6 +69,7 @@ use crate::api::routes::{
         commands::BulkCommandReq,
         commands::BulkCommandResp,
         commands::BulkResult,
+        agent_releases::AgentReleaseDto,
         alerts::AlertDto,
         alert_rules::AlertRuleDto,
         alert_rules::AlertRuleInput,

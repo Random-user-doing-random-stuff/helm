@@ -1,3 +1,4 @@
+pub mod agent_releases;
 pub mod alert_rules;
 pub mod alerts;
 pub mod audit;

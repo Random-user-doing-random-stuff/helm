@@ -19,6 +19,7 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         .nest("/commands", routes::commands::router())
         .nest("/alerts", routes::alerts::router())
         .nest("/alert-rules", routes::alert_rules::router())
+        .nest("/agent-releases", routes::agent_releases::router())
         .nest("/audit", routes::audit::router())
         .nest("/scripts", routes::scripts::router())
         .nest("/security", routes::security::router())

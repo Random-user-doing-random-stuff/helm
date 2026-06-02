@@ -43,6 +43,80 @@ const ALLOWED_KINDS: &[&str] = &[
 
 const MAX_DEVICES_PER_BATCH: usize = 500;
 
+/// For `update_agent`, build the command payload from the server's binary store
+/// (ADR-0005) so the device receives the authentic sha256 / size / signature —
+/// never client-supplied values. The caller only chooses `{version, arch}`; the
+/// command signature then covers the server-built payload. Returns the resolved
+/// payload unchanged for every other command kind.
+pub(crate) async fn resolve_payload(
+    state: &AppState,
+    kind: &str,
+    client_payload: &serde_json::Value,
+) -> ApiResult<serde_json::Value> {
+    if kind != "update_agent" {
+        return Ok(client_payload.clone());
+    }
+    let field = |k: &str| {
+        client_payload
+            .get(k)
+            .and_then(|v| v.as_str())
+            .map(str::to_owned)
+    };
+    let version = field("version")
+        .ok_or_else(|| ApiError::BadRequest("update_agent: payload.version required".into()))?;
+    let arch = field("arch")
+        .ok_or_else(|| ApiError::BadRequest("update_agent: payload.arch required".into()))?;
+
+    let row = crate::storage::agent_binaries::get(&state.db, &version, &arch)
+        .await
+        .map_err(|e| ApiError::Internal(anyhow::anyhow!("db: {e}")))?
+        .ok_or_else(|| {
+            ApiError::BadRequest(format!("no agent binary {version} published for {arch}"))
+        })?;
+
+    Ok(build_update_payload(&row))
+}
+
+/// Build the `update_agent` command payload from a stored binary row. The field
+/// names + types are the server↔agent wire contract (see the agent's
+/// `commands::update::UpdatePayload`): a renamed field here silently breaks the
+/// agent, so this is pinned by a unit test.
+fn build_update_payload(row: &crate::storage::agent_binaries::AgentBinaryRow) -> serde_json::Value {
+    serde_json::json!({
+        "version": row.version,
+        "arch": row.arch,
+        "sha256": row.sha256,
+        "size": row.size_bytes,
+        "signature": hex::encode(&row.signature),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::storage::agent_binaries::AgentBinaryRow;
+
+    #[test]
+    fn update_payload_matches_the_agent_contract() {
+        let row = AgentBinaryRow {
+            id: Uuid::now_v7(),
+            version: "0.2.0".into(),
+            arch: "aarch64-unknown-linux-gnu".into(),
+            sha256: "a".repeat(64),
+            size_bytes: 4096,
+            signature: vec![0xde, 0xad, 0xbe, 0xef],
+            uploaded_by: None,
+            created_at: chrono::Utc::now(),
+        };
+        let p = build_update_payload(&row);
+        assert_eq!(p["version"], "0.2.0");
+        assert_eq!(p["arch"], "aarch64-unknown-linux-gnu");
+        assert_eq!(p["sha256"], "a".repeat(64));
+        assert_eq!(p["size"], 4096);
+        assert_eq!(p["signature"], "deadbeef"); // hex-encoded, as the agent decodes
+    }
+}
+
 #[derive(Deserialize, ToSchema)]
 pub struct BulkCommandReq {
     pub device_ids: Vec<Uuid>,
@@ -124,7 +198,10 @@ pub async fn bulk(
         .filter(|id| seen.insert(*id))
         .collect();
 
-    let payload_bytes = serde_json::to_vec(&req.payload).unwrap_or_else(|_| b"{}".to_vec());
+    // For update_agent, the server fills the payload from its binary store; the
+    // resolved payload is identical for every device in the batch (same build).
+    let payload = resolve_payload(&state, &req.kind, &req.payload).await?;
+    let payload_bytes = serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec());
 
     let mut results: Vec<BulkResult> = Vec::with_capacity(device_ids.len());
     let mut queued = 0usize;
@@ -136,7 +213,7 @@ pub async fn bulk(
             &ctx,
             device_id,
             &req.kind,
-            &req.payload,
+            &payload,
             &payload_bytes,
             req.timeout_seconds,
         )
