@@ -41,6 +41,9 @@ See [`docs/handoff.md`](handoff.md). Short version:
 - [x] **EA · S** — Loading skeletons in lists (replace `<Spinner>` in fleet/device)
 - [x] **EA · S** — Command timeline on device-detail: filter by status, expand stdout/stderr
 - [x] **EA · S** — Bulk command dispatch: multi-select fleet + floating action bar
+- [x] **EA · S** — Device liveness honesty: live status overlay + live last-seen on device-detail (pairs with the server offline sweep). Fleet mission-strip already overlays `live.statuses`.
+- [ ] **1.0 · S** — **Prompt disconnect detection**: the StatusBar `CONN:OPEN/DOWN` flips only on a WS `close`, but an abruptly-killed server sends no FIN so the browser holds the socket open until a TCP timeout. Add a WS keepalive (server ping, or client staleness timeout on `live.lastEventAt`) so it flips within seconds. _Reported by user._
+- [ ] **1.0 · S** — **Density toggle is a no-op**: `--row-padding-*` / `--row-height` are consumed only by `DataTable`, but the fleet + command tables are custom ARIA grids. Wire the density tokens into those tables so compact↔regular actually changes row rhythm. _Reported by user._
 - [ ] **1.5 · S** — Device-detail: surface cert fingerprint + `cert_expires_at` + rotation status (now that mTLS is enforced)
 - [ ] **1.5 · M** — `/map`: geographic view (lat/lng already exist in `helm.devices`)
 
