@@ -58,8 +58,16 @@
   // The [id] route guarantees the param; assert it so it's `string`, not
   // `string | undefined` (noUncheckedIndexedAccess), for the calls below.
   const deviceId = $derived($page.params.id!);
+  // Collapse the verbose Rust target triple to something readable in the picker.
+  function friendlyArch(triple: string): string {
+    if (triple.includes('aarch64')) return 'ARM64';
+    if (triple.includes('armv7') || triple.startsWith('arm-')) return 'ARMv7';
+    if (triple.includes('x86_64')) return 'x86-64';
+    if (triple.includes('i686') || triple.includes('i586')) return 'x86';
+    return triple;
+  }
   const releaseOptions = $derived(
-    releases.map((r, i) => ({ value: String(i), label: `${r.version} · ${r.arch}` })),
+    releases.map((r, i) => ({ value: String(i), label: `${r.version} · ${friendlyArch(r.arch)}` })),
   );
 
   async function refresh() {
@@ -97,6 +105,17 @@
   // ─────────────────────────────────────────────────────────────────
   const liveCpu = $derived(live.metrics[deviceId]?.cpu ?? null);
   const liveMem = $derived(live.metrics[deviceId]?.mem ?? null);
+
+  // Effective last-seen: a live metric event is fresher than the REST snapshot,
+  // so a streaming device reads "just now" instead of a stale timestamp. Updates
+  // every metric (~2s) while online; freezes when the device goes quiet (and the
+  // status badge flips to Offline via the server's StatusChanged).
+  const lastSeenIso = $derived.by(() => {
+    const liveTs = live.metrics[deviceId]?.ts ?? 0;
+    const restTs = device?.last_seen_at ? Date.parse(device.last_seen_at) : 0;
+    const ms = Math.max(liveTs, restTs);
+    return ms > 0 ? new Date(ms).toISOString() : null;
+  });
 
   // Last sample from the metrics window for disk/temp (no live ws field
   // for these yet — they come from the time-series alone).
@@ -311,7 +330,7 @@
       <span class="stamp">[02] DEVICE · {device.id.slice(0, 8)}</span>
       <span class="stamp" style="color: var(--fg-4);">·</span>
       <span class="stamp" style="color: var(--fg-2);"
-        >{fmtRelative(device.last_seen_at)} since last seen</span
+        >{fmtRelative(lastSeenIso)} since last seen</span
       >
     </div>
     <div class="head-row2">
@@ -329,7 +348,7 @@
       <StatCell label="ID" value={device.id} />
       <StatCell label="HOSTNAME" value={device.hostname} />
       <StatCell label="UPTIME" value={status === 'crit' ? '—' : uptime(device)} />
-      <StatCell label="LAST SEEN" value={fmtRelative(device.last_seen_at)} last />
+      <StatCell label="LAST SEEN" value={fmtRelative(lastSeenIso)} last />
     </div>
   </div>
 
@@ -445,13 +464,12 @@
           />
           <button
             type="button"
-            class="action update-btn"
-            data-dest="true"
+            class="update-btn"
             disabled={!selectedReleaseIdx}
             onclick={requestUpdate}
           >
-            <Icon icon={RefreshCw} size="md" />
-            <div class="action-label">Update agent</div>
+            <Icon icon={RefreshCw} size="sm" />
+            <span>Update agent</span>
           </button>
         </div>
         <div class="update-hint num sub">
@@ -700,69 +718,96 @@
   /* ── Action tiles (commands tab) ──────────────────────────── */
   .actions-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--s-3);
     margin: var(--s-5) 0 var(--s-7);
-    border: 1px solid var(--line);
   }
   .action {
-    padding: var(--s-6) var(--s-6);
-    background: transparent;
-    border: none;
-    border-right: 1px solid var(--line);
+    padding: var(--s-4) var(--s-5);
+    background: var(--bg-1);
+    border: 1px solid var(--line);
     cursor: pointer;
     text-align: left;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     color: var(--fg);
     transition:
       background var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out),
       color var(--d-fast) var(--ease-out);
   }
-  .action:last-child {
-    border-right: none;
+  .action :global(svg) {
+    color: var(--fg-3);
+    transition: color var(--d-fast) var(--ease-out);
   }
   .action:hover {
-    background: var(--bg-1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .action:hover :global(svg) {
     color: var(--accent);
   }
   .action[data-dest='true']:hover {
+    border-color: var(--crit);
+    color: var(--crit);
+  }
+  .action[data-dest='true']:hover :global(svg) {
     color: var(--crit);
   }
   .action-label {
     font-family: var(--f-sans);
-    font-size: var(--t-base);
+    font-size: var(--t-sm);
     font-weight: var(--weight-medium);
   }
   .action-desc {
     font-size: 11px;
     color: var(--fg-3);
+    line-height: 1.3;
   }
+
+  /* Update-agent panel */
   .update-agent {
-    margin-bottom: var(--s-6);
+    margin: var(--s-5) 0 var(--s-7);
   }
   .update-row {
     display: flex;
-    gap: var(--s-4, 0.75rem);
+    gap: var(--s-3);
     align-items: stretch;
-    padding: var(--s-6);
+    max-width: 520px;
   }
-  .update-row :global(.select) {
-    min-width: 280px;
+  .update-row :global(.wrap) {
+    flex: 1 1 auto;
+    min-width: 0;
   }
   .update-btn {
     flex: 0 0 auto;
-    flex-direction: row;
+    display: inline-flex;
     align-items: center;
-    gap: var(--s-4, 0.75rem);
+    gap: var(--s-2);
+    padding: 0 var(--s-5);
+    background: var(--bg-1);
     border: 1px solid var(--line);
+    color: var(--fg);
+    font-family: var(--f-sans);
+    font-size: var(--t-sm);
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      border-color var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
+  }
+  .update-btn:hover:not(:disabled) {
+    border-color: var(--crit);
+    color: var(--crit);
   }
   .update-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
   .update-hint {
-    padding: 0 var(--s-6) var(--s-6);
+    margin-top: var(--s-3);
   }
 
   /* ── Command history table ────────────────────────────────── */

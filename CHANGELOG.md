@@ -39,6 +39,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- **Device-detail UI polish:** the "Update agent" panel now balances the version picker and button heights and shows a readable label (`0.2.0 · ARM64` instead of the full target triple); the quick-action buttons are separated, evenly-sized cards instead of a cramped joined bar.
 - **Device liveness was dishonest.** `last_seen_at` only advanced on heartbeats (which the agent never sends), there was no offline detection, and `StatusChanged` was never published — so a streaming device showed a stale "last seen" and a dead agent stayed "online" forever. Now `last_seen_at` updates on every metric flush, a background sweep marks quiet devices `offline` past `offline_threshold_seconds` and publishes the transition, revival is published on the next signal, and the device-detail page overlays the live metric timestamp + status so it reflects reality without a reload.
 
 - Dev workflow unblocked: Postgres moved to host port **5433**, pre-auth RLS chicken-and-egg (migration 0013), config env vars silently swallowed, jsonwebtoken crypto-provider panic.
