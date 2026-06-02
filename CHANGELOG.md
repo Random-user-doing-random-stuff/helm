@@ -26,11 +26,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **CRUD** for scripts, users (incl. `GET /users/me`), and a read-only tenant view.
 - **Dashboard**: live WebSocket store (metrics/statuses/alerts), Fleet overview, device detail with live charts + command timeline, alerts, audit, settings; "Industrial Cartography" design system (~34 primitives, `/dev/gallery`); WCAG 2.1 AA pass.
 - **Self-hosted OpenAPI** + Swagger UI at `/docs` (utoipa code-first).
-- **Tests**: ~87 Rust unit + 18 integration (pg16/pg17, incl. enrollment, mTLS handshake, cert-rotation e2e, ingestion rate limit, graceful-shutdown drain, /metrics gather, agent-binary store) + proptest + cargo-mutants; ~187 vitest across 31 files; 4 Playwright e2e specs.
+- **Tests**: ~94 Rust unit + 19 integration (pg16/pg17, incl. enrollment, mTLS handshake, cert-rotation e2e, ingestion rate limit, graceful-shutdown drain, /metrics gather, agent-binary store + download) + proptest + cargo-mutants; ~187 vitest across 31 files; 4 Playwright e2e specs.
 - **Tooling**: git hooks (`core.hooksPath=.githooks` — fmt/gitleaks/prettier on commit, clippy/tests/lint on push), gitleaks CI job, ESLint flat config + Prettier.
 - **Docs**: ADRs 0001–0004, threat model, compatibility matrix, deploy runbook, first-Pi-test guide, DB-restore runbook, handoff + roadmap.
 
-- **Agent over-the-air updates** (in progress, ADR-0005): server-side binary store — migration 0016 `helm.agent_binaries`, `helm_core::canonical_manifest_bytes`, and `helmctl agent-release push/list` which signs the release manifest with the command-signing key and stores binaries content-addressed on disk; plus a `FetchAgentBinary` server-streaming gRPC RPC that serves a published binary (size + sha256 re-verified) to authenticated devices over the mTLS channel. (Agent apply+rollback and the dashboard trigger are the remaining slices.)
+- **Agent over-the-air updates** (in progress, ADR-0005): server-side binary store — migration 0016 `helm.agent_binaries`, `helm_core::canonical_manifest_bytes`, and `helmctl agent-release push/list` which signs the release manifest with the command-signing key and stores binaries content-addressed on disk; a `FetchAgentBinary` server-streaming gRPC RPC that serves a published binary (size + sha256 re-verified) to authenticated devices over the mTLS channel; and the agent-side apply — verify size+sha256+manifest signature, atomic in-place swap with backup, restart, and a health-confirmed rollback guard (a detached old-binary process restores the previous binary if the new one doesn't reconnect in time). (The dashboard trigger + command-dispatch payload wiring are the remaining slice.)
 
 ### Changed
 

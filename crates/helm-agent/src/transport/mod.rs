@@ -5,14 +5,13 @@
 //!   - **mTLS** (prod): client cert + key + CA bundle from disk.
 
 use crate::buffer::Buffer;
-use crate::commands::{allowlist::Kind, executor, verify};
+use crate::commands::{allowlist::Kind, executor, update, verify};
 use crate::config::Config;
 use ed25519_dalek::VerifyingKey;
 use helm_proto::v1::{
     agent_message::Payload as A, agent_service_client::AgentServiceClient,
     server_message::Payload as S, AgentMessage, CommandAck, CommandAckState, Hello, MetricSample,
 };
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, Mutex};
@@ -100,6 +99,10 @@ pub async fn connect_and_run(cfg: &Config, buffer: Arc<Buffer>) -> anyhow::Resul
                                     tracing::warn!(error = %e, "invalid verifying key in HelloAck");
                                 }
                             }
+                            // A healthy connection is the success signal for a
+                            // pending self-update: clear the marker so the
+                            // rollback guard stands down.
+                            update::confirm(env!("CARGO_PKG_VERSION"));
                         }
                         S::MetricAck(ack) => {
                             if let Err(e) = buffer.ack(ack.up_to_seq) {
@@ -109,9 +112,9 @@ pub async fn connect_and_run(cfg: &Config, buffer: Arc<Buffer>) -> anyhow::Resul
                         S::Command(cmd) => {
                             let key = *verifying_key.lock().await;
                             let tx = tx.clone();
-                            let scripts_dir = cfg.scripts_dir.clone();
+                            let cfg = cfg.clone();
                             tokio::spawn(async move {
-                                handle_command(cmd, key, tx, scripts_dir).await;
+                                handle_command(cmd, key, tx, cfg).await;
                             });
                         }
                     }
@@ -130,7 +133,7 @@ async fn handle_command(
     cmd: helm_proto::v1::Command,
     key: Option<VerifyingKey>,
     tx: mpsc::Sender<AgentMessage>,
-    scripts_dir: PathBuf,
+    cfg: Config,
 ) {
     let now = std::time::SystemTime::now();
     let now_ts = prost_types::Timestamp::from(now);
@@ -203,7 +206,18 @@ async fn handle_command(
     let payload: serde_json::Value =
         serde_json::from_slice(&cmd.payload_json).unwrap_or(serde_json::Value::Null);
 
-    let result = executor::execute(kind, &payload, &scripts_dir).await;
+    // update_agent is special: it needs the channel (to download) and the
+    // verifying key (to check the manifest), and on success it must restart the
+    // process. Everything else is a self-contained executor action.
+    let (result, restart) = if kind == Kind::UpdateAgent {
+        update::apply(&cfg, &key, &payload).await.into_result()
+    } else {
+        (
+            executor::execute(kind, &payload, &cfg.scripts_dir).await,
+            false,
+        )
+    };
+
     let final_state = if result.exit_code == 0 {
         CommandAckState::Succeeded
     } else {
@@ -221,6 +235,15 @@ async fn handle_command(
         None,
     )
     .await;
+
+    // The binary has been swapped and the rollback guard armed; give the ack a
+    // moment to flush over the stream, then exit so systemd starts the new
+    // binary. On the next healthy connect the new agent clears the marker.
+    if restart {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        tracing::info!("restarting into the updated binary");
+        std::process::exit(0);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -202,8 +202,12 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 
 ### Stubbed / not built yet (this is the real backlog — see roadmap.md)
 
-- **`update_agent`** — returns "not implemented." Needs A/B partition layout,
-  signed-binary download, rollback. Write an ADR first.
+- **`update_agent`** (ADR-0005) — mostly built: server binary store +
+  `helmctl agent-release`, the `FetchAgentBinary` download RPC, and the agent
+  apply (verify → swap → restart) with a health-confirmed rollback guard. **Not
+  yet wired:** the command-dispatch payload (server fills version/arch/sha256/
+  size/signature from the matching `agent_binaries` row) and a dashboard
+  trigger. Also untested on real hardware — the swap+rollback is Linux/systemd.
 - **Observability** — Prometheus `/metrics` (counters + gauges + latency
   histograms) is **done**; only OpenTelemetry tracing in the HTTP/gRPC handlers
   remains.
@@ -340,7 +344,7 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 # Rust: unit tests + strict clippy + fmt
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace            # ~87 unit tests
+cargo test --workspace            # ~94 unit tests
 
 # Dashboard: ~187 vitest tests across 31 files + build + check
 pnpm install --frozen-lockfile
@@ -382,7 +386,9 @@ truth and don't duplicate it here. In ROI order, the substantive next items are:
    piece (Prometheus `/metrics` counters, gauges, and latency histograms done).
 3. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI and
    lets you remove the `BYPASSRLS` stopgap.
-4. **`update_agent`** (ADR first) — the largest remaining feature.
+4. **Finish `update_agent`** (ADR-0005) — slices 1–3 are in; left: command
+   dispatch wiring (fill the payload from the `agent_binaries` row) + a
+   dashboard "Update agent" trigger, then a live swap+rollback test on a Pi.
 
 (Landed this session: prod hardening — graceful SIGTERM drain + per-device gRPC
 rate limiting — and the full Prometheus `/metrics` export, including latency
@@ -443,7 +449,8 @@ helm/
 │   │   ├── transport/         ← gRPC bidi client (build_channel = mTLS dialer)
 │   │   ├── buffer/            ← SQLite WAL offline queue
 │   │   ├── collector/         ← cpu/memory/disk/thermal (network.rs = STUB), hostname
-│   │   └── commands/          ← allowlist + verify (Ed25519) + executor (incl. run_script)
+│   │   ├── commands/          ← allowlist + verify (Ed25519) + executor + update (self-update + rollback guard)
+│   │   └── build.rs           ← exports HELM_AGENT_TARGET (triple) for the arch self-check
 │   ├── helm-cli/src/commands/
 │   │   ├── bootstrap.rs       ← idempotent dev setup (CA, secrets, server leaf, seed)
 │   │   ├── enroll.rs          ← issue enrollment token

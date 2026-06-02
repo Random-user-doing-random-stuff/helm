@@ -21,9 +21,9 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 - ✅ End-to-end working: login, fleet, device detail with live charts + commands, alert-rule CRUD, TOTP enrollment, bulk dispatch, themes, `/docs`, `/dev/gallery`.
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
-- ✅ Test pyramid: ~87 Rust unit + 19 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain + /metrics gather + agent-binary store + binary download) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
+- ✅ Test pyramid: ~94 Rust unit + 19 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain + /metrics gather + agent-binary store + binary download) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: a real agent has connected from a Pi in **insecure mode over Tailscale** (which surfaced + fixed the hostname-detection and decommission-tombstone bugs); the **mTLS path on real hardware** and the privileged executor commands (reboot/shutdown/restart_service) still need a live Pi pass.
-- 🟦 In progress: `update_agent` (ADR-0005) — slices 1–2 done (server binary store + signed manifest + `helmctl agent-release`, and the `FetchAgentBinary` download RPC); agent apply+rollback and the dashboard trigger remain.
+- 🟦 In progress: `update_agent` (ADR-0005) — slices 1–3 done (server binary store + signed manifest + `helmctl agent-release`, the `FetchAgentBinary` download RPC, and the agent apply+verify+swap+rollback-guard); only the dashboard trigger (slice 4) + the command-dispatch payload wiring remain.
 - 🟥 Stubbed / partial: OpenTelemetry tracing, agent network counters (`crates/helm-agent/src/collector/network.rs`).
 
 ---
@@ -78,7 +78,8 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [ ] **1.0 · L** — `update_agent` backend (ADR-0005, sliced):
       - [x] **slice 1** — binary store: migration 0016 `helm.agent_binaries`, `helm_core::canonical_manifest_bytes`, `storage::agent_binaries`, `helmctl agent-release push/list` (signs the manifest with the command-signing key, stores bytes content-addressed on disk).
       - [x] **slice 2** — `FetchAgentBinary` server-streaming RPC + handler: authenticated devices download a published binary over the mTLS channel in 64 KiB chunks; the server re-verifies size + sha256 against the row before serving (catches on-disk corruption). Config `agent_binaries_dir`. Integration test reassembles a multi-chunk binary byte-for-byte + asserts NotFound.
-      - [ ] dispatch: fill the `update_agent` command payload from the matching `agent_binaries` row for the device's arch.
+      - [x] **slice 3** — agent apply + health-confirmed rollback (see the Agent section).
+      - [ ] **slice 4** — dispatch + dashboard: fill the `update_agent` command payload from the matching `agent_binaries` row for the device's arch, and a per-device / bulk "Update agent" UI with a version picker.
 - [x] **1.0 · M** — `/metrics` Prometheus export — unauthenticated text-exposition endpoint (`crate::metrics`): `helm_build_info`, `helm_devices_online` / `helm_devices_total` / `helm_alerts_firing` (DB-derived gauges, queried at scrape time so they can't drift), and `helm_metrics_ingested_total` (process counter incremented on each persisted batch). Hand-rendered (no framework/global recorder); pure renderer is unit-tested, `gather()` has a DB integration test.
 - [x] **1.0 · S** — `/metrics` latency histograms — `helm_http_request_duration_seconds` (axum middleware) and `helm_ingest_batch_duration_seconds` (metric batch inserts), default Prometheus buckets. Hand-rolled lock-free `Histogram` (per-bucket atomics + ns sum), unit-tested for cumulative buckets/sum/count. Verified live against `GET /metrics`.
 - [ ] **1.0 · M** — OpenTelemetry tracing in HTTP + gRPC handlers
@@ -91,7 +92,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 
 - [x] **EA · M** — Enrollment e2e test — server-side path (token claim → CSR sign → device persist → token binding → replay/expiry rejection) in `helm-server/tests/integration.rs`, real Postgres + CA. Only remaining: validate against a real agent on a Pi.
 - [x] **1.0 · M** — `RotateCert` background task — reads the cert's real `notAfter` (x509-parser) and rotates ~7 days before expiry; fresh keypair, atomic cert/key swap, picked up on next reconnect. Skipped in insecure mode.
-- [ ] **1.0 · L** — `update_agent` flow: A/B partition + rollback (write the ADR first)
+- [x] **1.0 · L** — `update_agent` flow: download (`FetchAgentBinary`) → verify size+sha256+manifest signature → atomic in-place swap (backup to `.prev`) → restart, with a **health-confirmed rollback** — a detached guard (the old binary, `helm-agent rollback-guard`) restores `.prev` if the new binary doesn't confirm a healthy connection within the deadline. Arch self-check via build.rs (`HELM_AGENT_TARGET`), idempotent on version. Pure parts unit-tested; swap/guard are Linux-only. _Remaining: validate the live swap+rollback on a real Pi._
 - [x] **1.0 · M** — real `run_script`: the command carries a SHA-256; the agent runs the matching file in `scripts_dir` (default `/etc/fleet/scripts`) under an allow-listed interpreter, args as argv (no shell). Code is never shipped over the wire. Pure `plan_run_script` unit-tested (hash/interpreter validation, hash→file resolution, no-match rejection).
 - [ ] **1.0 · S** — Real network counters (`crates/helm-agent/src/collector/network.rs` is currently a stub)
 - [ ] **1.0 · S** — Periodic heartbeat echoing `cert_expires_at` (sanity)
@@ -109,7 +110,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 ## Protocol (`.proto`)
 
 - [x] **1.0 · S** — new `RotateCert` RPC in `agent.proto`
-- [ ] **1.0 · S** — `update_agent` payload: `target_version`, `binary_url`, `signature`
+- [x] **1.0 · S** — `update_agent` payload — rides the opaque `payload_json` (no `.proto` change): `{ version, arch, sha256, size, signature }` (hex Ed25519 over the canonical manifest). Plus the additive `FetchAgentBinary` RPC for the download.
 - [x] **1.0 · S** — `script_hash` in the `run_script` payload — rides the opaque `payload_json` (JSON: `script_hash` + optional `interpreter`/`args`), so no `.proto` change was needed.
 - [ ] **1.0 · S** — `Heartbeat` enriched with `cert_expires_at`
 
