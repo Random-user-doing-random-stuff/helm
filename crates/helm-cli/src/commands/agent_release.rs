@@ -49,6 +49,22 @@ pub enum Action {
     },
     /// List published agent binaries.
     List,
+    /// Remove a published agent binary (the DB row, and its on-disk file once
+    /// nothing else references that hash).
+    Rm {
+        /// Version to remove.
+        #[arg(long)]
+        version: String,
+        /// Target triple to remove.
+        #[arg(long)]
+        arch: String,
+        #[arg(
+            long,
+            env = "HELM_SERVER__AGENT_BINARIES_DIR",
+            default_value = "./agent-binaries"
+        )]
+        dir: PathBuf,
+    },
 }
 
 pub async fn run(args: Args) -> anyhow::Result<()> {
@@ -69,6 +85,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
             signing_key,
         } => push(&pool, &version, &arch, &bin, &dir, &signing_key).await,
         Action::List => list(&pool).await,
+        Action::Rm { version, arch, dir } => rm(&pool, &version, &arch, &dir).await,
     }
 }
 
@@ -155,6 +172,39 @@ async fn list(pool: &sqlx::PgPool) -> anyhow::Result<()> {
             &sha256[..16.min(sha256.len())]
         );
     }
+    Ok(())
+}
+
+async fn rm(
+    pool: &sqlx::PgPool,
+    version: &str,
+    arch: &str,
+    dir: &std::path::Path,
+) -> anyhow::Result<()> {
+    let sha256: Option<String> = sqlx::query_scalar(
+        "DELETE FROM helm.agent_binaries WHERE version = $1 AND arch = $2 RETURNING sha256",
+    )
+    .bind(version)
+    .bind(arch)
+    .fetch_optional(pool)
+    .await?;
+
+    let Some(sha256) = sha256 else {
+        println!("No agent binary {version} ({arch}) to remove.");
+        return Ok(());
+    };
+
+    // Content-addressed: only delete the file if no other release shares it.
+    let still_referenced: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM helm.agent_binaries WHERE sha256 = $1")
+            .bind(&sha256)
+            .fetch_one(pool)
+            .await?;
+    if still_referenced == 0 {
+        let _ = std::fs::remove_file(dir.join(&sha256));
+    }
+
+    println!("Removed agent {version} ({arch})");
     Ok(())
 }
 

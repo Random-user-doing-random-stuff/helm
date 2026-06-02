@@ -1278,6 +1278,14 @@ async fn agent_binaries_upsert_is_keyed_by_version_arch() {
             .any(|r| r.version == version && r.sha256 == sha_b),
         "the published binary should appear in the list"
     );
+
+    // agent_binaries is server-global (not tenant-scoped), so clean up after
+    // ourselves — otherwise every test run leaves a junk version in the picker.
+    sqlx::query("DELETE FROM helm.agent_binaries WHERE version = $1")
+        .bind(&version)
+        .execute(&p)
+        .await
+        .unwrap();
 }
 
 // ── Agent updates: FetchAgentBinary streaming RPC (ADR-0005 slice 2) ──────────
@@ -1386,6 +1394,12 @@ async fn fetch_agent_binary_streams_the_published_bytes() {
 
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(10), serve).await;
+    // Don't leave a junk version in the (server-global) release list.
+    sqlx::query("DELETE FROM helm.agent_binaries WHERE version = $1")
+        .bind(&version)
+        .execute(&p)
+        .await
+        .ok();
     std::fs::remove_dir_all(&bins_dir).ok();
     std::fs::remove_dir_all(&d).ok();
 }
