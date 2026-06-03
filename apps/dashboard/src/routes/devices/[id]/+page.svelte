@@ -7,6 +7,7 @@
     type MetricsSeries,
     type CommandHistory,
     type CommandKind,
+    type AgentRelease,
   } from '$lib/api/client';
   import { live } from '$lib/stores/live.svelte';
   import { toast } from '$lib/stores/toast.svelte';
@@ -20,6 +21,7 @@
   import InfoGrid from '$lib/components/InfoGrid.svelte';
   import Segmented from '$lib/components/Segmented.svelte';
   import SearchInput from '$lib/components/SearchInput.svelte';
+  import Select from '$lib/components/Select.svelte';
   import { ChevronRight, RefreshCw, HardDrive, Trash2, Power, PowerOff } from '@lucide/svelte';
 
   // ─────────────────────────────────────────────────────────────────
@@ -40,6 +42,12 @@
   let pendingKind = $state<CommandKind | null>(null);
   let pendingLabel = $state('');
   let destructiveCmd = $state(false);
+  let pendingPayload = $state<Record<string, unknown>>({});
+
+  // Agent self-update: published releases + the picked one (option value is
+  // the array index, so version/arch never need parsing back out).
+  let releases = $state<AgentRelease[]>([]);
+  let selectedReleaseIdx = $state('');
 
   // Command table state.
   let cmdStatusFilter = $state('');
@@ -50,17 +58,30 @@
   // The [id] route guarantees the param; assert it so it's `string`, not
   // `string | undefined` (noUncheckedIndexedAccess), for the calls below.
   const deviceId = $derived($page.params.id!);
+  // Collapse the verbose Rust target triple to something readable in the picker.
+  function friendlyArch(triple: string): string {
+    if (triple.includes('aarch64')) return 'ARM64';
+    if (triple.includes('armv7') || triple.startsWith('arm-')) return 'ARMv7';
+    if (triple.includes('x86_64')) return 'x86-64';
+    if (triple.includes('i686') || triple.includes('i586')) return 'x86';
+    return triple;
+  }
+  const releaseOptions = $derived(
+    releases.map((r, i) => ({ value: String(i), label: `${r.version} · ${friendlyArch(r.arch)}` })),
+  );
 
   async function refresh() {
     try {
-      const [d, m, cs] = await Promise.all([
+      const [d, m, cs, rel] = await Promise.all([
         helm.getDevice(deviceId),
         helm.getMetrics(deviceId, windowMinutes),
         helm.listCommands(deviceId),
+        helm.listAgentReleases().catch(() => [] as AgentRelease[]),
       ]);
       device = d;
       series = m;
       commands = cs;
+      releases = rel;
     } catch (e) {
       error = (e as Error).message;
     } finally {
@@ -84,6 +105,17 @@
   // ─────────────────────────────────────────────────────────────────
   const liveCpu = $derived(live.metrics[deviceId]?.cpu ?? null);
   const liveMem = $derived(live.metrics[deviceId]?.mem ?? null);
+
+  // Effective last-seen: a live metric event is fresher than the REST snapshot,
+  // so a streaming device reads "just now" instead of a stale timestamp. Updates
+  // every metric (~2s) while online; freezes when the device goes quiet (and the
+  // status badge flips to Offline via the server's StatusChanged).
+  const lastSeenIso = $derived.by(() => {
+    const liveTs = live.metrics[deviceId]?.ts ?? 0;
+    const restTs = device?.last_seen_at ? Date.parse(device.last_seen_at) : 0;
+    const ms = Math.max(liveTs, restTs);
+    return ms > 0 ? new Date(ms).toISOString() : null;
+  });
 
   // Last sample from the metrics window for disk/temp (no live ws field
   // for these yet — they come from the time-series alone).
@@ -200,15 +232,30 @@
     pendingKind = kind;
     pendingLabel = label;
     destructiveCmd = destructive;
+    pendingPayload = {};
+    confirmOpen = true;
+  }
+
+  function requestUpdate() {
+    const rel = releases[Number(selectedReleaseIdx)];
+    if (!rel) {
+      toast.error('Pick a version', 'choose a published build to roll out');
+      return;
+    }
+    pendingKind = 'update_agent';
+    pendingLabel = `Update to ${rel.version}`;
+    destructiveCmd = true; // the agent swaps its binary and restarts
+    pendingPayload = { version: rel.version, arch: rel.arch };
     confirmOpen = true;
   }
 
   async function executeCommand() {
     if (!pendingKind) return;
     try {
-      const r = await helm.issueCommand(deviceId, pendingKind);
+      const r = await helm.issueCommand(deviceId, pendingKind, pendingPayload);
       toast.success(`${pendingLabel} queued`, `command ${r.command_id.slice(0, 8)} dispatched`);
       pendingKind = null;
+      pendingPayload = {};
       setTimeout(refresh, 500);
     } catch (e) {
       toast.error('Command failed', (e as Error).message);
@@ -283,7 +330,7 @@
       <span class="stamp">[02] DEVICE · {device.id.slice(0, 8)}</span>
       <span class="stamp" style="color: var(--fg-4);">·</span>
       <span class="stamp" style="color: var(--fg-2);"
-        >{fmtRelative(device.last_seen_at)} since last seen</span
+        >{fmtRelative(lastSeenIso)} since last seen</span
       >
     </div>
     <div class="head-row2">
@@ -301,7 +348,7 @@
       <StatCell label="ID" value={device.id} />
       <StatCell label="HOSTNAME" value={device.hostname} />
       <StatCell label="UPTIME" value={status === 'crit' ? '—' : uptime(device)} />
-      <StatCell label="LAST SEEN" value={fmtRelative(device.last_seen_at)} last />
+      <StatCell label="LAST SEEN" value={fmtRelative(lastSeenIso)} last />
     </div>
   </div>
 
@@ -399,6 +446,36 @@
           <div class="action-desc">{c.desc}</div>
         </button>
       {/each}
+    </div>
+
+    <Divider stamp="[02.U]" label="UPDATE AGENT" />
+    <div class="update-agent">
+      {#if releases.length === 0}
+        <div class="empty">
+          <span class="lbl">NO RELEASES PUBLISHED</span>
+          <span class="num sub">publish one with <code>helmctl agent-release push</code></span>
+        </div>
+      {:else}
+        <div class="update-row">
+          <Select
+            bind:value={selectedReleaseIdx}
+            options={releaseOptions}
+            placeholder="select a version…"
+          />
+          <button
+            type="button"
+            class="update-btn"
+            disabled={!selectedReleaseIdx}
+            onclick={requestUpdate}
+          >
+            <Icon icon={RefreshCw} size="sm" />
+            <span>Update agent</span>
+          </button>
+        </div>
+        <div class="update-hint num sub">
+          current: {device?.agent_version ?? '—'} · the agent verifies + swaps, then reconnects
+        </div>
+      {/if}
     </div>
 
     <Divider stamp="[02.B]" label="HISTORY" />
@@ -641,43 +718,96 @@
   /* ── Action tiles (commands tab) ──────────────────────────── */
   .actions-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--s-3);
     margin: var(--s-5) 0 var(--s-7);
-    border: 1px solid var(--line);
   }
   .action {
-    padding: var(--s-6) var(--s-6);
-    background: transparent;
-    border: none;
-    border-right: 1px solid var(--line);
+    padding: var(--s-4) var(--s-5);
+    background: var(--bg-1);
+    border: 1px solid var(--line);
     cursor: pointer;
     text-align: left;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     color: var(--fg);
     transition:
       background var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out),
       color var(--d-fast) var(--ease-out);
   }
-  .action:last-child {
-    border-right: none;
+  .action :global(svg) {
+    color: var(--fg-3);
+    transition: color var(--d-fast) var(--ease-out);
   }
   .action:hover {
-    background: var(--bg-1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .action:hover :global(svg) {
     color: var(--accent);
   }
   .action[data-dest='true']:hover {
+    border-color: var(--crit);
+    color: var(--crit);
+  }
+  .action[data-dest='true']:hover :global(svg) {
     color: var(--crit);
   }
   .action-label {
     font-family: var(--f-sans);
-    font-size: var(--t-base);
+    font-size: var(--t-sm);
     font-weight: var(--weight-medium);
   }
   .action-desc {
     font-size: 11px;
     color: var(--fg-3);
+    line-height: 1.3;
+  }
+
+  /* Update-agent panel */
+  .update-agent {
+    margin: var(--s-5) 0 var(--s-7);
+  }
+  .update-row {
+    display: flex;
+    gap: var(--s-3);
+    align-items: stretch;
+    max-width: 520px;
+  }
+  .update-row :global(.wrap) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .update-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: 0 var(--s-5);
+    background: var(--bg-1);
+    border: 1px solid var(--line);
+    color: var(--fg);
+    font-family: var(--f-sans);
+    font-size: var(--t-sm);
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      border-color var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
+  }
+  .update-btn:hover:not(:disabled) {
+    border-color: var(--crit);
+    color: var(--crit);
+  }
+  .update-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .update-hint {
+    margin-top: var(--s-3);
   }
 
   /* ── Command history table ────────────────────────────────── */

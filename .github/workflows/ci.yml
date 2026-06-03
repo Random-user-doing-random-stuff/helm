@@ -13,6 +13,12 @@ jobs:
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    # gitleaks-action's PR scan lists the PR's commits via the API, which needs
+    # pull-requests:read — without it the action 403s ("Resource not accessible
+    # by integration") on every pull_request run.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -155,7 +161,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Apply migrations + seed admin
-        run: cargo run -p helm-cli -- bootstrap --no-wait
+        # No --no-wait: the TimescaleDB container can pass its health check
+        # before the background workers accept connections, so let bootstrap
+        # poll for readiness instead of timing out the migration pool.
+        run: cargo run -p helm-cli -- bootstrap
 
       - name: Build server
         run: cargo build -p helm-server --release

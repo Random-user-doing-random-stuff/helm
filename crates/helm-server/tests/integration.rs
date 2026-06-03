@@ -359,13 +359,13 @@ async fn enroll_state(pool: &PgPool) -> AppState {
     let ca = Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap();
     let signer = CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap();
     let cfg = Config::load().expect("config defaults");
-    AppState {
-        cfg: Arc::new(cfg),
-        db: pool.clone(),
-        bus: Arc::new(Bus::new(64)),
-        ca: Arc::new(ca),
-        signer: Arc::new(signer),
-    }
+    AppState::new(
+        Arc::new(cfg),
+        pool.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(ca),
+        Arc::new(signer),
+    )
 }
 
 /// Insert an enrollment token the way `helmctl enroll` does — raw token
@@ -631,13 +631,13 @@ async fn mtls_requires_a_ca_signed_client_cert() {
     cfg.ca_cert_path = d.join("ca.crt");
     cfg.tls_cert_path = d.join("server.crt");
     cfg.tls_key_path = d.join("server.key");
-    let state = AppState {
-        cfg: Arc::new(cfg),
-        db: p.clone(),
-        bus: Arc::new(Bus::new(64)),
-        ca: Arc::new(ca),
-        signer: Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
-    };
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(ca),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
 
     // Enrol a device → its signed client cert. Keep the agent keypair so we
     // can present (cert, key) as the client identity.
@@ -850,13 +850,13 @@ async fn rotate_cert_over_mtls_rebinds_identity() {
     cfg.ca_cert_path = d.join("ca.crt");
     cfg.tls_cert_path = d.join("server.crt");
     cfg.tls_key_path = d.join("server.key");
-    let state = AppState {
-        cfg: Arc::new(cfg),
-        db: p.clone(),
-        bus: Arc::new(Bus::new(64)),
-        ca: Arc::new(ca),
-        signer: Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
-    };
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(ca),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
 
     // Enrol → original client identity (cert + matching key).
     let hostname = format!("pi-{}", uuid::Uuid::new_v4());
@@ -974,4 +974,492 @@ async fn rotate_cert_over_mtls_rebinds_identity() {
     );
 
     std::fs::remove_dir_all(&d).ok();
+}
+
+// ── Hardening: ingestion rate limiting ───────────────────────────────────────
+//
+// The per-device token bucket guards the gRPC RPCs. We drive `AgentSvc::enroll`
+// in-process (no listener needed) with a tiny burst and no refill, and assert
+// that once the burst is spent the limiter rejects with RESOURCE_EXHAUSTED —
+// distinct from the INVALID_ARGUMENT the bogus token would otherwise produce,
+// which proves the limiter fires *before* the enrollment logic.
+
+#[tokio::test]
+#[ignore]
+async fn ingestion_rate_limit_rejects_after_burst() {
+    use helm_proto::v1::agent_service_server::AgentService;
+    use helm_server::ingestion::AgentSvc;
+    use tonic::{Code, Request};
+
+    let p = pool().await;
+
+    let d = enroll_tmp_dir();
+    let mut cfg = Config::load().expect("config");
+    cfg.insecure = true;
+    cfg.grpc_rate_limit_burst = 2;
+    cfg.grpc_rate_limit_per_sec = 0.0; // no refill within the test
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap()),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
+    let svc = AgentSvc::new(state);
+
+    let hostname = format!("rl-{}", uuid::Uuid::new_v4());
+    let mk = || {
+        Request::new(EnrollRequest {
+            enrollment_token: "definitely-not-a-real-token".into(),
+            hostname: hostname.clone(),
+            csr_pem: b"not-a-csr".to_vec(),
+            ..Default::default()
+        })
+    };
+
+    // The first `burst` calls pass the limiter and fail downstream on the bogus
+    // token → INVALID_ARGUMENT.
+    for i in 0..2 {
+        let err = svc.enroll(mk()).await.unwrap_err();
+        assert_eq!(
+            err.code(),
+            Code::InvalidArgument,
+            "call {i} should reach enrollment logic, got {err:?}"
+        );
+    }
+
+    // Burst spent → the next call from the same hostname is rate limited.
+    let err = svc.enroll(mk()).await.unwrap_err();
+    assert_eq!(
+        err.code(),
+        Code::ResourceExhausted,
+        "burst exhausted should be rejected by the limiter, got {err:?}"
+    );
+
+    // A different hostname has its own bucket and still reaches enroll logic.
+    let other = Request::new(EnrollRequest {
+        enrollment_token: "nope".into(),
+        hostname: format!("rl-other-{}", uuid::Uuid::new_v4()),
+        csr_pem: b"x".to_vec(),
+        ..Default::default()
+    });
+    assert_eq!(
+        svc.enroll(other).await.unwrap_err().code(),
+        Code::InvalidArgument,
+        "an independent key must not be affected by another's limit"
+    );
+
+    std::fs::remove_dir_all(&d).ok();
+}
+
+// ── Hardening: graceful shutdown ─────────────────────────────────────────────
+//
+// On shutdown the gRPC server must drain an *active* stream and return promptly
+// rather than hang. We boot `ingestion::serve` (insecure mode) on an ephemeral
+// port, open a long-lived stream (kept active by holding the outbound sender),
+// confirm it's live via the HelloAck, then cancel the shutdown token and assert
+// `serve()` returns well within the grace window.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore]
+async fn grpc_graceful_shutdown_drains_active_stream() {
+    use helm_proto::v1::agent_service_client::AgentServiceClient;
+    use helm_proto::v1::{agent_message, AgentMessage, Hello};
+
+    let p = pool().await;
+
+    // A tenant with a known slug for the insecure-mode identity header.
+    let slug = format!("gs-{}", uuid::Uuid::new_v4());
+    sqlx::query(
+        "INSERT INTO helm.tenants (slug, name, plan, max_devices) VALUES ($1,$1,'unlimited',1000)",
+    )
+    .bind(&slug)
+    .execute(&p)
+    .await
+    .unwrap();
+
+    // Grab a free port, then release it for the server to bind.
+    let port = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+
+    let d = enroll_tmp_dir();
+    let mut cfg = Config::load().expect("config");
+    cfg.insecure = true;
+    cfg.grpc_bind = format!("127.0.0.1:{port}");
+    cfg.shutdown_grace_seconds = 10;
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap()),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
+    let shutdown = state.shutdown.clone();
+
+    let serve = tokio::spawn(ingestion::serve(state));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+
+    // Open a long-lived stream; hold `tx` so the session stays active.
+    let (tx, rx) = tokio::sync::mpsc::channel::<AgentMessage>(4);
+    tx.send(AgentMessage {
+        payload: Some(agent_message::Payload::Hello(Hello {
+            agent_version: "test".into(),
+            last_metric_seq_sent: 0,
+            ..Default::default()
+        })),
+    })
+    .await
+    .unwrap();
+
+    let mut client = AgentServiceClient::connect(format!("http://127.0.0.1:{port}"))
+        .await
+        .expect("client connects to the insecure server");
+    let mut req = tonic::Request::new(tokio_stream::wrappers::ReceiverStream::new(rx));
+    req.metadata_mut()
+        .insert("x-helm-tenant", slug.parse().unwrap());
+    req.metadata_mut()
+        .insert("x-helm-hostname", "gs-host".parse().unwrap());
+    let mut inbound = client.stream(req).await.expect("stream opens").into_inner();
+
+    // Session is live: the server answers Hello with a HelloAck.
+    let first = tokio::time::timeout(std::time::Duration::from_secs(3), inbound.message())
+        .await
+        .expect("HelloAck should arrive promptly")
+        .expect("stream ok");
+    assert!(
+        first.is_some(),
+        "server should send a HelloAck on the active stream"
+    );
+    assert!(
+        !serve.is_finished(),
+        "server should still be up before shutdown"
+    );
+
+    // Signal shutdown. Drop the client side so the connection can close, then
+    // assert serve() drains and returns inside the grace window.
+    shutdown.cancel();
+    drop(inbound);
+    drop(client);
+    drop(tx);
+
+    let joined = tokio::time::timeout(std::time::Duration::from_secs(10), serve).await;
+    joined
+        .expect("serve() must return after shutdown is signalled, not hang")
+        .expect("serve task should not panic")
+        .expect("serve() returns Ok on graceful shutdown");
+
+    std::fs::remove_dir_all(&d).ok();
+}
+
+// ── Observability: /metrics scrape ───────────────────────────────────────────
+//
+// `gather()` runs the DB-backed gauge queries against the real schema (catching
+// drift in column/enum names), and the in-process ingested counter is reflected.
+
+#[tokio::test]
+#[ignore]
+async fn metrics_gather_reflects_db_and_counter() {
+    use helm_server::metrics;
+
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+
+    // An online device and a firing alert this test owns.
+    let device = storage::devices::upsert_by_hostname(&p, tenant, "metrics-host", Some("0.1.0"))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE helm.devices SET status = 'online' WHERE id = $1")
+        .bind(device)
+        .execute(&p)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO helm.alerts (tenant_id, device_id, severity, state, title, dedup_key)
+         VALUES ($1, $2, 'warn'::helm.alert_severity, 'firing', 'metrics test', $3)",
+    )
+    .bind(tenant)
+    .bind(device)
+    .bind(format!("metrics-test:{}", uuid::Uuid::new_v4()))
+    .execute(&p)
+    .await
+    .unwrap();
+
+    let d = enroll_tmp_dir();
+    let state = AppState::new(
+        Arc::new(Config::load().expect("config")),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap()),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
+    state.metrics.inc_ingested(42);
+    state
+        .metrics
+        .observe_ingest_batch(std::time::Duration::from_millis(7));
+
+    let snap = metrics::gather(&state)
+        .await
+        .expect("gather should query cleanly");
+
+    // Aggregate counts are cross-tenant, so assert "at least ours" rather than
+    // exact totals (the shared DB may hold rows from other tests).
+    assert!(
+        snap.devices_online >= 1,
+        "our online device should be counted"
+    );
+    assert!(snap.devices_total >= 1);
+    assert!(
+        snap.alerts_firing >= 1,
+        "our firing alert should be counted"
+    );
+    assert_eq!(snap.metrics_ingested_total, 42);
+
+    let text = metrics::render_exposition(&snap);
+    assert!(text.contains("helm_metrics_ingested_total 42"));
+    assert!(text.contains("# TYPE helm_devices_online gauge"));
+    assert!(text.contains("# TYPE helm_ingest_batch_duration_seconds histogram"));
+    assert!(
+        text.contains("helm_ingest_batch_duration_seconds_count 1"),
+        "the one observed batch should be counted"
+    );
+
+    std::fs::remove_dir_all(&d).ok();
+}
+
+// ── Agent updates: binary store (ADR-0005) ───────────────────────────────────
+//
+// Exercises storage::agent_binaries against the real schema (migration 0016):
+// upsert is keyed by (version, arch) so re-pushing replaces in place, and
+// get/list read it back.
+
+#[tokio::test]
+#[ignore]
+async fn agent_binaries_upsert_is_keyed_by_version_arch() {
+    use helm_server::storage::agent_binaries;
+
+    let p = pool().await;
+    let version = format!("0.0.0-test-{}", uuid::Uuid::new_v4());
+    let arch = "aarch64-unknown-linux-gnu";
+    let sha_a = "a".repeat(64);
+    let sha_b = "b".repeat(64);
+
+    let row = agent_binaries::upsert(&p, &version, arch, &sha_a, 1234, &[1, 2, 3], None)
+        .await
+        .unwrap();
+    assert_eq!(row.version, version);
+    assert_eq!(row.size_bytes, 1234);
+    assert_eq!(row.signature, vec![1, 2, 3]);
+
+    let got = agent_binaries::get(&p, &version, arch)
+        .await
+        .unwrap()
+        .expect("row should exist");
+    assert_eq!(got.id, row.id);
+    assert_eq!(got.sha256, sha_a);
+
+    // Re-push the same (version, arch) → updates in place (same id, new bytes).
+    let row2 = agent_binaries::upsert(&p, &version, arch, &sha_b, 4321, &[9], None)
+        .await
+        .unwrap();
+    assert_eq!(
+        row2.id, row.id,
+        "conflict updates the existing row, not a new one"
+    );
+    assert_eq!(row2.sha256, sha_b);
+    assert_eq!(row2.size_bytes, 4321);
+
+    assert!(
+        agent_binaries::list(&p)
+            .await
+            .unwrap()
+            .iter()
+            .any(|r| r.version == version && r.sha256 == sha_b),
+        "the published binary should appear in the list"
+    );
+
+    // agent_binaries is server-global (not tenant-scoped), so clean up after
+    // ourselves — otherwise every test run leaves a junk version in the picker.
+    sqlx::query("DELETE FROM helm.agent_binaries WHERE version = $1")
+        .bind(&version)
+        .execute(&p)
+        .await
+        .unwrap();
+}
+
+// ── Agent updates: FetchAgentBinary streaming RPC (ADR-0005 slice 2) ──────────
+//
+// Boots the insecure gRPC server, publishes a multi-chunk binary on disk + in
+// the DB, then downloads it over the RPC and asserts it reassembles
+// byte-for-byte. Also asserts an unknown (version, arch) is NotFound.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore]
+async fn fetch_agent_binary_streams_the_published_bytes() {
+    use helm_proto::v1::agent_service_client::AgentServiceClient;
+    use helm_proto::v1::FetchAgentBinaryRequest;
+    use helm_server::storage::agent_binaries;
+
+    let p = pool().await;
+    let slug = format!("ab-{}", uuid::Uuid::new_v4());
+    sqlx::query(
+        "INSERT INTO helm.tenants (slug, name, plan, max_devices) VALUES ($1,$1,'unlimited',1000)",
+    )
+    .bind(&slug)
+    .execute(&p)
+    .await
+    .unwrap();
+
+    // A binary larger than the 64 KiB chunk so we exercise multi-chunk streaming.
+    let mut payload = Vec::with_capacity(200_000);
+    for i in 0..200_000u32 {
+        payload.push((i % 251) as u8);
+    }
+    let sha = hex::encode(Sha256::digest(&payload));
+    let arch = "aarch64-unknown-linux-gnu";
+    let version = format!("9.9.9-fetch-{}", uuid::Uuid::new_v4());
+
+    let bins_dir = enroll_tmp_dir();
+    std::fs::write(bins_dir.join(&sha), &payload).unwrap();
+
+    let port = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+    let d = enroll_tmp_dir();
+    let mut cfg = Config::load().expect("config");
+    cfg.insecure = true;
+    cfg.grpc_bind = format!("127.0.0.1:{port}");
+    cfg.agent_binaries_dir = bins_dir.clone();
+    let state = AppState::new(
+        Arc::new(cfg),
+        p.clone(),
+        Arc::new(Bus::new(64)),
+        Arc::new(Ca::load_or_generate(&d.join("ca.crt"), &d.join("ca.key")).unwrap()),
+        Arc::new(CommandSigner::load_or_generate(&d.join("cmd.key")).unwrap()),
+    );
+    // Record the published binary (dummy signature — the RPC verifies size+hash).
+    agent_binaries::upsert(
+        &p,
+        &version,
+        arch,
+        &sha,
+        payload.len() as i64,
+        &[0u8; 64],
+        None,
+    )
+    .await
+    .unwrap();
+
+    let shutdown = state.shutdown.clone();
+    let serve = tokio::spawn(ingestion::serve(state));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+
+    let mut client = AgentServiceClient::connect(format!("http://127.0.0.1:{port}"))
+        .await
+        .expect("client connects");
+
+    let mk = |version: &str| {
+        let mut req = tonic::Request::new(FetchAgentBinaryRequest {
+            version: version.to_string(),
+            arch: arch.to_string(),
+        });
+        req.metadata_mut()
+            .insert("x-helm-tenant", slug.parse().unwrap());
+        req.metadata_mut()
+            .insert("x-helm-hostname", "ab-host".parse().unwrap());
+        req
+    };
+
+    // Happy path: reassemble the stream and compare.
+    let mut stream = client
+        .fetch_agent_binary(mk(&version))
+        .await
+        .expect("fetch should start")
+        .into_inner();
+    let mut got = Vec::new();
+    while let Some(chunk) = stream.message().await.expect("chunk") {
+        got.extend_from_slice(&chunk.data);
+    }
+    assert_eq!(got.len(), payload.len(), "reassembled length matches");
+    assert_eq!(got, payload, "reassembled bytes match the published binary");
+
+    // Unknown version → NotFound.
+    let err = client
+        .fetch_agent_binary(mk("0.0.0-does-not-exist"))
+        .await
+        .expect_err("unknown binary should error");
+    assert_eq!(err.code(), tonic::Code::NotFound);
+
+    shutdown.cancel();
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(10), serve).await;
+    // Don't leave a junk version in the (server-global) release list.
+    sqlx::query("DELETE FROM helm.agent_binaries WHERE version = $1")
+        .bind(&version)
+        .execute(&p)
+        .await
+        .ok();
+    std::fs::remove_dir_all(&bins_dir).ok();
+    std::fs::remove_dir_all(&d).ok();
+}
+
+// ── Liveness: offline sweep + revival ────────────────────────────────────────
+//
+// touch_seen keeps a streaming device online; mark_stale_offline flips a quiet
+// one to offline and reports the transition so the server can publish it.
+
+#[tokio::test]
+#[ignore]
+async fn liveness_sweep_marks_stale_offline_and_touch_revives() {
+    use helm_server::storage::devices;
+
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+    let device = devices::upsert_by_hostname(&p, tenant, "live-host", Some("0.1.0"))
+        .await
+        .unwrap();
+
+    // Force it online but last seen 10 minutes ago.
+    sqlx::query(
+        "UPDATE helm.devices SET status = 'online', last_seen_at = now() - interval '10 minutes' WHERE id = $1",
+    )
+    .bind(device)
+    .execute(&p)
+    .await
+    .unwrap();
+
+    // A 60s threshold should sweep it offline and report the transition.
+    let transitioned = devices::mark_stale_offline(&p, 60.0).await.unwrap();
+    assert!(
+        transitioned
+            .iter()
+            .any(|(d, t)| *d == device && *t == tenant),
+        "stale device should be reported as transitioned"
+    );
+    let status: String = sqlx::query_scalar("SELECT status::text FROM helm.devices WHERE id = $1")
+        .bind(device)
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(status, "offline");
+
+    // A fresh signal revives it (returns true only on the offline→online edge).
+    assert!(
+        devices::touch_seen(&p, device).await.unwrap(),
+        "touch_seen should report the revival"
+    );
+    let status: String = sqlx::query_scalar("SELECT status::text FROM helm.devices WHERE id = $1")
+        .bind(device)
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(status, "online");
+
+    // Already online → no transition reported.
+    assert!(!devices::touch_seen(&p, device).await.unwrap());
+
+    // A fresh device is not swept (last_seen is recent).
+    let again = devices::mark_stale_offline(&p, 60.0).await.unwrap();
+    assert!(!again.iter().any(|(d, _)| *d == device));
 }

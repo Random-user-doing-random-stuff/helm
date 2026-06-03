@@ -19,6 +19,7 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         .nest("/commands", routes::commands::router())
         .nest("/alerts", routes::alerts::router())
         .nest("/alert-rules", routes::alert_rules::router())
+        .nest("/agent-releases", routes::agent_releases::router())
         .nest("/audit", routes::audit::router())
         .nest("/scripts", routes::scripts::router())
         .nest("/security", routes::security::router())
@@ -44,6 +45,11 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         .route("/ws", axum::routing::get(ws::handler))
         .route("/healthz", axum::routing::get(routes::health::live))
         .route("/readyz", axum::routing::get(routes::health::ready))
+        .route("/metrics", axum::routing::get(crate::metrics::handler))
+        .layer(axum_mw::from_fn_with_state(
+            state.clone(),
+            crate::metrics::track_http,
+        ))
         .layer(TraceLayer::new_for_http())
         .layer(CompressionLayer::new())
         .layer(CorsLayer::permissive())
@@ -56,6 +62,13 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         spec = "/api-doc/openapi.json",
         "http listening"
     );
-    axum::serve(listener, app).await?;
+    // Stop accepting new connections on shutdown and let in-flight requests
+    // finish. WebSocket handlers observe `state.shutdown` too, so long-lived
+    // dashboard sockets close instead of blocking the drain.
+    let shutdown = state.shutdown.clone();
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move { shutdown.cancelled().await })
+        .await?;
+    tracing::info!("http server stopped");
     Ok(())
 }

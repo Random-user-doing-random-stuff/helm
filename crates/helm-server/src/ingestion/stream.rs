@@ -34,7 +34,10 @@ pub async fn handle(
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(COMMAND_POLL_INTERVAL);
             loop {
-                ticker.tick().await;
+                tokio::select! {
+                    _ = ticker.tick() => {}
+                    _ = state.shutdown.cancelled() => break,
+                }
                 if tx.is_closed() {
                     break;
                 }
@@ -82,6 +85,10 @@ pub async fn handle(
             let mut flush = tokio::time::interval(ACK_FLUSH_INTERVAL);
             loop {
                 tokio::select! {
+                    _ = state.shutdown.cancelled() => {
+                        tracing::info!(device = %identity.device_id, "server shutting down, closing stream");
+                        break;
+                    }
                     msg = inbound.next() => {
                         match msg {
                             Some(Ok(am)) => {
@@ -91,7 +98,7 @@ pub async fn handle(
                                     tracing::warn!(error = %e, "msg handling failed");
                                 }
                                 if pending_inserts.len() >= ACK_BATCH {
-                                    flush_inserts(&state, &mut pending_inserts, last_seq, &tx_out).await;
+                                    flush_inserts(&state, &identity, &mut pending_inserts, last_seq, &tx_out).await;
                                 }
                             }
                             Some(Err(e)) => {
@@ -106,14 +113,14 @@ pub async fn handle(
                     }
                     _ = flush.tick() => {
                         if !pending_inserts.is_empty() {
-                            flush_inserts(&state, &mut pending_inserts, last_seq, &tx_out).await;
+                            flush_inserts(&state, &identity, &mut pending_inserts, last_seq, &tx_out).await;
                         }
                     }
                 }
             }
             // Final flush
             if !pending_inserts.is_empty() {
-                flush_inserts(&state, &mut pending_inserts, last_seq, &tx_out).await;
+                flush_inserts(&state, &identity, &mut pending_inserts, last_seq, &tx_out).await;
             }
         });
     }
@@ -195,23 +202,49 @@ async fn handle_agent_message(
             .await?;
         }
         AgentPayload::Heartbeat(_) => {
-            let _ = storage::devices::touch_seen(&state.db, identity.device_id).await;
+            mark_seen(state, identity).await;
         }
     }
     Ok(())
 }
 
+/// Update `last_seen_at` for the streaming device and, if it had been marked
+/// offline, publish the offline→online transition so the dashboard updates
+/// live. Called on every metric flush (a streaming device is, by definition,
+/// alive) and on heartbeats.
+async fn mark_seen(state: &AppState, identity: &Identity) {
+    match storage::devices::touch_seen(&state.db, identity.device_id).await {
+        Ok(true) => state.bus.publish(crate::bus::Event::StatusChanged {
+            tenant_id: identity.tenant_id,
+            device_id: identity.device_id,
+            status: "online".into(),
+        }),
+        Ok(false) => {}
+        Err(e) => tracing::warn!(error = %e, "touch_seen failed"),
+    }
+}
+
 async fn flush_inserts(
     state: &AppState,
+    identity: &Identity,
     pending: &mut Vec<storage::metrics::InsertSample>,
     last_seq: i64,
     tx_out: &mpsc::Sender<Result<ServerMessage, Status>>,
 ) {
-    match storage::metrics::insert_batch(&state.db, pending).await {
-        Ok(n) => tracing::debug!(rows = n, "inserted metrics batch"),
+    let started = std::time::Instant::now();
+    let result = storage::metrics::insert_batch(&state.db, pending).await;
+    state.metrics.observe_ingest_batch(started.elapsed());
+    match result {
+        Ok(n) => {
+            state.metrics.inc_ingested(n);
+            tracing::debug!(rows = n, "inserted metrics batch");
+        }
         Err(e) => tracing::warn!(error = %e, "metric insert failed"),
     }
     pending.clear();
+    // A device that just streamed metrics is alive now — keep last_seen fresh
+    // and revive it if the offline sweep had marked it down.
+    mark_seen(state, identity).await;
     let ack = ServerMessage {
         payload: Some(ServerPayload::MetricAck(MetricAck {
             up_to_seq: last_seq,

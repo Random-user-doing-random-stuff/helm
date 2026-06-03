@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use helm_core::telemetry;
 
 mod buffer;
@@ -13,10 +13,25 @@ mod transport;
 #[derive(Parser, Debug)]
 #[command(name = "helm-agent", version, about = "Helm fleet agent")]
 struct Cli {
+    #[command(subcommand)]
+    command: Option<Cmd>,
+
     /// Path to config file (TOML). Otherwise tries ./agent.toml,
     /// /etc/helm/agent.toml, then env vars (HELM_AGENT__*).
     #[arg(long, short, env = "HELM_AGENT_CONFIG")]
     config: Option<std::path::PathBuf>,
+}
+
+#[derive(Subcommand, Debug)]
+enum Cmd {
+    /// Internal: detached rollback guard spawned during a self-update. Waits
+    /// for the new binary to confirm a healthy connection; restores the
+    /// previous binary if it doesn't. Not meant to be run by hand.
+    #[command(hide = true)]
+    RollbackGuard {
+        #[arg(long)]
+        marker: std::path::PathBuf,
+    },
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -24,6 +39,12 @@ async fn main() -> anyhow::Result<()> {
     telemetry::init("helm-agent");
 
     let cli = Cli::parse();
+
+    // Internal rollback-guard mode dispatches before any normal startup.
+    if let Some(Cmd::RollbackGuard { marker }) = &cli.command {
+        return commands::update::run_guard(marker).await;
+    }
+
     let cfg = config::load(cli.config.as_deref())?;
 
     tracing::info!(

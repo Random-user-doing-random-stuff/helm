@@ -7,6 +7,7 @@
 // wrapper over `enroll::handle`.
 pub mod enroll;
 mod identify;
+pub mod ratelimit;
 pub mod rotate;
 mod stream;
 
@@ -40,10 +41,23 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         tracing::info!("grpc mTLS enabled — client certificate required");
     }
 
+    if state.ratelimit.is_enabled() {
+        tracing::info!(
+            burst = state.cfg.grpc_rate_limit_burst,
+            per_sec = state.cfg.grpc_rate_limit_per_sec,
+            "per-device ingestion rate limiting enabled"
+        );
+    }
+
+    // On shutdown, stop accepting new connections and let active streams drain.
+    // The stream handlers themselves observe `state.shutdown` and end, so open
+    // connections close rather than hang until the grace deadline.
+    let shutdown = state.shutdown.clone();
     builder
         .add_service(AgentServiceServer::new(AgentSvc::new(state)))
-        .serve(addr)
+        .serve_with_shutdown(addr, async move { shutdown.cancelled().await })
         .await?;
+    tracing::info!("grpc server stopped");
     Ok(())
 }
 
@@ -76,8 +90,8 @@ use std::pin::Pin;
 use tonic::{Request, Response, Status, Streaming};
 
 use helm_proto::v1::{
-    agent_service_server::AgentService, AgentMessage, EnrollRequest, EnrollResponse,
-    RotateCertRequest, RotateCertResponse, ServerMessage,
+    agent_service_server::AgentService, AgentBinaryChunk, AgentMessage, EnrollRequest,
+    EnrollResponse, FetchAgentBinaryRequest, RotateCertRequest, RotateCertResponse, ServerMessage,
 };
 
 #[tonic::async_trait]
@@ -86,7 +100,18 @@ impl AgentService for AgentSvc {
         &self,
         req: Request<EnrollRequest>,
     ) -> Result<Response<EnrollResponse>, Status> {
-        enroll::handle(&self.state, req.into_inner())
+        let req = req.into_inner();
+        // No device identity yet (that's what enrollment establishes), so key
+        // the limiter by the claimed hostname to cap a token-guessing or
+        // retry storm from one source.
+        if !self
+            .state
+            .ratelimit
+            .check(&format!("enroll:{}", req.hostname))
+        {
+            return Err(Status::resource_exhausted("enrollment rate limit exceeded"));
+        }
+        enroll::handle(&self.state, req)
             .await
             .map(Response::new)
             .map_err(|e| {
@@ -105,6 +130,13 @@ impl AgentService for AgentSvc {
         // peer can't be resolved to a device row.
         let (metadata, extensions, req) = request.into_parts();
         let identity = identify::identify(&self.state, &metadata, &extensions).await?;
+        if !self
+            .state
+            .ratelimit
+            .check(&format!("device:{}", identity.device_id))
+        {
+            return Err(Status::resource_exhausted("rate limit exceeded"));
+        }
         rotate::handle(&self.state, identity.tenant_id, identity.device_id, req)
             .await
             .map(Response::new)
@@ -123,7 +155,78 @@ impl AgentService for AgentSvc {
     ) -> Result<Response<Self::StreamStream>, Status> {
         let (metadata, extensions, inbound) = request.into_parts();
         let identity = identify::identify(&self.state, &metadata, &extensions).await?;
+        // Cap a device that's stuck reconnecting in a hot loop. Shares the
+        // bucket with RotateCert under the same `device:` key.
+        if !self
+            .state
+            .ratelimit
+            .check(&format!("device:{}", identity.device_id))
+        {
+            return Err(Status::resource_exhausted("rate limit exceeded"));
+        }
         let out = stream::handle(self.state.clone(), identity, inbound).await;
         Ok(Response::new(Box::pin(out)))
+    }
+
+    type FetchAgentBinaryStream =
+        Pin<Box<dyn tokio_stream::Stream<Item = Result<AgentBinaryChunk, Status>> + Send>>;
+
+    async fn fetch_agent_binary(
+        &self,
+        request: Request<FetchAgentBinaryRequest>,
+    ) -> Result<Response<Self::FetchAgentBinaryStream>, Status> {
+        let (metadata, extensions, req) = request.into_parts();
+        // Authenticated devices only (mTLS cert, or dev headers). Binaries
+        // aren't secret, but we don't serve them to unidentified callers.
+        let identity = identify::identify(&self.state, &metadata, &extensions).await?;
+        if !self
+            .state
+            .ratelimit
+            .check(&format!("device:{}", identity.device_id))
+        {
+            return Err(Status::resource_exhausted("rate limit exceeded"));
+        }
+
+        let row = crate::storage::agent_binaries::get(&self.state.db, &req.version, &req.arch)
+            .await
+            .map_err(|e| Status::internal(format!("db: {e}")))?
+            .ok_or_else(|| {
+                Status::not_found(format!("no agent binary {} for {}", req.version, req.arch))
+            })?;
+
+        // Read the content-addressed file and re-verify it against the row
+        // before serving — catches on-disk corruption or tampering so we never
+        // stream bytes that don't match the signed manifest's hash/size.
+        let path = self.state.cfg.agent_binaries_dir.join(&row.sha256);
+        let bytes = tokio::fs::read(&path)
+            .await
+            .map_err(|e| Status::internal(format!("read {}: {e}", path.display())))?;
+        if bytes.len() as i64 != row.size_bytes {
+            return Err(Status::internal(
+                "stored binary size does not match metadata",
+            ));
+        }
+        use sha2::Digest as _;
+        let actual = hex::encode(sha2::Sha256::digest(&bytes));
+        if actual != row.sha256 {
+            return Err(Status::internal(
+                "stored binary hash does not match metadata",
+            ));
+        }
+
+        tracing::info!(
+            device = %identity.device_id,
+            version = %row.version,
+            arch = %row.arch,
+            bytes = bytes.len(),
+            "serving agent binary"
+        );
+
+        const CHUNK: usize = 64 * 1024;
+        let chunks: Vec<Result<AgentBinaryChunk, Status>> = bytes
+            .chunks(CHUNK)
+            .map(|c| Ok(AgentBinaryChunk { data: c.to_vec() }))
+            .collect();
+        Ok(Response::new(Box::pin(tokio_stream::iter(chunks))))
     }
 }

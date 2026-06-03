@@ -10,7 +10,9 @@ If you read **one** other doc, read [`docs/architecture/overview.md`](architectu
 If you read **two**, also read [`docs/testing.md`](testing.md).
 For what's left to build, see [`docs/roadmap.md`](roadmap.md) (the live punchlist).
 
-> **Last synced:** 2026-06-01, at commit `737490a`. If `git log` shows many
+> **Last synced:** 2026-06-01, after prod hardening (graceful shutdown +
+> ingestion rate limiting) and the Prometheus `/metrics` export. If `git log`
+> shows many
 > commits since then, trust the code over this doc and re-sync this file.
 
 ---
@@ -165,6 +167,22 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 - **RotateCert** — agent reads its cert's real `notAfter` and rotates ~7 days
   before expiry; server re-signs the CSR, rebinds the fingerprint atomically, and
   writes a `cert_rotated` audit row. Covered by handler + e2e mTLS rebind tests.
+- **Graceful shutdown** — SIGTERM/SIGINT cancels a `CancellationToken` in
+  `AppState`; HTTP, gRPC, the alert engine, live device streams, and WS sockets
+  all watch it. Active streams flush their pending metric batch and close cleanly;
+  `main` joins all tasks within `shutdown_grace_seconds` (default 25). Integration
+  test drives an active stream across shutdown.
+- **Per-device ingestion rate limiting** — token-bucket limiter
+  (`ingestion::ratelimit`) keyed by device id (Stream/RotateCert) or claimed
+  hostname (Enroll); over-limit RPCs get `RESOURCE_EXHAUSTED`. Tunable via
+  `grpc_rate_limit_burst` / `grpc_rate_limit_per_sec` (burst 0 disables).
+- **`GET /metrics`** — Prometheus text exposition (`crate::metrics`,
+  unauthenticated like `/healthz`): `helm_build_info`, DB-derived gauges
+  (`helm_devices_online` / `_total`, `helm_alerts_firing`), and a process
+  counter `helm_metrics_ingested_total`, plus latency histograms
+  (`helm_http_request_duration_seconds` via an axum middleware,
+  `helm_ingest_batch_duration_seconds`). OpenTelemetry tracing is the one
+  remaining observability piece.
 
 ### Working, with at least some real-Pi exposure
 
@@ -184,10 +202,16 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 
 ### Stubbed / not built yet (this is the real backlog — see roadmap.md)
 
-- **`update_agent`** — returns "not implemented." Needs A/B partition layout,
-  signed-binary download, rollback. Write an ADR first.
-- **Observability** — no Prometheus `/metrics` export, no OpenTelemetry tracing.
-  This is the top post-EA ROI item.
+- **`update_agent`** (ADR-0005) — **built end to end**: server binary store +
+  `helmctl agent-release`, the `FetchAgentBinary` download RPC, agent
+  apply (verify → swap → restart) with a health-confirmed rollback guard,
+  server-side dispatch (fills the payload from the `agent_binaries` row),
+  `GET /agent-releases`, and a dashboard device-detail "Update agent" picker.
+  **Remaining:** a live swap+rollback test on a real Pi (the swap/guard are
+  Linux/systemd) and an optional bulk fleet-rollout UI.
+- **Observability** — Prometheus `/metrics` (counters + gauges + latency
+  histograms) is **done**; only OpenTelemetry tracing in the HTTP/gRPC handlers
+  remains.
 - **Network counters** — `crates/helm-agent/src/collector/network.rs` is still a stub (no `/proc/net/dev`
   diffing yet).
 - **Multi-tenant switching** — `/tenants/me` is read-only; needs a
@@ -195,7 +219,6 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
   `SET LOCAL helm.current_tenant_id` GUC isn't wired (hence `helm_app` has
   `BYPASSRLS` as a dev stopgap — see Pitfall #5).
 - **CRL / revocation endpoint** — revocation is a DB flag; no `/ca/crl.pem`.
-- **Hardening** — no graceful SIGTERM drain, no per-device gRPC rate limiting.
 - **Map view** (`/map`) — `location_lat`/`lng` exist in schema; deferred to 1.5.
 - **Device groups beyond flat JSONB tags** — deferred to 1.5.
 - **Storybook** — `/dev/gallery` is the deliberate lighter alternative;
@@ -322,7 +345,7 @@ b8376e9 fix(agent): detect hostname via sysinfo, not $HOSTNAME
 # Rust: unit tests + strict clippy + fmt
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace            # ~74 unit tests
+cargo test --workspace            # ~94 unit tests
 
 # Dashboard: ~187 vitest tests across 31 files + build + check
 pnpm install --frozen-lockfile
@@ -331,8 +354,9 @@ pnpm --filter dashboard check     # svelte-check: 0 errors
 pnpm --filter dashboard lint      # eslint + prettier
 pnpm --filter dashboard build
 
-# Integration tests (needs Postgres on :5433) — 13 tests incl. enrollment,
-# mTLS handshake, and cert-rotation e2e
+# Integration tests (needs Postgres on :5433) — 19 tests incl. enrollment,
+# mTLS handshake, cert-rotation e2e, ingestion rate limit, graceful-shutdown
+# drain, /metrics gather, agent-binary store + download
 docker compose -f deploy/compose/docker-compose.yml up -d postgres
 cargo run -p helm-cli -- bootstrap --no-wait    # idempotent
 HELM_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5433/helm \
@@ -359,12 +383,16 @@ truth and don't duplicate it here. In ROI order, the substantive next items are:
 1. **Validate the executor + mTLS path on a real Pi** — the EA milestone is
    hardware-bound now, not code-bound (reboot/shutdown/restart_service, and an
    agent enrolling over real mTLS rather than insecure mode).
-2. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
-   there's real traffic to debug blind.
-3. **Hardening** — graceful SIGTERM drain + per-device gRPC rate limiting.
-4. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI and
+2. **OpenTelemetry tracing** in the HTTP/gRPC handlers — the last observability
+   piece (Prometheus `/metrics` counters, gauges, and latency histograms done).
+3. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI and
    lets you remove the `BYPASSRLS` stopgap.
-5. **`update_agent`** (ADR first) — the largest remaining feature.
+4. **`update_agent`** (ADR-0005) — built end to end; only a live swap+rollback
+   test on a real Pi remains (and an optional bulk fleet-rollout UI).
+
+(Landed this session: prod hardening — graceful SIGTERM drain + per-device gRPC
+rate limiting — and the full Prometheus `/metrics` export, including latency
+histograms; see "What works end-to-end".)
 
 ---
 
@@ -411,6 +439,7 @@ helm/
 │   │   ├── alerts/            ← anti-flap rule engine (consumes bus; rules.rs + state.rs)
 │   │   ├── storage/           ← repository pattern: devices, metrics, commands,
 │   │   │                        alerts, alert_rules, audit, scripts, users, tenants
+│   │   ├── metrics.rs         ← Prometheus /metrics exposition (counters + DB gauges)
 │   │   └── bus/               ← tokio::broadcast event bus
 │   ├── helm-agent/src/
 │   │   ├── main.rs            ← entry; enrollment then supervisor
@@ -420,7 +449,8 @@ helm/
 │   │   ├── transport/         ← gRPC bidi client (build_channel = mTLS dialer)
 │   │   ├── buffer/            ← SQLite WAL offline queue
 │   │   ├── collector/         ← cpu/memory/disk/thermal (network.rs = STUB), hostname
-│   │   └── commands/          ← allowlist + verify (Ed25519) + executor (incl. run_script)
+│   │   ├── commands/          ← allowlist + verify (Ed25519) + executor + update (self-update + rollback guard)
+│   │   └── build.rs           ← exports HELM_AGENT_TARGET (triple) for the arch self-check
 │   ├── helm-cli/src/commands/
 │   │   ├── bootstrap.rs       ← idempotent dev setup (CA, secrets, server leaf, seed)
 │   │   ├── enroll.rs          ← issue enrollment token

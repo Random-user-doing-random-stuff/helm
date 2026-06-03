@@ -21,6 +21,8 @@ enum Cmd {
     Migrate(commands::migrate::Args),
     /// Spawn N fake agents for load testing.
     FakeFleet(commands::fake_fleet::Args),
+    /// Publish or list agent binaries for over-the-air updates.
+    AgentRelease(commands::agent_release::Args),
     /// Show version.
     Version,
 }
@@ -36,6 +38,7 @@ async fn main() -> anyhow::Result<()> {
         Cmd::Enroll(a) => commands::enroll::run(a).await,
         Cmd::Migrate(a) => commands::migrate::run(a).await,
         Cmd::FakeFleet(a) => commands::fake_fleet::run(a).await,
+        Cmd::AgentRelease(a) => commands::agent_release::run(a).await,
         Cmd::Version => {
             println!("helmctl {}", env!("CARGO_PKG_VERSION"));
             Ok(())

@@ -1,13 +1,47 @@
 # Example agent config. Copy to /etc/helm/agent.toml on the device.
+# All fields are optional; defaults apply when omitted.
 
+# Server endpoint.
+# Optional; default is "http://localhost:50051".
 server_url = "https://helm.example.com:50051"
+
+# gRPC mode. When true, use plain HTTP/2 + metadata headers (dev/CI only).
+# Optional; default is false (mTLS).
+insecure = false
+
+# In insecure mode, tenant slug used by the agent.
+# Optional; default is "dev". Ignored when insecure = false.
+tenant = "dev"
+
+# Hostname the device advertises. Defaults to OS hostname.
+# Optional; set to override auto-detection.
+# hostname = "edge-01"
+
+# Local storage paths.
+# Optional; defaults are "./agent-data/buffer.db", "./agent-data/agent.crt",
+# "./agent-data/agent.key", "./agent-data/ca.crt".
 buffer_path = "/var/lib/helm/buffer.db"
 cert_path = "/etc/helm/agent.crt"
 key_path = "/etc/helm/agent.key"
 ca_bundle_path = "/etc/helm/ca.crt"
 
+# Directory of pre-approved scripts for run_script.
+# Optional; default is "/etc/fleet/scripts".
+scripts_dir = "/etc/fleet/scripts"
+
 # Optional: only present on first boot.
 # enrollment_token_path = "/etc/helm/enrollment.token"
 
+# Telemetry sampling interval in seconds.
+# Optional; default is 5.
 sample_interval_seconds = 10
+
+# Reserved: will gate buffer growth in a future commit.
+# Optional; default is 100.
 buffer_cap_mb = 100
+
+# Behavior you cannot change via config:
+# - In mTLS mode (insecure = false), identity comes from the client cert fingerprint.
+# - TLS verification is always enforced when insecure = false.
+# - run_script only executes files from scripts_dir whose SHA-256 matches the command.
+# - Hostname detection order is fixed unless you set hostname explicitly.

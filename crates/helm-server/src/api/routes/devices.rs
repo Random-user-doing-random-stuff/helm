@@ -195,7 +195,11 @@ pub async fn issue_command(
     let now = chrono::Utc::now();
     let timeout_at = now + chrono::Duration::seconds(req.timeout_seconds);
 
-    let payload_bytes = serde_json::to_vec(&req.payload).unwrap_or_else(|_| b"{}".to_vec());
+    // For update_agent the server fills the payload from its binary store
+    // (sha256/size/signature), so the device can't be pointed at arbitrary
+    // bytes; other kinds pass through unchanged.
+    let payload = super::commands::resolve_payload(&state, &req.kind, &req.payload).await?;
+    let payload_bytes = serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec());
 
     let canonical = signing::canonical_command_bytes(
         &command_id.to_string(),
@@ -221,7 +225,7 @@ pub async fn issue_command(
     .bind(device_id)
     .bind(ctx.user_id)
     .bind(&req.kind)
-    .bind(&req.payload)
+    .bind(&payload)
     .bind(signature.to_bytes().as_slice())
     .bind(now)
     .bind(timeout_at)

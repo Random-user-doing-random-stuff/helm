@@ -21,9 +21,10 @@ See [`docs/handoff.md`](handoff.md). Short version:
 
 - ✅ End-to-end working: login, fleet, device detail with live charts + commands, alert-rule CRUD, TOTP enrollment, bulk dispatch, themes, `/docs`, `/dev/gallery`.
 - ✅ mTLS gRPC transport wired (server requires CA-signed client certs); insecure header mode for dev/CI.
-- ✅ Test pyramid: ~74 Rust unit + 13 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
+- ✅ Test pyramid: ~94 Rust unit + 19 integration (pg16/pg17, incl. enrollment + mTLS handshake + cert-rotation e2e + ingestion rate limit + graceful-shutdown drain + /metrics gather + agent-binary store + binary download) + ~187 vitest (31 files) + 4 Playwright e2e specs + proptest + mutation testing.
 - ⚠️ Working but lightly real-world tested: a real agent has connected from a Pi in **insecure mode over Tailscale** (which surfaced + fixed the hostname-detection and decommission-tombstone bugs); the **mTLS path on real hardware** and the privileged executor commands (reboot/shutdown/restart_service) still need a live Pi pass.
-- 🟥 Stubbed / partial: `update_agent`, Prometheus / OpenTelemetry observability, agent network counters (`crates/helm-agent/src/collector/network.rs`).
+- 🟦 `update_agent` (ADR-0005) — **built end to end** (store + signed manifest + `helmctl agent-release`, `FetchAgentBinary` download RPC, agent apply+verify+swap+rollback-guard, server-side dispatch payload, and the dashboard "Update agent" picker). Remaining: a live swap+rollback validation on a real Pi (the swap/guard are Linux/systemd) and an optional bulk fleet rollout UI.
+- 🟥 Stubbed / partial: OpenTelemetry tracing, agent network counters (`crates/helm-agent/src/collector/network.rs`).
 
 ---
 
@@ -40,6 +41,9 @@ See [`docs/handoff.md`](handoff.md). Short version:
 - [x] **EA · S** — Loading skeletons in lists (replace `<Spinner>` in fleet/device)
 - [x] **EA · S** — Command timeline on device-detail: filter by status, expand stdout/stderr
 - [x] **EA · S** — Bulk command dispatch: multi-select fleet + floating action bar
+- [x] **EA · S** — Device liveness honesty: live status overlay + live last-seen on device-detail (pairs with the server offline sweep). Fleet mission-strip already overlays `live.statuses`.
+- [ ] **1.0 · S** — **Prompt disconnect detection**: the StatusBar `CONN:OPEN/DOWN` flips only on a WS `close`, but an abruptly-killed server sends no FIN so the browser holds the socket open until a TCP timeout. Add a WS keepalive (server ping, or client staleness timeout on `live.lastEventAt`) so it flips within seconds. _Reported by user._
+- [ ] **1.0 · S** — **Density toggle is a no-op**: `--row-padding-*` / `--row-height` are consumed only by `DataTable`, but the fleet + command tables are custom ARIA grids. Wire the density tokens into those tables so compact↔regular actually changes row rhythm. _Reported by user._
 - [ ] **1.5 · S** — Device-detail: surface cert fingerprint + `cert_expires_at` + rotation status (now that mTLS is enforced)
 - [ ] **1.5 · M** — `/map`: geographic view (lat/lng already exist in `helm.devices`)
 
@@ -74,19 +78,25 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [ ] **1.0 · S** — Server-cert SAN config + regeneration via `helmctl` — `bootstrap` currently hardcodes `localhost` / `127.0.0.1`, so real deploys must re-issue the leaf with their host (see the deploy-runbook caveat). Also decide the renewal story for the ~825-day server leaf.
 - [ ] **1.0 · M** — `helm.user_tenants` join table + JWT re-issue for tenant switching
 - [x] **1.0 · M** — gRPC `RotateCert` RPC + handler — re-signs a CSR for an mTLS-authenticated device, rebinds the cert fingerprint atomically, audits `cert_rotated` (migration 0015 adds the action). Handler test + e2e mTLS rebind test (rotated cert identifies the device; the pre-rotation one stops).
-- [ ] **1.0 · L** — `update_agent` backend: binary store + signed URLs + signature manifest
-- [ ] **1.0 · M** — `/metrics` Prometheus export (`helm_devices_online`, `helm_metrics_ingested_total`, latency buckets)
+- [ ] **1.0 · L** — `update_agent` backend (ADR-0005, sliced):
+      - [x] **slice 1** — binary store: migration 0016 `helm.agent_binaries`, `helm_core::canonical_manifest_bytes`, `storage::agent_binaries`, `helmctl agent-release push/list` (signs the manifest with the command-signing key, stores bytes content-addressed on disk).
+      - [x] **slice 2** — `FetchAgentBinary` server-streaming RPC + handler: authenticated devices download a published binary over the mTLS channel in 64 KiB chunks; the server re-verifies size + sha256 against the row before serving (catches on-disk corruption). Config `agent_binaries_dir`. Integration test reassembles a multi-chunk binary byte-for-byte + asserts NotFound.
+      - [x] **slice 3** — agent apply + health-confirmed rollback (see the Agent section).
+      - [x] **slice 4a** — dispatch: `update_agent` command issue (single + bulk) fills the payload from the matching `agent_binaries` row server-side, so the device gets the authentic sha256/size/signature (never client-supplied); the command signature then covers it. `GET /agent-releases` lists published builds for the dashboard picker. Payload-contract pinned by a unit test.
+      - [x] **slice 4b** — dashboard: device-detail "Update agent" panel — version picker populated from `GET /agent-releases`, dispatches `update_agent {version, arch}` through the existing confirm flow (gated as destructive since the agent restarts). (Bulk fleet rollout is a nice-to-have follow-up.)
+- [x] **1.0 · M** — `/metrics` Prometheus export — unauthenticated text-exposition endpoint (`crate::metrics`): `helm_build_info`, `helm_devices_online` / `helm_devices_total` / `helm_alerts_firing` (DB-derived gauges, queried at scrape time so they can't drift), and `helm_metrics_ingested_total` (process counter incremented on each persisted batch). Hand-rendered (no framework/global recorder); pure renderer is unit-tested, `gather()` has a DB integration test.
+- [x] **1.0 · S** — `/metrics` latency histograms — `helm_http_request_duration_seconds` (axum middleware) and `helm_ingest_batch_duration_seconds` (metric batch inserts), default Prometheus buckets. Hand-rolled lock-free `Histogram` (per-bucket atomics + ns sum), unit-tested for cumulative buckets/sum/count. Verified live against `GET /metrics`.
 - [ ] **1.0 · M** — OpenTelemetry tracing in HTTP + gRPC handlers
 - [ ] **1.0 · S** — `/ca/crl.pem` endpoint for defense-in-depth
-- [ ] **1.0 · S** — Per-device rate limiting (`tower-governor`) on gRPC ingestion
-- [ ] **1.0 · S** — Graceful shutdown on SIGTERM (drain streams)
+- [x] **1.0 · S** — Per-device rate limiting on gRPC ingestion — a token-bucket limiter (`ingestion::ratelimit`) keyed by device id (Stream/RotateCert) or claimed hostname (Enroll), rejecting with `RESOURCE_EXHAUSTED`. Hand-rolled rather than `tower-governor` because the key is the *resolved device*, not the peer IP, and identity is only known inside the handler. Config: `grpc_rate_limit_burst` / `grpc_rate_limit_per_sec` (burst 0 disables). Unit-tested (deterministic clock) + gRPC-level integration test.
+- [x] **1.0 · S** — Graceful shutdown on SIGTERM/SIGINT (drain streams) — a `CancellationToken` in `AppState`; HTTP (`with_graceful_shutdown`), gRPC (`serve_with_shutdown`), the alert engine, live device streams, and WS sockets all observe it. Active streams flush their pending metric batch and close cleanly; `main` joins all tasks within `shutdown_grace_seconds` (default 25). Integration test drives an active stream across shutdown.
 - [ ] **1.0 · M** — Multi-tenant: `SET LOCAL helm.current_tenant_id` GUC per request (RLS is already there)
 
 ## Agent (`helm-agent`)
 
 - [x] **EA · M** — Enrollment e2e test — server-side path (token claim → CSR sign → device persist → token binding → replay/expiry rejection) in `helm-server/tests/integration.rs`, real Postgres + CA. Only remaining: validate against a real agent on a Pi.
 - [x] **1.0 · M** — `RotateCert` background task — reads the cert's real `notAfter` (x509-parser) and rotates ~7 days before expiry; fresh keypair, atomic cert/key swap, picked up on next reconnect. Skipped in insecure mode.
-- [ ] **1.0 · L** — `update_agent` flow: A/B partition + rollback (write the ADR first)
+- [x] **1.0 · L** — `update_agent` flow: download (`FetchAgentBinary`) → verify size+sha256+manifest signature → atomic in-place swap (backup to `.prev`) → restart, with a **health-confirmed rollback** — a detached guard (the old binary, `helm-agent rollback-guard`) restores `.prev` if the new binary doesn't confirm a healthy connection within the deadline. Arch self-check via build.rs (`HELM_AGENT_TARGET`), idempotent on version. Pure parts unit-tested; swap/guard are Linux-only. _Remaining: validate the live swap+rollback on a real Pi._
 - [x] **1.0 · M** — real `run_script`: the command carries a SHA-256; the agent runs the matching file in `scripts_dir` (default `/etc/fleet/scripts`) under an allow-listed interpreter, args as argv (no shell). Code is never shipped over the wire. Pure `plan_run_script` unit-tested (hash/interpreter validation, hash→file resolution, no-match rejection).
 - [ ] **1.0 · S** — Real network counters (`crates/helm-agent/src/collector/network.rs` is currently a stub)
 - [ ] **1.0 · S** — Periodic heartbeat echoing `cert_expires_at` (sanity)
@@ -96,7 +106,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 
 ## Database — new migrations
 
-- [ ] **1.0 · S** — `helm.agent_binaries`: fingerprints + signing metadata for `update_agent`
+- [x] **1.0 · S** — `helm.agent_binaries` (migration 0016): version/arch/sha256/size + Ed25519 manifest signature; bytes stored on disk content-addressed by hash.
 - [ ] **1.5 · M** — `helm.device_groups` + join table (device groups)
 - [ ] **1.5 · M** — `helm.webhooks` for a plugin system
 - [ ] **1.5 · S** — Index review after there's real traffic
@@ -104,7 +114,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 ## Protocol (`.proto`)
 
 - [x] **1.0 · S** — new `RotateCert` RPC in `agent.proto`
-- [ ] **1.0 · S** — `update_agent` payload: `target_version`, `binary_url`, `signature`
+- [x] **1.0 · S** — `update_agent` payload — rides the opaque `payload_json` (no `.proto` change): `{ version, arch, sha256, size, signature }` (hex Ed25519 over the canonical manifest). Plus the additive `FetchAgentBinary` RPC for the download.
 - [x] **1.0 · S** — `script_hash` in the `run_script` payload — rides the opaque `payload_json` (JSON: `script_hash` + optional `interpreter`/`args`), so no `.proto` change was needed.
 - [ ] **1.0 · S** — `Heartbeat` enriched with `cert_expires_at`
 
@@ -125,7 +135,7 @@ All shipped 2026-05-22 — available in `/dev/gallery` to preview.
 - [x] **EA · S** — `docs/runbooks/first-pi-test.md`: hold-your-hand onboarding (laptop server + one Pi over Tailscale, insecure mode); covers the `server_url`-not-localhost, Windows Firewall, and absolute-buffer-path gotchas
 - [ ] **1.0 · S** — `docs/runbooks/backup.md`: pgBackRest + monthly drill (`db-restore.md` exists as a starting point)
 - [ ] **1.0 · S** — `docs/runbooks/incident.md`: on-call template
-- [ ] **1.0 · S** — ADR-0005: `update_agent` design
+- [x] **1.0 · S** — ADR-0005: `update_agent` design — server-hosted delivery, Ed25519-signed manifest (reusing the command-signing key as the single trust root), health-confirmed auto-rollback via a detached guard. Implementation sliced into store → download RPC → agent apply → dashboard.
 - [ ] **1.0 · S** — ADR-0006: final multi-tenant decision (do we keep RLS?)
 - [ ] **1.0 · S** — ADR-0007: observability stack
 - [ ] **1.0 · S** — `docs/performance.md`: load-test numbers
@@ -146,12 +156,15 @@ EA is functionally close — what's left there is hardware-bound (validate the
 executor on a real Pi) and a GitHub setting (branch protection). The
 substantive backlog, in the order it pays off:
 
-1. **Observability** — Prometheus `/metrics` + OpenTelemetry tracing, before
-   there's real traffic to debug blind.
-2. **Hardening** — graceful SIGTERM shutdown + per-device rate limiting.
-3. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
+1. **OpenTelemetry tracing** in the HTTP + gRPC handlers — the last
+   observability piece (Prometheus `/metrics` counters, gauges, and latency
+   histograms are all done).
+2. **`helm.user_tenants`** + JWT re-issue — unblocks the tenant switcher UI.
 
-(Done this cycle: mTLS transport, then **`RotateCert`** — proto + server
+(Done this cycle: the full **Prometheus `/metrics`** export — counters + DB
+gauges + latency histograms — and before it **prod hardening** (graceful
+SIGTERM/SIGINT shutdown that drains streams + per-device gRPC ingestion rate
+limiting). Earlier: mTLS transport, then **`RotateCert`** — proto + server
 handler + agent auto-rotation — which mTLS made load-bearing, since an
 un-rotated cert now means a locked-out device.)
 
@@ -171,7 +184,7 @@ Kept for reference. Weeks 1–4 shipped; week 5 onward is the live work.
 
 ## Open decisions (block work)
 
-1. **`update_agent` delivery:** GitHub Releases vs S3 vs self-served. _Recommendation: GitHub Releases until someone needs air-gapped._
+1. ~~**`update_agent` delivery:** GitHub Releases vs S3 vs self-served.~~ **Decided (ADR-0005): server-hosted** — the fleet's server isn't internet-facing, so binaries are stored on the server and streamed over the mTLS channel.
 2. **Multi-tenant separation:** shared DB with RLS vs DB-per-tenant. _Recommendation: shared + RLS until 1.5._
 3. **Hosted vs self-hosted only:** _Recommendation: self-hosted only until 1.0._
 4. **Agent telemetry / phone-home:** _Recommendation: opt-in, off by default._

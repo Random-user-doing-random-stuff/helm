@@ -5,6 +5,7 @@
 
 pub mod allowlist;
 pub mod executor;
+pub mod update;
 pub mod verify;
 
 use serde::{Deserialize, Serialize};

@@ -61,17 +61,46 @@ pub async fn upsert_by_hostname(
     .await
 }
 
-pub async fn touch_seen(pool: &PgPool, device_id: Uuid) -> sqlx::Result<()> {
-    sqlx::query(
-        r#"UPDATE helm.devices
+/// Record that a device was just seen (a metric or heartbeat arrived). Bumps
+/// `last_seen_at` and, if the device had been marked `offline`, brings it back
+/// `online`. Returns `true` only on that offline→online transition so the
+/// caller can publish a `StatusChanged` to the dashboard.
+pub async fn touch_seen(pool: &PgPool, device_id: Uuid) -> sqlx::Result<bool> {
+    let revived: Option<bool> = sqlx::query_scalar(
+        r#"WITH prev AS (SELECT status FROM helm.devices WHERE id = $1)
+           UPDATE helm.devices d
               SET last_seen_at = now(),
-                  status = CASE WHEN status = 'offline' THEN 'online'::helm.device_status ELSE status END
-            WHERE id = $1"#,
+                  status = CASE WHEN d.status = 'offline'
+                                THEN 'online'::helm.device_status ELSE d.status END
+            WHERE d.id = $1
+           RETURNING (SELECT status FROM prev) = 'offline'"#,
     )
     .bind(device_id)
-    .execute(pool)
+    .fetch_optional(pool)
+    .await?;
+    Ok(revived.unwrap_or(false))
+}
+
+/// Mark every live device whose last signal is older than `threshold_secs` as
+/// `offline`, returning `(device_id, tenant_id)` for each that just
+/// transitioned so the caller can publish `StatusChanged`. Skips decommissioned
+/// devices. Counterpart to `touch_seen`: together they keep `status` honest
+/// about whether an agent is actually streaming.
+pub async fn mark_stale_offline(
+    pool: &PgPool,
+    threshold_secs: f64,
+) -> sqlx::Result<Vec<(Uuid, Uuid)>> {
+    sqlx::query_as(
+        r#"UPDATE helm.devices
+              SET status = 'offline'
+            WHERE status IN ('online', 'degraded', 'critical')
+              AND decommissioned_at IS NULL
+              AND last_seen_at < now() - make_interval(secs => $1)
+           RETURNING id, tenant_id"#,
+    )
+    .bind(threshold_secs)
+    .fetch_all(pool)
     .await
-    .map(|_| ())
 }
 
 pub async fn insert_enrolled(
