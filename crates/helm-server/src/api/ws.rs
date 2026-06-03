@@ -49,6 +49,12 @@ async fn handle_socket(socket: WebSocket, state: AppState, tenant_id: uuid::Uuid
     let send_task = tokio::spawn({
         let shutdown = shutdown.clone();
         async move {
+            // Application-level keepalive: the browser can't see WS ping/pong
+            // frames, so an abruptly-killed server (no close frame) would leave
+            // the socket looking "open" until a TCP timeout. Sending a periodic
+            // `ping` lets the client flip to disconnected via a staleness timer.
+            let mut keepalive = tokio::time::interval(std::time::Duration::from_secs(10));
+            keepalive.tick().await; // consume the immediate first tick
             loop {
                 let evt = tokio::select! {
                     // On server shutdown, send a close frame so the dashboard
@@ -56,6 +62,16 @@ async fn handle_socket(socket: WebSocket, state: AppState, tenant_id: uuid::Uuid
                     _ = shutdown.cancelled() => {
                         let _ = sender.send(Message::Close(None)).await;
                         break;
+                    }
+                    _ = keepalive.tick() => {
+                        if sender
+                            .send(Message::Text(Utf8Bytes::from("{\"type\":\"ping\"}")))
+                            .await
+                            .is_err()
+                        {
+                            break;
+                        }
+                        continue;
                     }
                     r = rx.recv() => match r {
                         Ok(e) => e,
