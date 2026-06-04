@@ -53,7 +53,22 @@ async fn restart_service(payload: &serde_json::Value) -> CommandResult {
         return CommandResult::fail(2, format!("invalid service name: {name}"));
     }
     if cfg!(target_os = "linux") {
-        run_shell(&format!("systemctl restart {name}")).await
+        // Direct spawn — no shell, so the validated name is never interpreted.
+        match Command::new("systemctl")
+            .args(["restart", name])
+            .output()
+            .await
+        {
+            Ok(o) => {
+                let exit = o.status.code().unwrap_or(-1);
+                if exit == 0 {
+                    CommandResult::ok()
+                } else {
+                    CommandResult::fail(exit, String::from_utf8_lossy(&o.stderr).into_owned())
+                }
+            }
+            Err(e) => CommandResult::fail(-1, format!("spawn failed: {e}")),
+        }
     } else {
         CommandResult::ok().with_stdout(format!("simulated restart of {name}"))
     }
@@ -237,8 +252,7 @@ fn find_script_by_hash(dir: &Path, want_hex: &str) -> std::io::Result<Option<Pat
             continue;
         };
         let digest: [u8; 32] = Sha256::digest(&bytes).into();
-        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-        if hex == want_hex {
+        if hex::encode(digest) == want_hex {
             return Ok(Some(path));
         }
     }
@@ -256,8 +270,7 @@ mod tests {
     }
 
     fn sha256_hex(bytes: &[u8]) -> String {
-        let d: [u8; 32] = Sha256::digest(bytes).into();
-        d.iter().map(|b| format!("{b:02x}")).collect()
+        hex::encode(Sha256::digest(bytes))
     }
 
     #[test]

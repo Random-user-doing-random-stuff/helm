@@ -97,7 +97,7 @@ fn validate(input: &ScriptInput) -> ApiResult<()> {
 
 fn require_admin(ctx: &AuthCtx) -> ApiResult<()> {
     let role = Role::parse(&ctx.role).ok_or(ApiError::Forbidden)?;
-    if !role.can_manage_users() {
+    if !role.can_manage_config() {
         return Err(ApiError::Forbidden);
     }
     Ok(())

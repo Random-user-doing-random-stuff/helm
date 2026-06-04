@@ -76,6 +76,5 @@ async fn identify_insecure(state: &AppState, md: &MetadataMap) -> Result<Identit
 
 fn fingerprint_der(der: &[u8]) -> String {
     use sha2::{Digest, Sha256};
-    let h: [u8; 32] = Sha256::digest(der).into();
-    h.iter().map(|b| format!("{b:02x}")).collect()
+    hex::encode(Sha256::digest(der))
 }

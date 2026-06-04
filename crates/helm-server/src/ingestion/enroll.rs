@@ -75,7 +75,7 @@ pub async fn handle(state: &AppState, req: EnrollRequest) -> anyhow::Result<Enro
 pub(crate) fn cert_fingerprint(pem: &str) -> anyhow::Result<String> {
     let der = pem_to_der(pem)?;
     let digest: [u8; 32] = Sha256::digest(&der).into();
-    Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
+    Ok(hex::encode(digest))
 }
 
 fn pem_to_der(pem: &str) -> anyhow::Result<Vec<u8>> {

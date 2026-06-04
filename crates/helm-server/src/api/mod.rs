@@ -52,6 +52,7 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
         ))
         .layer(TraceLayer::new_for_http())
         .layer(CompressionLayer::new())
+        // TODO: replace with an origin allowlist before production deployment.
         .layer(CorsLayer::permissive())
         .with_state(state.clone());
 

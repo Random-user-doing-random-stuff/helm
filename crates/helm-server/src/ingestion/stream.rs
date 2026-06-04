@@ -45,7 +45,17 @@ pub async fn handle(
                     Ok(rows) => {
                         for r in rows {
                             let kind_enum = command_kind_to_proto(&r.kind);
-                            let payload_json = serde_json::to_vec(&r.payload).unwrap_or_default();
+                            let payload_json = match serde_json::to_vec(&r.payload) {
+                                Ok(b) => b,
+                                Err(e) => {
+                                    tracing::error!(
+                                        command_id = %r.command_id,
+                                        error = %e,
+                                        "failed to serialize command payload; skipping"
+                                    );
+                                    continue;
+                                }
+                            };
                             let cmd = Command {
                                 id: r.command_id.to_string(),
                                 kind: kind_enum as i32,
@@ -255,8 +265,12 @@ async fn flush_inserts(
 
 fn ts_from_proto(t: Option<&prost_types::Timestamp>) -> chrono::DateTime<chrono::Utc> {
     match t {
-        Some(p) => chrono::DateTime::<chrono::Utc>::from_timestamp(p.seconds, p.nanos as u32)
-            .unwrap_or_else(chrono::Utc::now),
+        Some(p) => {
+            // Proto Timestamp nanos are defined as [0, 999_999_999] but a
+            // malformed agent could send a negative value; clamp before cast.
+            let nanos = p.nanos.max(0) as u32;
+            chrono::DateTime::from_timestamp(p.seconds, nanos).unwrap_or_else(chrono::Utc::now)
+        }
         None => chrono::Utc::now(),
     }
 }
