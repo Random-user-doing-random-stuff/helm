@@ -53,9 +53,11 @@ async fn restart_service(payload: &serde_json::Value) -> CommandResult {
         return CommandResult::fail(2, format!("invalid service name: {name}"));
     }
     if cfg!(target_os = "linux") {
-        // Direct spawn — no shell, so the validated name is never interpreted.
+        // `--` ends option parsing so a name like `--user`/`--help` (which
+        // passes the validator) is treated as a unit name, not a systemctl flag.
+        // (Shell-free spawning alone doesn't stop argv-level flag parsing.)
         match Command::new("systemctl")
-            .args(["restart", name])
+            .args(["restart", "--", name])
             .output()
             .await
         {
