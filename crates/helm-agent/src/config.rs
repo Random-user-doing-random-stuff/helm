@@ -88,9 +88,10 @@ pub fn load(path: Option<&std::path::Path>) -> anyhow::Result<Config> {
     builder = builder.add_source(::config::Environment::with_prefix("HELM_AGENT").separator("__"));
 
     let cfg = builder.build()?;
-    let mut c: Config = cfg
-        .try_deserialize()
-        .unwrap_or_else(|_| Config::dev_defaults());
+    let mut c: Config = cfg.try_deserialize().unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "agent config parse failed; using dev defaults");
+        Config::dev_defaults()
+    });
 
     if c.hostname.is_none() {
         c.hostname = Some(detect_hostname());

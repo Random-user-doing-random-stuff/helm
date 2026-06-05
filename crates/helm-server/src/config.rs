@@ -132,8 +132,13 @@ impl Config {
         };
 
         if c.database_url.is_empty() {
-            c.database_url = std::env::var("DATABASE_URL")
-                .unwrap_or_else(|_| "postgres://helm_app:devpass@localhost:5433/helm".into());
+            c.database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
+                tracing::warn!(
+                    "DATABASE_URL not set and HELM_SERVER__DATABASE_URL is empty — \
+                     using dev default (localhost:5433). Set DATABASE_URL in production."
+                );
+                "postgres://helm_app:devpass@localhost:5433/helm".into()
+            });
         }
 
         if c.jwt_secret.is_empty() {

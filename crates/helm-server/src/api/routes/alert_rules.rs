@@ -108,9 +108,7 @@ fn validate(input: &AlertRuleInput) -> ApiResult<()> {
 
 fn require_admin(ctx: &AuthCtx) -> ApiResult<()> {
     let role = Role::parse(&ctx.role).ok_or(ApiError::Forbidden)?;
-    if !role.can_manage_users() {
-        // can_manage_users currently means Admin or Owner — same gate we
-        // want for rule mutation.
+    if !role.can_manage_config() {
         return Err(ApiError::Forbidden);
     }
     Ok(())

@@ -43,19 +43,47 @@ class LiveStore {
   private ws: WebSocket | null = null;
   private retry = 1000;
   private closed = false;
+  private healthTimer: ReturnType<typeof setInterval> | null = null;
+
+  /** Treat the connection as dead if nothing arrives for this long. The server
+   *  sends a keepalive `ping` every 10s, so ~2.5 missed pings → disconnected.
+   *  Without this, a silently-dropped socket (killed server, no close frame)
+   *  would show "connected" until a TCP timeout. */
+  private static readonly STALE_MS = 25_000;
 
   start() {
     if (typeof window === 'undefined') return;
     if (this.ws) return;
     this.closed = false;
     this.connect();
+    // Staleness watchdog: force a reconnect when keepalives stop arriving.
+    this.healthTimer ??= setInterval(() => this.checkStale(), 5_000);
   }
 
   stop() {
     this.closed = true;
+    if (this.healthTimer) {
+      clearInterval(this.healthTimer);
+      this.healthTimer = null;
+    }
     this.ws?.close();
     this.ws = null;
     this.connected = false;
+  }
+
+  /** If we're "connected" but haven't heard anything (event or keepalive) in
+   *  STALE_MS, the socket is silently dead — flip to disconnected and close it
+   *  so `onclose` triggers the backoff reconnect. */
+  private checkStale() {
+    if (this.closed || !this.connected || !this.ws) return;
+    if (Date.now() - this.lastEventAt > LiveStore.STALE_MS) {
+      this.connected = false;
+      try {
+        this.ws.close();
+      } catch {
+        // close() can throw if already closing; onclose handles reconnect.
+      }
+    }
   }
 
   private connect() {
@@ -77,6 +105,8 @@ class LiveStore {
     ws.onopen = () => {
       this.connected = true;
       this.retry = 1000;
+      // Don't let the staleness watchdog fire before the first keepalive.
+      this.lastEventAt = Date.now();
     };
 
     ws.onmessage = (e) => {

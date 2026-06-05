@@ -296,6 +296,9 @@ fn spawn_guard(exe: &Path, marker: &Path) -> std::io::Result<()> {
     let mut cmd = std::process::Command::new(exe);
     cmd.arg("rollback-guard").arg("--marker").arg(marker);
     // setsid → new session so it survives the parent (this agent) exiting.
+    // SAFETY: `setsid()` is async-signal-safe and may be called between fork
+    // and exec. The hook runs in the child process after fork, so there is no
+    // shared-state risk. No allocations are performed here.
     unsafe {
         cmd.pre_exec(|| {
             // Detach from the controlling terminal / parent session.
@@ -323,6 +326,8 @@ fn libc_setsid() -> i64 {
     extern "C" {
         fn setsid() -> i32;
     }
+    // SAFETY: `setsid()` is an async-signal-safe POSIX function with no
+    // preconditions beyond running in a process with standard libc.
     unsafe { setsid() as i64 }
 }
 

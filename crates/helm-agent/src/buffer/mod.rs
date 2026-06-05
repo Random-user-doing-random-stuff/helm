@@ -36,7 +36,7 @@ impl Buffer {
     }
 
     pub fn append(&self, sample: &Sample) -> anyhow::Result<i64> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().expect("buffer mutex poisoned");
         conn.execute(
             r#"INSERT INTO pending_metrics
                 (ts, cpu_pct, mem_pct, disk_pct, temp_cpu_c, payload_json)
@@ -63,7 +63,7 @@ impl Buffer {
     /// Fetch up to `limit` unsent rows ordered by `seq`. Does NOT delete;
     /// rows are removed on `ack` after the server confirms persistence.
     pub fn drain(&self, limit: i64) -> anyhow::Result<Vec<Pending>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().expect("buffer mutex poisoned");
         let mut stmt = conn.prepare(
             r#"SELECT seq, ts, cpu_pct, mem_pct, disk_pct, temp_cpu_c
                  FROM pending_metrics
@@ -86,7 +86,7 @@ impl Buffer {
     }
 
     pub fn ack(&self, up_to_seq: i64) -> anyhow::Result<usize> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().expect("buffer mutex poisoned");
         let n = conn.execute(
             "DELETE FROM pending_metrics WHERE seq <= ?1",
             params![up_to_seq],
@@ -96,7 +96,7 @@ impl Buffer {
 
     #[allow(dead_code)] // exposed for diagnostics and future cap enforcement
     pub fn pending_count(&self) -> anyhow::Result<i64> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().expect("buffer mutex poisoned");
         Ok(conn.query_row("SELECT COUNT(*) FROM pending_metrics", [], |r| r.get(0))?)
     }
 }

@@ -30,7 +30,7 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/bulk", post(bulk))
 }
 
-const ALLOWED_KINDS: &[&str] = &[
+pub const ALLOWED_KINDS: &[&str] = &[
     "reboot",
     "shutdown",
     "restart_service",
@@ -201,7 +201,8 @@ pub async fn bulk(
     // For update_agent, the server fills the payload from its binary store; the
     // resolved payload is identical for every device in the batch (same build).
     let payload = resolve_payload(&state, &req.kind, &req.payload).await?;
-    let payload_bytes = serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec());
+    let payload_bytes = serde_json::to_vec(&payload)
+        .map_err(|e| ApiError::Internal(anyhow::anyhow!("payload serialize: {e}")))?;
 
     let mut results: Vec<BulkResult> = Vec::with_capacity(device_ids.len());
     let mut queued = 0usize;
