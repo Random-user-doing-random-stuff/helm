@@ -44,7 +44,7 @@ See [`docs/handoff.md`](handoff.md). Short version:
 - [x] **EA · S** — Bulk command dispatch: multi-select fleet + floating action bar
 - [x] **EA · S** — Device liveness honesty: live status overlay + live last-seen on device-detail (pairs with the server offline sweep). Fleet mission-strip already overlays `live.statuses`.
 - [x] **1.0 · S** — **Prompt disconnect detection**: the server now sends a WS keepalive `ping` every 10s, and the client runs a staleness watchdog — if no event/ping arrives for 25s (~2.5 missed pings) it flips `CONN` to DOWN and force-reconnects. A silently-killed server is now detected in seconds instead of waiting on a TCP timeout. _Reported by user._
-- [ ] **1.0 · S** — **Density toggle is a no-op**: `--row-padding-*` / `--row-height` are consumed only by `DataTable`, but the fleet + command tables are custom ARIA grids. Wire the density tokens into those tables so compact↔regular actually changes row rhythm. _Reported by user._
+- [x] **1.0 · S** — **Density toggle was a no-op**: `--row-padding-*` were consumed only by `DataTable`, but the fleet + command tables are custom ARIA grids that hardcoded `var(--s-4)` vertical padding. Wired their vertical row padding to `--row-padding-y` so compact↔regular now changes row rhythm (horizontal gutter kept at `--s-6` to preserve the regular look). _Reported by user._
 - [ ] **1.5 · S** — Device-detail: surface cert fingerprint + `cert_expires_at` + rotation status (now that mTLS is enforced)
 - [ ] **1.5 · M** — `/map`: geographic view (lat/lng already exist in `helm.devices`)
 
