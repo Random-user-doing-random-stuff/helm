@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
   import { helm, type Device, type CommandKind } from '$lib/api/client';
   import { live } from '$lib/stores/live.svelte';
@@ -61,6 +61,51 @@
   // effect handled it.
   onMount(() => {
     if (fleet.devices.length === 0 && !fleet.loading) fleet.refresh();
+    // Restore an in-flight incident mute (set via "Mute 1h" below). The
+    // strip stays hidden until the stored deadline passes, surviving a
+    // reload within the hour.
+    const raw = localStorage.getItem(INCIDENT_MUTE_KEY);
+    const until = raw ? Number(raw) : 0;
+    if (until > Date.now()) scheduleUnmute(until);
+    else localStorage.removeItem(INCIDENT_MUTE_KEY);
+  });
+
+  // ─────────────────────────────────────────────────────────────────
+  // Incident strip actions. "Inspect" filters the table down to the
+  // unreachable nodes (no fake drill-down — it reuses the crit filter the
+  // page already supports). "Mute 1h" suppresses the strip locally for an
+  // hour; it's an honest client-side acknowledgement, not a server mute.
+  // ─────────────────────────────────────────────────────────────────
+  const INCIDENT_MUTE_KEY = 'helm:incident-muted-until';
+  let incidentMuted = $state(false);
+  let muteTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function scheduleUnmute(until: number) {
+    incidentMuted = true;
+    if (muteTimer) clearTimeout(muteTimer);
+    muteTimer = setTimeout(
+      () => {
+        incidentMuted = false;
+        localStorage.removeItem(INCIDENT_MUTE_KEY);
+      },
+      Math.max(0, until - Date.now()),
+    );
+  }
+
+  function inspectCrit() {
+    query = '';
+    statusFilter = 'crit';
+  }
+
+  function muteIncident() {
+    const until = Date.now() + 60 * 60 * 1000;
+    localStorage.setItem(INCIDENT_MUTE_KEY, String(until));
+    scheduleUnmute(until);
+    toast.success('Alerts muted', 'Incident strip hidden for 1 hour.');
+  }
+
+  onDestroy(() => {
+    if (muteTimer) clearTimeout(muteTimer);
   });
 
   // ─────────────────────────────────────────────────────────────────
@@ -281,8 +326,8 @@
 </div>
 
 <!-- ── Incident strip (only if there are crits) ───────────────────── -->
-{#if counts.crit > 0}
-  <div class="incident">
+{#if counts.crit > 0 && !incidentMuted}
+  <div class="incident" role="alert" aria-live="assertive">
     <div class="incident-tag">
       <Icon icon={AlertTriangle} size="sm" /> ALERT
     </div>
@@ -294,10 +339,10 @@
       <div class="incident-sub num">heartbeat lost</div>
     </div>
     <span class="grow"></span>
-    <Button variant="stamp" size="sm">
+    <Button variant="stamp" size="sm" onclick={inspectCrit}>
       Inspect&nbsp;<Icon icon={ArrowRight} size="xs" />
     </Button>
-    <Button variant="ghost" size="sm">Mute 1h</Button>
+    <Button variant="ghost" size="sm" onclick={muteIncident}>Mute 1h</Button>
   </div>
 {/if}
 
@@ -307,12 +352,14 @@
 <div class="toolbar">
   <!-- Filter pills (ALL / OK / DEG / CRIT / UNK). Hairline group, mono
        labels with the count baked in. -->
-  <div class="pills">
+  <div class="pills" role="group" aria-label="Filter nodes by status">
     {#each [{ v: 'all', l: 'ALL', c: devices.length, dot: null }, { v: 'ok', l: 'OK', c: counts.ok, dot: 'var(--ok)' }, { v: 'warn', l: 'DEG', c: counts.warn, dot: 'var(--warn)' }, { v: 'crit', l: 'CRIT', c: counts.crit, dot: 'var(--crit)' }, { v: 'unk', l: 'UNK', c: counts.unk, dot: 'var(--neu)' }] as p (p.v)}
       <button
         type="button"
         class="pill"
         data-active={statusFilter === p.v}
+        aria-pressed={statusFilter === p.v}
+        aria-label={`${p.l} (${p.c})`}
         onclick={() => (statusFilter = p.v as StatusFilter)}
       >
         {#if p.dot}<span class="pill-dot" style:background={p.dot}></span>{/if}
@@ -415,6 +462,7 @@
       {@const st = carto(d)}
       {@const cpu = live.metrics[d.id]?.cpu ?? null}
       {@const mem = live.metrics[d.id]?.mem ?? null}
+      {@const ct = cpuTone(cpu)}
       {@const isSelected = !!selected[d.id]}
       {@const isLast = i === filtered.length - 1}
       <div
@@ -427,7 +475,10 @@
         tabindex="0"
         onclick={() => goto(`/devices/${d.id}`)}
         onkeydown={(e) => {
-          if (e.key === 'Enter') goto(`/devices/${d.id}`);
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            goto(`/devices/${d.id}`);
+          }
         }}
       >
         <div class="td-check" role="gridcell" aria-colindex={1}>
@@ -452,7 +503,15 @@
           <span class="host-name mono">{d.hostname}</span>
           <span class="host-id num">{d.id.slice(0, 8)}</span>
         </div>
-        <span class="num cell-r" role="gridcell" aria-colindex={4} data-tone={cpuTone(cpu)}>
+        <span
+          class="num cell-r"
+          role="gridcell"
+          aria-colindex={4}
+          data-tone={ct}
+          aria-label={cpu == null
+            ? 'CPU no data'
+            : `CPU ${Math.round(cpu)}%${ct === 'crit' ? ' critical' : ct === 'warn' ? ' high' : ''}`}
+        >
           {cpu == null ? '—' : `${Math.round(cpu)}%`}
         </span>
         <div class="cell-bar" role="gridcell" aria-colindex={5}>
@@ -796,6 +855,7 @@
   }
   .cell-r[data-tone='crit'] {
     color: var(--crit);
+    font-weight: var(--weight-semibold);
   }
   .cell-bar {
     min-width: 0;
@@ -912,7 +972,10 @@
     border: 1px solid var(--line-3);
     box-shadow: var(--shadow-pop);
     z-index: var(--z-overlay);
-    min-width: 540px;
+    /* Don't exceed the viewport on narrow screens — below ~540px the fixed
+       width used to spill past both edges of the centred bar. */
+    min-width: min(540px, calc(100vw - 2 * var(--s-5)));
+    max-width: calc(100vw - 2 * var(--s-5));
   }
   .dispatch-count {
     font-size: 12px;
