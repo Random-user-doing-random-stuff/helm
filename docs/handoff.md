@@ -9,6 +9,8 @@ below, update this file in the same PR.
 If you read **one** other doc, read [`docs/architecture/overview.md`](architecture/overview.md).
 If you read **two**, also read [`docs/testing.md`](testing.md).
 For what's left to build, see [`docs/roadmap.md`](roadmap.md) (the live punchlist).
+For the **project-management layer** (vision, 1.0 scope, go-live gate, timeline),
+see [`docs/project-plan.md`](project-plan.md).
 
 > **Last synced:** 2026-06-01, after prod hardening (graceful shutdown +
 > ingestion rate limiting) and the Prometheus `/metrics` export. If `git log`

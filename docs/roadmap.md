@@ -3,6 +3,11 @@
 > Bulleted punchlist of what's left, grouped by area, with phase tags and
 > effort estimates. This is the working list; reorganise here before
 > diverging in code.
+>
+> **Planning the work?** The project-management layer sits on top of this list:
+> [`project-plan.md`](project-plan.md) (vision + 1.0 scope) and
+> [`production-readiness.md`](production-readiness.md) (the go-live gate). This
+> file stays the source of truth for tasks; those docs link back to it.
 
 ## Milestones
 
