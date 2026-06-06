@@ -75,6 +75,24 @@ totp-rs = { version = "5", features = ["qr", "gen_secret"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 tracing-appender = "0.2"
+# OpenTelemetry tracing (opt-in OTLP export; off by default). The exporter uses
+# the HTTP/protobuf transport deliberately — NOT OTLP/gRPC — to avoid pulling a
+# second `tonic`/`rustls` provider and the dual-provider panic the project
+# already hit (see CLAUDE.md 2026-05-31). The transitively-pulled reqwest
+# resolves with NO TLS backend (only the `blocking` feature), so the OTLP
+# endpoint must be plain `http://` (a Collector reached over a trusted/local
+# network — the standard sidecar deployment). This is intentional: enabling a
+# reqwest TLS backend would drag in either native-tls (a system dep the project
+# avoids) or a second rustls crypto provider (aws-lc-rs). Verified single tonic
+# /rustls/reqwest via `cargo tree -d`.
+opentelemetry = "0.32"
+opentelemetry_sdk = "0.32"
+opentelemetry-otlp = { version = "0.32", default-features = false, features = [
+    "trace",
+    "http-proto",
+    "reqwest-blocking-client",
+] }
+tracing-opentelemetry = "0.33"
 
 # serde / config
 serde = { version = "1", features = ["derive"] }

@@ -50,7 +50,20 @@ pub async fn serve(state: AppState) -> anyhow::Result<()> {
             state.clone(),
             crate::metrics::track_http,
         ))
-        .layer(TraceLayer::new_for_http())
+        // Route-template-named server spans + inbound `traceparent` join. The
+        // span maker is always installed; its OTel attributes are only exported
+        // when an OTLP endpoint is configured (otherwise it's a plain span).
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(mw::trace::make_http_span)
+                .on_response(
+                    |res: &axum::http::Response<_>,
+                     _latency: std::time::Duration,
+                     span: &tracing::Span| {
+                        span.record("http.response.status_code", res.status().as_u16());
+                    },
+                ),
+        )
         .layer(CompressionLayer::new())
         // TODO: replace with an origin allowlist before production deployment.
         .layer(CorsLayer::permissive())

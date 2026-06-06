@@ -275,6 +275,42 @@ If all four work, the device is fully operational.
 
 ---
 
+## Observability — distributed traces (optional)
+
+Prometheus metrics (`GET /metrics`) are always on. Distributed **tracing** is
+**off by default** and turns on with a single env var pointing the server at an
+OTLP collector. With it unset, the server behaves exactly as before — no
+exporter, no extra thread (design rationale: [ADR-0007](../adr/0007-observability-stack.md)).
+
+```bash
+# Enable: point at an OTLP/HTTP collector. Must be plain http:// — the exporter
+# ships without a TLS backend, so run the collector on the same trusted/private
+# network (a sidecar, or a tailnet address). Note the HTTP port is 4318
+# (OTLP/gRPC's 4317 is NOT what this speaks).
+HELM_SERVER__OTLP_ENDPOINT=http://collector:4318
+
+# Optional: head sampling ratio in [0.0, 1.0] (default 1.0 = every trace). An
+# upstream-sampled trace is always continued regardless of this value.
+HELM_SERVER__OTLP_SAMPLE_RATIO=0.1
+```
+
+Spin up a local collector + Jaeger UI to look at traces:
+
+```bash
+docker compose -f deploy/compose/otel-tracing.yml up -d
+# then run the server with HELM_SERVER__OTLP_ENDPOINT=http://localhost:4318
+# and open Jaeger at http://localhost:16686
+```
+
+You'll see one trace per HTTP request (named by route template, e.g.
+`GET /api/v1/devices/{id}`) and per gRPC RPC (`Enroll`, `RotateCert`, `Stream`,
+`FetchAgentBinary`), with `ingest.flush_batch` spans for metric persistence. A
+dashboard or agent that forwards a `traceparent` header joins the same trace.
+On graceful shutdown the server flushes buffered spans within
+`shutdown_grace_seconds`.
+
+---
+
 ## Troubleshooting
 
 | Symptom                                             | Likely cause                                          | Fix                                                                     |

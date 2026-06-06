@@ -234,6 +234,15 @@ async fn mark_seen(state: &AppState, identity: &Identity) {
     }
 }
 
+// The long-lived Stream RPC isn't spanned for its whole lifetime; instead each
+// metric batch-persist is its own bounded span carrying the device id and row
+// count. Detached from the RPC span (background task), so it roots its own
+// trace — that's intentional, keeping span duration tied to a unit of work.
+#[tracing::instrument(
+    name = "ingest.flush_batch",
+    skip_all,
+    fields(device.id = %identity.device_id, rows = pending.len())
+)]
 async fn flush_inserts(
     state: &AppState,
     identity: &Identity,

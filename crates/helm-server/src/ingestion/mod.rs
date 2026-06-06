@@ -10,6 +10,7 @@ mod identify;
 pub mod ratelimit;
 pub mod rotate;
 mod stream;
+mod trace;
 
 use crate::AppState;
 use tonic::transport::{Certificate, Identity, Server, ServerTlsConfig};
@@ -88,6 +89,7 @@ impl AgentSvc {
 
 use std::pin::Pin;
 use tonic::{Request, Response, Status, Streaming};
+use tracing::Instrument;
 
 use helm_proto::v1::{
     agent_service_server::AgentService, AgentBinaryChunk, AgentMessage, EnrollRequest,
@@ -100,24 +102,29 @@ impl AgentService for AgentSvc {
         &self,
         req: Request<EnrollRequest>,
     ) -> Result<Response<EnrollResponse>, Status> {
+        let span = trace::rpc_span("Enroll", req.metadata());
         let req = req.into_inner();
-        // No device identity yet (that's what enrollment establishes), so key
-        // the limiter by the claimed hostname to cap a token-guessing or
-        // retry storm from one source.
-        if !self
-            .state
-            .ratelimit
-            .check(&format!("enroll:{}", req.hostname))
-        {
-            return Err(Status::resource_exhausted("enrollment rate limit exceeded"));
+        async move {
+            // No device identity yet (that's what enrollment establishes), so
+            // key the limiter by the claimed hostname to cap a token-guessing or
+            // retry storm from one source.
+            if !self
+                .state
+                .ratelimit
+                .check(&format!("enroll:{}", req.hostname))
+            {
+                return Err(Status::resource_exhausted("enrollment rate limit exceeded"));
+            }
+            enroll::handle(&self.state, req)
+                .await
+                .map(Response::new)
+                .map_err(|e| {
+                    tracing::warn!(error = %e, "enroll failed");
+                    Status::invalid_argument(e.to_string())
+                })
         }
-        enroll::handle(&self.state, req)
-            .await
-            .map(Response::new)
-            .map_err(|e| {
-                tracing::warn!(error = %e, "enroll failed");
-                Status::invalid_argument(e.to_string())
-            })
+        .instrument(span)
+        .await
     }
 
     async fn rotate_cert(
@@ -129,21 +136,27 @@ impl AgentService for AgentSvc {
         // meaningful for a cert-identified device, so this fails closed if the
         // peer can't be resolved to a device row.
         let (metadata, extensions, req) = request.into_parts();
-        let identity = identify::identify(&self.state, &metadata, &extensions).await?;
-        if !self
-            .state
-            .ratelimit
-            .check(&format!("device:{}", identity.device_id))
-        {
-            return Err(Status::resource_exhausted("rate limit exceeded"));
+        let span = trace::rpc_span("RotateCert", &metadata);
+        async move {
+            let identity = identify::identify(&self.state, &metadata, &extensions).await?;
+            tracing::Span::current().record("device.id", identity.device_id.to_string());
+            if !self
+                .state
+                .ratelimit
+                .check(&format!("device:{}", identity.device_id))
+            {
+                return Err(Status::resource_exhausted("rate limit exceeded"));
+            }
+            rotate::handle(&self.state, identity.tenant_id, identity.device_id, req)
+                .await
+                .map(Response::new)
+                .map_err(|e| {
+                    tracing::warn!(error = %e, "rotate_cert failed");
+                    Status::invalid_argument(e.to_string())
+                })
         }
-        rotate::handle(&self.state, identity.tenant_id, identity.device_id, req)
-            .await
-            .map(Response::new)
-            .map_err(|e| {
-                tracing::warn!(error = %e, "rotate_cert failed");
-                Status::invalid_argument(e.to_string())
-            })
+        .instrument(span)
+        .await
     }
 
     type StreamStream =
@@ -154,18 +167,30 @@ impl AgentService for AgentSvc {
         request: Request<Streaming<AgentMessage>>,
     ) -> Result<Response<Self::StreamStream>, Status> {
         let (metadata, extensions, inbound) = request.into_parts();
-        let identity = identify::identify(&self.state, &metadata, &extensions).await?;
-        // Cap a device that's stuck reconnecting in a hot loop. Shares the
-        // bucket with RotateCert under the same `device:` key.
-        if !self
-            .state
-            .ratelimit
-            .check(&format!("device:{}", identity.device_id))
-        {
-            return Err(Status::resource_exhausted("rate limit exceeded"));
+        // Span only the stream *establishment* (identify + rate-limit + spawn),
+        // not the long-lived session — per-batch persist work is spanned inside
+        // `stream::handle`'s background task to keep span duration bounded.
+        let span = trace::rpc_span("Stream", &metadata);
+        async move {
+            let identity = identify::identify(&self.state, &metadata, &extensions).await?;
+            tracing::Span::current().record("device.id", identity.device_id.to_string());
+            // Cap a device that's stuck reconnecting in a hot loop. Shares the
+            // bucket with RotateCert under the same `device:` key.
+            if !self
+                .state
+                .ratelimit
+                .check(&format!("device:{}", identity.device_id))
+            {
+                return Err(Status::resource_exhausted("rate limit exceeded"));
+            }
+            let out = stream::handle(self.state.clone(), identity, inbound).await;
+            // Explicit trait-object coercion: the `-> StreamStream` hint doesn't
+            // reach the tail expression through the async block.
+            let out: Self::StreamStream = Box::pin(out);
+            Ok(Response::new(out))
         }
-        let out = stream::handle(self.state.clone(), identity, inbound).await;
-        Ok(Response::new(Box::pin(out)))
+        .instrument(span)
+        .await
     }
 
     type FetchAgentBinaryStream =
@@ -176,57 +201,68 @@ impl AgentService for AgentSvc {
         request: Request<FetchAgentBinaryRequest>,
     ) -> Result<Response<Self::FetchAgentBinaryStream>, Status> {
         let (metadata, extensions, req) = request.into_parts();
-        // Authenticated devices only (mTLS cert, or dev headers). Binaries
-        // aren't secret, but we don't serve them to unidentified callers.
-        let identity = identify::identify(&self.state, &metadata, &extensions).await?;
-        if !self
-            .state
-            .ratelimit
-            .check(&format!("device:{}", identity.device_id))
-        {
-            return Err(Status::resource_exhausted("rate limit exceeded"));
+        let span = trace::rpc_span("FetchAgentBinary", &metadata);
+        async move {
+            // Authenticated devices only (mTLS cert, or dev headers). Binaries
+            // aren't secret, but we don't serve them to unidentified callers.
+            let identity = identify::identify(&self.state, &metadata, &extensions).await?;
+            tracing::Span::current().record("device.id", identity.device_id.to_string());
+            if !self
+                .state
+                .ratelimit
+                .check(&format!("device:{}", identity.device_id))
+            {
+                return Err(Status::resource_exhausted("rate limit exceeded"));
+            }
+
+            let row = crate::storage::agent_binaries::get(&self.state.db, &req.version, &req.arch)
+                .await
+                .map_err(|e| Status::internal(format!("db: {e}")))?
+                .ok_or_else(|| {
+                    Status::not_found(format!("no agent binary {} for {}", req.version, req.arch))
+                })?;
+
+            // Read the content-addressed file and re-verify it against the row
+            // before serving — catches on-disk corruption or tampering so we never
+            // stream bytes that don't match the signed manifest's hash/size.
+            let path = self.state.cfg.agent_binaries_dir.join(&row.sha256);
+            let bytes = tokio::fs::read(&path)
+                .await
+                .map_err(|e| Status::internal(format!("read {}: {e}", path.display())))?;
+            if bytes.len() as i64 != row.size_bytes {
+                return Err(Status::internal(
+                    "stored binary size does not match metadata",
+                ));
+            }
+            use sha2::Digest as _;
+            let actual = hex::encode(sha2::Sha256::digest(&bytes));
+            if actual != row.sha256 {
+                return Err(Status::internal(
+                    "stored binary hash does not match metadata",
+                ));
+            }
+
+            tracing::info!(
+                device = %identity.device_id,
+                version = %row.version,
+                arch = %row.arch,
+                bytes = bytes.len(),
+                "serving agent binary"
+            );
+
+            const CHUNK: usize = 64 * 1024;
+            let chunks: Vec<Result<AgentBinaryChunk, Status>> = bytes
+                .chunks(CHUNK)
+                .map(|c| Ok(AgentBinaryChunk { data: c.to_vec() }))
+                .collect();
+            // Annotate the trait-object coercion explicitly: inside the async
+            // block the function's `-> FetchAgentBinaryStream` hint no longer
+            // reaches the tail expression, so `Box::pin(iter)` won't auto-coerce
+            // to `Pin<Box<dyn Stream>>` on its own.
+            let out: Self::FetchAgentBinaryStream = Box::pin(tokio_stream::iter(chunks));
+            Ok(Response::new(out))
         }
-
-        let row = crate::storage::agent_binaries::get(&self.state.db, &req.version, &req.arch)
-            .await
-            .map_err(|e| Status::internal(format!("db: {e}")))?
-            .ok_or_else(|| {
-                Status::not_found(format!("no agent binary {} for {}", req.version, req.arch))
-            })?;
-
-        // Read the content-addressed file and re-verify it against the row
-        // before serving — catches on-disk corruption or tampering so we never
-        // stream bytes that don't match the signed manifest's hash/size.
-        let path = self.state.cfg.agent_binaries_dir.join(&row.sha256);
-        let bytes = tokio::fs::read(&path)
-            .await
-            .map_err(|e| Status::internal(format!("read {}: {e}", path.display())))?;
-        if bytes.len() as i64 != row.size_bytes {
-            return Err(Status::internal(
-                "stored binary size does not match metadata",
-            ));
-        }
-        use sha2::Digest as _;
-        let actual = hex::encode(sha2::Sha256::digest(&bytes));
-        if actual != row.sha256 {
-            return Err(Status::internal(
-                "stored binary hash does not match metadata",
-            ));
-        }
-
-        tracing::info!(
-            device = %identity.device_id,
-            version = %row.version,
-            arch = %row.arch,
-            bytes = bytes.len(),
-            "serving agent binary"
-        );
-
-        const CHUNK: usize = 64 * 1024;
-        let chunks: Vec<Result<AgentBinaryChunk, Status>> = bytes
-            .chunks(CHUNK)
-            .map(|c| Ok(AgentBinaryChunk { data: c.to_vec() }))
-            .collect();
-        Ok(Response::new(Box::pin(tokio_stream::iter(chunks))))
+        .instrument(span)
+        .await
     }
 }
