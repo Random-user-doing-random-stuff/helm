@@ -871,9 +871,14 @@
     display: inline-flex;
     align-items: center;
     color: var(--fg-3);
+    transition:
+      color var(--d-fast) var(--ease-out),
+      transform var(--d-fast) var(--ease-out);
   }
-  .tr:hover .cell-chev {
+  .tr:hover .cell-chev,
+  .tr:focus-visible .cell-chev {
     color: var(--accent);
+    transform: translateX(3px);
   }
 
   .row-skel {
