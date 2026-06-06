@@ -54,6 +54,9 @@ struct UserRow {
         (status = 401, description = "Unknown user or wrong password")
     )
 )]
+// `skip_all` so the password / TOTP code in `req` are never recorded; only the
+// login identity (email, not a secret) is attached to the span.
+#[tracing::instrument(name = "auth.login", skip_all, fields(auth.email = %req.email))]
 pub async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginReq>,

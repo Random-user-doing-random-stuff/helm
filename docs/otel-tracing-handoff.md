@@ -1,6 +1,22 @@
 # Handoff: OpenTelemetry Tracing (HTTP + gRPC)
 
-**Status:** Plan approved by user, implementation NOT started. Paused for cost reasons in the prior session (it had grown to ~$83 doing unrelated PR/CI work first).
+> **✅ DONE (2026-06-05).** Phases 1–6 implemented on `feat/otel-tracing` and
+> green (`cargo fmt --check`, `cargo clippy --workspace --all-targets -D
+> warnings`, `cargo test --workspace`; `cargo tree -d` shows a single
+> tonic/rustls/reqwest). What shipped:
+> - **Deps + config:** `opentelemetry 0.32` / `opentelemetry_sdk 0.32` /
+>   `opentelemetry-otlp 0.32` (`default-features=false`, `trace,http-proto,reqwest-blocking-client`) / `tracing-opentelemetry 0.33`. Exporter is **OTLP/HTTP-protobuf**; transitive reqwest has **no TLS backend** (http:// only) → no second tonic/rustls provider. Config: `otlp_endpoint: Option<String>` + `otlp_sample_ratio: f64` (`config.rs`).
+> - **`helm_core::telemetry::init_with_otlp(service, endpoint, ratio) -> OtelGuard`** adds the OTel layer to the existing registry; `None`/blank endpoint is a verified no-op (`provider_for` + unit test `otlp_disabled_without_endpoint`). `init`/`init_json` remain for agent/cli.
+> - **HTTP** (`api/mw/trace.rs`): route-template span names + `http.*` attrs + inbound `traceparent` join; `auth.login` / `commands.bulk` / `dispatch_one` instrumented with no-secret fields.
+> - **gRPC** (`ingestion/trace.rs`): per-RPC SERVER spans + metadata `traceparent`; `Stream` spanned at establishment only, with per-batch `ingest.flush_batch` spans in `stream.rs`.
+> - **Shutdown:** `main.rs` reads `HELM_SERVER__OTLP_ENDPOINT`/`_SAMPLE_RATIO` from env (telemetry inits before `config::load`), flushes the guard after the drain join.
+> - **Docs:** ADR-0007 (`docs/adr/0007-observability-stack.md`), deploy runbook tracing section, `deploy/compose/otel-tracing.yml` (Jaeger all-in-one), roadmap updated.
+>
+> **Not done (deferred, see roadmap "Next up"):** agent-side `traceparent`
+> injection for true end-to-end traces. **Not yet committed** — changes are in
+> the working tree on `feat/otel-tracing`.
+
+**Status (original):** Plan approved by user, implementation NOT started. Paused for cost reasons in the prior session (it had grown to ~$83 doing unrelated PR/CI work first).
 **Branch:** `feat/otel-tracing` (already created and checked out; based on the post-#45 merge state + a favicon commit).
 **Roadmap item:** "Next up #1" (`docs/roadmap.md:159`) / Server `1.0 · M` (`docs/roadmap.md:89`). Closes pending **ADR-0007** (`docs/roadmap.md:140`).
 

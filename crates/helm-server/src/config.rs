@@ -63,6 +63,26 @@ pub struct Config {
     /// `FetchAgentBinary`. Must be on a backed-up volume in production.
     #[serde(default = "default_agent_binaries_dir")]
     pub agent_binaries_dir: PathBuf,
+
+    /// OpenTelemetry OTLP/HTTP endpoint for distributed-trace export, e.g.
+    /// `http://collector:4318`. `None` (the default) disables trace export
+    /// entirely — the server then behaves exactly as it did before OTel was
+    /// added (logs only). Must be a plain `http://` URL: the exporter ships
+    /// with no TLS backend (see the workspace `Cargo.toml` note). Env:
+    /// `HELM_SERVER__OTLP_ENDPOINT`.
+    ///
+    /// NOTE: `main.rs` reads this same value directly from the environment for
+    /// the pre-config `telemetry::init` call (telemetry must be up before
+    /// `Config::load` so its own warnings are captured). This typed field is
+    /// the documented surface and is kept deliberately in sync — see main.rs.
+    #[serde(default)]
+    pub otlp_endpoint: Option<String>,
+
+    /// Head-based trace sampling ratio in `[0.0, 1.0]`. `1.0` (default) samples
+    /// every trace; `0.0` samples none. Only consulted when `otlp_endpoint` is
+    /// set. Env: `HELM_SERVER__OTLP_SAMPLE_RATIO`.
+    #[serde(default = "default_otlp_sample_ratio")]
+    pub otlp_sample_ratio: f64,
 }
 
 fn default_http_bind() -> String {
@@ -88,6 +108,9 @@ fn default_grpc_rate_per_sec() -> f64 {
 }
 fn default_agent_binaries_dir() -> PathBuf {
     "./agent-binaries".into()
+}
+fn default_otlp_sample_ratio() -> f64 {
+    1.0
 }
 fn default_ca_key() -> PathBuf {
     "./secrets/ca.key".into()
@@ -167,6 +190,8 @@ impl Config {
             grpc_rate_limit_burst: default_grpc_rate_burst(),
             grpc_rate_limit_per_sec: default_grpc_rate_per_sec(),
             agent_binaries_dir: default_agent_binaries_dir(),
+            otlp_endpoint: None,
+            otlp_sample_ratio: default_otlp_sample_ratio(),
         }
     }
 }
