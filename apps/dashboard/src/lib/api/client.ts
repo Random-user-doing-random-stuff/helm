@@ -120,10 +120,13 @@ export class HelmClient {
       headers: { ...this.headers(), ...(init.headers ?? {}) },
     });
     if (!res.ok) {
-      // 401 / 403 outside the auth endpoints: token is bad. Notify the
-      // hook (auth store clears the token), then throw the usual error so
-      // callers can also react if they care.
-      if ((res.status === 401 || res.status === 403) && !path.startsWith('/auth/')) {
+      // 401 outside the auth endpoints: the token is bad/expired. Notify the
+      // hook (auth store clears the token → layout redirects to /login).
+      // A 403 is different — the session is valid, the user just lacks the
+      // permission for this action. Clearing the token there would wrongly
+      // log the user out of an authorization failure, so we leave the
+      // session intact and let the caller surface the error.
+      if (res.status === 401 && !path.startsWith('/auth/')) {
         this.onUnauthorized?.();
       }
       const body = (await res.json().catch(() => ({}))) as { error?: string };
