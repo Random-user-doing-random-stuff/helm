@@ -753,7 +753,10 @@
     display: grid;
     grid-template-columns: 36px 18px 1.4fr 0.7fr 1fr 0.9fr 0.7fr 18px;
     gap: var(--s-5);
-    padding: var(--s-4) var(--s-6);
+    /* Vertical padding follows the density token (regular --s-4 / compact --s-3)
+       so the density toggle changes row rhythm here, not just in DataTable.
+       Horizontal gutter stays --s-6 — the page's intentional wider gutter. */
+    padding: var(--row-padding-y) var(--s-6);
     align-items: center;
   }
   .thead {

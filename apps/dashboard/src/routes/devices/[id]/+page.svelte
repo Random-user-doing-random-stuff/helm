@@ -835,7 +835,9 @@
     display: grid;
     grid-template-columns: 28px 1fr 1fr 60px 1fr 1fr;
     gap: var(--s-5);
-    padding: var(--s-4) var(--s-6);
+    /* Vertical padding follows the density token so compact↔regular changes the
+       command-table row rhythm (regular --s-4 / compact --s-3). */
+    padding: var(--row-padding-y) var(--s-6);
     background: var(--bg-1);
     border-bottom: 1px solid var(--line);
   }
@@ -863,7 +865,7 @@
     display: grid;
     grid-template-columns: 28px 1fr 1fr 60px 1fr 1fr;
     gap: var(--s-5);
-    padding: var(--s-4) var(--s-6);
+    padding: var(--row-padding-y) var(--s-6);
     background: transparent;
     border: none;
     cursor: default;
