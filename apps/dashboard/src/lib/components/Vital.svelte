@@ -44,7 +44,7 @@
 <div class="cell">
   {#if index}<span class="stamp idx">[{index}]</span>{/if}
   <span class="lbl">{label}</span>
-  <div class="value mono" style:color={valColor}>
+  <div class="value" style:color={valColor}>
     {value}
     {#if max != null}<span class="value-max">/{max}</span>{/if}
   </div>
@@ -82,12 +82,16 @@
     color: var(--fg-3);
   }
   .value {
+    /* Hero numerals: the cartography type spec reserves the display face
+       (Space Grotesk) for these, not mono. Tabular figures keep live values
+       from jittering as they tick. */
+    font-family: var(--f-display);
     font-feature-settings: 'tnum';
     font-variant-numeric: tabular-nums;
     font-size: var(--t-3xl);
-    font-weight: var(--weight-medium);
+    font-weight: var(--weight-semibold);
     line-height: 1;
-    letter-spacing: -0.01em;
+    letter-spacing: var(--tr-tight);
     margin-top: var(--s-4);
     display: flex;
     align-items: baseline;

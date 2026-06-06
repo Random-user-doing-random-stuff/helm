@@ -133,16 +133,7 @@ pub struct IssueCommandResp {
     pub status: &'static str,
 }
 
-const ALLOWED_KINDS: &[&str] = &[
-    "reboot",
-    "shutdown",
-    "restart_service",
-    "clear_tmp",
-    "update_agent",
-    "rotate_cert",
-    "run_script",
-    "collect_diagnostics",
-];
+use super::commands::ALLOWED_KINDS;
 
 /// Queue a command for delivery to a device. Requires role `operator` or higher.
 #[utoipa::path(
@@ -199,7 +190,8 @@ pub async fn issue_command(
     // (sha256/size/signature), so the device can't be pointed at arbitrary
     // bytes; other kinds pass through unchanged.
     let payload = super::commands::resolve_payload(&state, &req.kind, &req.payload).await?;
-    let payload_bytes = serde_json::to_vec(&payload).unwrap_or_else(|_| b"{}".to_vec());
+    let payload_bytes = serde_json::to_vec(&payload)
+        .map_err(|e| ApiError::Internal(anyhow::anyhow!("payload serialize: {e}")))?;
 
     let canonical = signing::canonical_command_bytes(
         &command_id.to_string(),

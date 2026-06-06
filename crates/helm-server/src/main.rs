@@ -9,7 +9,21 @@ use tokio_util::sync::CancellationToken;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let _ = dotenvy::dotenv();
-    telemetry::init("helm-server");
+
+    // Telemetry must be initialized BEFORE `config::Config::load()` so the
+    // warnings that `load()` emits (missing DATABASE_URL / JWT_SECRET, bad env)
+    // are captured. `load()` hasn't run yet, so the OTLP settings are read here
+    // straight from the environment rather than from the typed `Config`. The
+    // same values are also exposed as `cfg.otlp_endpoint` / `cfg.otlp_sample_ratio`
+    // (documented, typed surface) — this duplication is deliberate; keep them in
+    // sync. `None`/blank endpoint ⇒ log-only, exactly as before OTel existed.
+    let otlp_endpoint = std::env::var("HELM_SERVER__OTLP_ENDPOINT").ok();
+    let otlp_sample_ratio = std::env::var("HELM_SERVER__OTLP_SAMPLE_RATIO")
+        .ok()
+        .and_then(|s| s.parse::<f64>().ok())
+        .unwrap_or(1.0);
+    let telemetry_guard =
+        telemetry::init_with_otlp("helm-server", otlp_endpoint.as_deref(), otlp_sample_ratio);
 
     let cfg = Arc::new(config::Config::load()?);
 
@@ -103,6 +117,12 @@ async fn main() -> anyhow::Result<()> {
             );
         }
     }
+
+    // Flush and shut down the tracer provider last, after the tasks (and their
+    // final spans) have drained, so buffered spans reach the collector before
+    // the process exits. No-op when trace export is disabled.
+    telemetry_guard.shutdown();
+
     Ok(())
 }
 

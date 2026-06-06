@@ -26,6 +26,10 @@ impl Role {
         matches!(self, Self::Admin | Self::Owner)
     }
 
+    pub fn can_manage_config(self) -> bool {
+        matches!(self, Self::Admin | Self::Owner)
+    }
+
     #[allow(dead_code)] // wired up when device decommission endpoint lands
     pub fn can_decommission_device(self) -> bool {
         matches!(self, Self::Admin | Self::Owner)

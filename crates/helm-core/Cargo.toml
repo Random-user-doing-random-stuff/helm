@@ -15,6 +15,14 @@ chrono = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 
+# OpenTelemetry export lives here so the OTLP tracer layer is added to the same
+# subscriber registry as the fmt layer (see telemetry.rs). Off by default — only
+# active when an OTLP endpoint is configured.
+opentelemetry = { workspace = true }
+opentelemetry_sdk = { workspace = true }
+opentelemetry-otlp = { workspace = true }
+tracing-opentelemetry = { workspace = true }
+
 [dev-dependencies]
 proptest = { workspace = true }
 ed25519-dalek = { workspace = true }

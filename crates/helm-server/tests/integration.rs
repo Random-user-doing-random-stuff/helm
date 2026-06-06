@@ -1463,3 +1463,70 @@ async fn liveness_sweep_marks_stale_offline_and_touch_revives() {
     let again = devices::mark_stale_offline(&p, 60.0).await.unwrap();
     assert!(!again.iter().any(|(d, _)| *d == device));
 }
+
+// ── Auth: account lockout (security review) ──────────────────────────────────
+//
+// record_failed_login must (a) advance the counter atomically under concurrency
+// — the bug was N parallel failures all writing K+1, so the lock never tripped —
+// (b) lock at the threshold, and (c) forgive an expired lock instead of
+// re-locking the account on the user's first post-expiry mistake.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore]
+async fn login_lockout_atomic_increment_and_recovery() {
+    use helm_server::storage::users::record_failed_login;
+
+    let p = pool().await;
+    let tenant = make_tenant(&p).await;
+
+    // (a) 10 concurrent failures must advance the counter by 10 (a read-modify-
+    //     write would land on ~1). High threshold so it doesn't lock mid-race.
+    let racer = make_user(&p, tenant).await;
+    let mut handles = Vec::new();
+    for _ in 0..10 {
+        let pool = p.clone();
+        handles.push(tokio::spawn(async move {
+            record_failed_login(&pool, racer, 1000, 900.0)
+                .await
+                .unwrap();
+        }));
+    }
+    for h in handles {
+        h.await.unwrap();
+    }
+    let count: i32 = sqlx::query_scalar("SELECT failed_logins FROM helm.users WHERE id = $1")
+        .bind(racer)
+        .fetch_one(&p)
+        .await
+        .unwrap();
+    assert_eq!(
+        count, 10,
+        "10 concurrent failures must advance the counter by 10"
+    );
+
+    // (b) The counter climbs, then locks exactly at the threshold.
+    let user = make_user(&p, tenant).await;
+    for i in 1..=4 {
+        let (n, lock) = record_failed_login(&p, user, 5, 900.0).await.unwrap();
+        assert_eq!(n, i);
+        assert!(lock.is_none(), "must not lock before the threshold");
+    }
+    let (n, lock) = record_failed_login(&p, user, 5, 900.0).await.unwrap();
+    assert_eq!(n, 5);
+    assert!(
+        lock.expect("locked at threshold") > chrono::Utc::now(),
+        "lock is in the future"
+    );
+
+    // (c) Once the lock expires, the next failure restarts the count at 1 and
+    //     clears the lock — the user is NOT instantly re-locked (the old bug
+    //     computed 5+1 >= 5 and re-locked on a single mistake).
+    sqlx::query("UPDATE helm.users SET locked_until = now() - interval '1 minute' WHERE id = $1")
+        .bind(user)
+        .execute(&p)
+        .await
+        .unwrap();
+    let (n, lock) = record_failed_login(&p, user, 5, 900.0).await.unwrap();
+    assert_eq!(n, 1, "expired lock is forgiven — counter restarts at 1");
+    assert!(lock.is_none(), "one post-expiry mistake must not re-lock");
+}

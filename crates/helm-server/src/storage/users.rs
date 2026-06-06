@@ -154,3 +154,42 @@ pub async fn count_admins(pool: &PgPool, tenant_id: Uuid) -> sqlx::Result<i64> {
     .fetch_one(pool)
     .await
 }
+
+/// Atomically record a failed login attempt, locking the account for
+/// `lock_seconds` once `max_failed` consecutive failures is reached. Returns the
+/// new `(failed_logins, locked_until)`.
+///
+/// Done in a **single** SQL statement so concurrent failures can't race the
+/// counter: a read-modify-write would let N parallel attempts all read `K` and
+/// all write `K+1`, so a brute-forcer never trips the lock. An already-expired
+/// lock is forgiven here — the attempt counts as `1`, not `threshold+1` — so a
+/// user isn't instantly re-locked on their first mistake after a lockout lifts.
+/// (Callers reject requests whose lock is still in the future before reaching
+/// here, so `locked_until` is null or already in the past.)
+pub async fn record_failed_login(
+    pool: &PgPool,
+    user_id: Uuid,
+    max_failed: i32,
+    lock_seconds: f64,
+) -> sqlx::Result<(i32, Option<chrono::DateTime<chrono::Utc>>)> {
+    sqlx::query_as(
+        r#"UPDATE helm.users
+              SET failed_logins = CASE
+                      WHEN locked_until IS NOT NULL AND locked_until < now() THEN 1
+                      ELSE failed_logins + 1
+                  END,
+                  locked_until = CASE
+                      WHEN (CASE WHEN locked_until IS NOT NULL AND locked_until < now()
+                                 THEN 1 ELSE failed_logins + 1 END) >= $2
+                      THEN now() + make_interval(secs => $3)
+                      ELSE NULL
+                  END
+            WHERE id = $1
+           RETURNING failed_logins, locked_until"#,
+    )
+    .bind(user_id)
+    .bind(max_failed)
+    .bind(lock_seconds)
+    .fetch_one(pool)
+    .await
+}

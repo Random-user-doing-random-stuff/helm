@@ -154,12 +154,8 @@ async fn handle_command(
         return;
     };
     let timeout_at_s = cmd.timeout_at.as_ref().map(|t| t.seconds).unwrap_or(0);
-    let canonical = verify::canonical_bytes(
-        &cmd.id,
-        &kind_str(cmd.kind),
-        &cmd.payload_json,
-        timeout_at_s,
-    );
+    let canonical =
+        verify::canonical_bytes(&cmd.id, kind_str(cmd.kind), &cmd.payload_json, timeout_at_s);
     if !verify::verify(&key, &canonical, &cmd.signature) {
         send_ack(
             &tx,
@@ -273,9 +269,9 @@ async fn send_ack(
         .await;
 }
 
-fn kind_str(k: i32) -> String {
+fn kind_str(k: i32) -> &'static str {
     use helm_proto::v1::CommandKind as K;
-    let kind = match k {
+    match k {
         x if x == K::Reboot as i32 => "reboot",
         x if x == K::Shutdown as i32 => "shutdown",
         x if x == K::RestartService as i32 => "restart_service",
@@ -285,8 +281,7 @@ fn kind_str(k: i32) -> String {
         x if x == K::RunScript as i32 => "run_script",
         x if x == K::CollectDiagnostics as i32 => "collect_diagnostics",
         _ => "unspecified",
-    };
-    kind.to_string()
+    }
 }
 
 pub(crate) async fn build_channel(cfg: &Config) -> anyhow::Result<Channel> {

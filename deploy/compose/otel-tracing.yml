@@ -1,0 +1,27 @@
+# Local distributed-tracing backend for development.
+#
+# Jaeger all-in-one doubles as the OTLP collector AND the trace UI, so this is
+# all you need to view Helm's traces locally — no separate OpenTelemetry
+# Collector config required.
+#
+#   docker compose -f deploy/compose/otel-tracing.yml up -d
+#   HELM_SERVER__OTLP_ENDPOINT=http://localhost:4318 cargo run -p helm-server
+#   open http://localhost:16686   # Jaeger UI; service = "helm-server"
+#
+# The server speaks OTLP over HTTP/protobuf (port 4318). Port 4317 (OTLP/gRPC)
+# is exposed too for completeness but Helm does not use it. See
+# docs/adr/0007-observability-stack.md.
+
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    container_name: helm-jaeger
+    environment:
+      # Enable the built-in OTLP receivers (default-on in recent Jaeger, set
+      # explicitly so older tags work too).
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686" # Jaeger web UI
+      - "4318:4318" # OTLP/HTTP  — this is the one Helm exports to
+      - "4317:4317" # OTLP/gRPC  — unused by Helm, exposed for convenience
+    restart: unless-stopped

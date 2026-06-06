@@ -63,6 +63,11 @@ config = { workspace = true }
 
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
+# Context propagation only (extract inbound `traceparent` on HTTP + gRPC and
+# attach it as the parent of server spans). The SDK + OTLP exporter live in
+# helm-core; the server just needs the API + the tracing span extension.
+opentelemetry = { workspace = true }
+tracing-opentelemetry = { workspace = true }
 
 anyhow = { workspace = true }
 thiserror = { workspace = true }
