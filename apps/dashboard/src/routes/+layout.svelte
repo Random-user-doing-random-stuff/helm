@@ -14,6 +14,7 @@
   import HelmGlyph from '$lib/components/HelmGlyph.svelte';
   import Kbd from '$lib/components/Kbd.svelte';
   import CommandPalette from '$lib/components/CommandPalette.svelte';
+  import Drawer from '$lib/components/Drawer.svelte';
   import {
     LayoutGrid,
     Siren,
@@ -24,6 +25,7 @@
     Bell,
     User,
     LogOut,
+    Menu,
   } from '@lucide/svelte';
 
   let { children } = $props();
@@ -31,6 +33,9 @@
   let clockId: ReturnType<typeof setInterval> | null = null;
   let nowUtc = $state(utcStamp());
   let cmdOpen = $state(false);
+  // Mobile nav sheet — the rail is hidden ≤768px, so this exposes the same
+  // primary-nav targets through a bottom drawer behind a hamburger.
+  let navOpen = $state(false);
 
   onMount(() => {
     // Touch the theme + accent stores so their constructors run on the
@@ -331,24 +336,35 @@
 
       <!-- ── TopBar ─────────────────────────────────────────────── -->
       <header class="topbar">
-        <div class="topbar-text">
-          <div class="topbar-crumbs">
-            <span class="stamp">[{meta.stamp}]</span>
-            {#each crumbs as c, i (i)}
-              {@const href = crumbHref(c, i)}
-              {#if href}
-                <a class="stamp crumb crumb-link" {href}>{c}</a>
-              {:else}
-                <span class="stamp crumb">{c}</span>
-              {/if}
-              {#if i < crumbs.length - 1}
-                <span class="stamp crumb-sep">/</span>
-              {/if}
-            {/each}
-            <span class="stamp crumb-sep">·</span>
-            <span class="stamp" style="color: var(--fg-2);">{nowUtc}</span>
+        <div class="topbar-lead">
+          <button
+            type="button"
+            class="navtoggle"
+            aria-label="Open navigation"
+            aria-expanded={navOpen}
+            onclick={() => (navOpen = true)}
+          >
+            <Icon icon={Menu} size="sm" />
+          </button>
+          <div class="topbar-text">
+            <div class="topbar-crumbs">
+              <span class="stamp">[{meta.stamp}]</span>
+              {#each crumbs as c, i (i)}
+                {@const href = crumbHref(c, i)}
+                {#if href}
+                  <a class="stamp crumb crumb-link" {href}>{c}</a>
+                {:else}
+                  <span class="stamp crumb">{c}</span>
+                {/if}
+                {#if i < crumbs.length - 1}
+                  <span class="stamp crumb-sep">/</span>
+                {/if}
+              {/each}
+              <span class="stamp crumb-sep">·</span>
+              <span class="stamp" style="color: var(--fg-2);">{nowUtc}</span>
+            </div>
+            <h1 class="h-1 topbar-title">{meta.title}</h1>
           </div>
-          <h1 class="h-1 topbar-title">{meta.title}</h1>
         </div>
 
         <!-- Right-side actions: command-palette launcher, alert bell with
@@ -428,6 +444,28 @@
 {/if}
 
 <CommandPalette bind:open={cmdOpen} />
+
+<!-- Mobile nav sheet — same targets as the rail, shown ≤768px where the
+     rail is hidden. -->
+<Drawer bind:open={navOpen} side="bottom" title="Navigate" onclose={() => (navOpen = false)}>
+  {#snippet body()}
+    <nav class="mobilenav" aria-label="Primary navigation">
+      {#each nav as item (item.id)}
+        {@const current = item.match($page.url.pathname)}
+        <a
+          class="mobilenav-item"
+          href={item.href}
+          aria-current={current ? 'page' : undefined}
+          onclick={() => (navOpen = false)}
+        >
+          <Icon icon={item.icon} size="sm" />
+          <span class="mobilenav-label">{item.label}</span>
+          <span class="mobilenav-n stamp">{item.n}</span>
+        </a>
+      {/each}
+    </nav>
+  {/snippet}
+</Drawer>
 
 <ToastContainer />
 
@@ -636,8 +674,42 @@
     gap: 18px;
     flex-wrap: wrap;
   }
+  .topbar-lead {
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+    min-width: 0;
+  }
   .topbar-text {
     min-width: 0;
+  }
+  /* Hamburger — only present once the rail is hidden (≤768px). Opens the
+     mobile nav drawer. Square hairline button matching .iconbtn. */
+  .navtoggle {
+    display: none;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: var(--r-1);
+    color: var(--fg-1);
+    cursor: pointer;
+    place-items: center;
+    transition:
+      background var(--d-fast) var(--ease-out),
+      border-color var(--d-fast) var(--ease-out),
+      color var(--d-fast) var(--ease-out);
+  }
+  .navtoggle:hover {
+    background: var(--bg-1);
+    border-color: var(--line-2);
+    color: var(--fg);
+  }
+  @media (max-width: 768px) {
+    .navtoggle {
+      display: grid;
+    }
   }
   .topbar-crumbs {
     display: flex;
@@ -807,6 +879,46 @@
 
   main.bare {
     padding: 0;
+  }
+
+  /* ── Mobile nav (inside the bottom Drawer) ─────────────────────── */
+  .mobilenav {
+    display: flex;
+    flex-direction: column;
+  }
+  .mobilenav-item {
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+    padding: var(--s-5) var(--s-4);
+    color: var(--fg-1);
+    text-decoration: none;
+    border-bottom: 1px solid var(--line);
+    transition: background var(--d-fast) var(--ease-out);
+  }
+  .mobilenav-item:last-child {
+    border-bottom: none;
+  }
+  .mobilenav-item:hover,
+  .mobilenav-item:focus-visible {
+    background: var(--bg-1);
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .mobilenav-item[aria-current='page'] {
+    color: var(--fg);
+  }
+  .mobilenav-item[aria-current='page'] :global(svg) {
+    color: var(--accent);
+  }
+  .mobilenav-label {
+    flex: 1;
+    font-size: var(--t-base);
+    font-weight: var(--weight-medium);
+  }
+  .mobilenav-n {
+    color: var(--fg-3);
+    font-size: 10px;
   }
 
   /* Skip link — hidden until keyboard focus reveals it at the top-left,
