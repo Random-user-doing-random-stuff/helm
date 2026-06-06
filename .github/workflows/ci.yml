@@ -145,6 +145,11 @@ jobs:
 
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/helm
+      # bootstrap reads DATABASE_URL_MIGRATOR for migrations; without it the
+      # CLI falls back to its local-compose default (port 5433) and polls a
+      # port nothing listens on → "Postgres unreachable after 60s". The e2e
+      # service is a single superuser Postgres on 5432, so point both here.
+      DATABASE_URL_MIGRATOR: postgres://postgres:postgres@localhost:5432/helm
       HELM_SERVER__JWT_SECRET: ci-e2e-secret-not-for-production-use-only
       HELM_SERVER__INSECURE: "true"
       RUST_BACKTRACE: 1
