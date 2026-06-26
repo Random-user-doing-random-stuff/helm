@@ -4,7 +4,7 @@ async function login(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Email').fill('admin@helm.local');
   await page.getByLabel('Password', { exact: false }).fill('admin');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: /CONTINUE/i }).click();
   await expect(page).toHaveURL('/');
 }
 
@@ -12,14 +12,15 @@ test('non-destructive command flows through ConfirmDialog and toasts success', a
   await login(page);
 
   // Same guard as device-detail.spec — needs at least one device.
-  const firstRow = page.locator('tbody tr').first();
+  const firstRow = page.locator('.tr[role="row"]').first();
   if (!(await firstRow.isVisible().catch(() => false))) {
     test.skip(true, 'no devices in the fleet — run helmctl fake-fleet first');
   }
 
   await firstRow.click();
-  await page.getByRole('tab', { name: /Commands/ }).click();
-  await page.getByRole('button', { name: 'Clear /tmp' }).click();
+  await page.getByRole('button', { name: /COMMANDS/i }).click();
+  // Scope to the quick-actions grid; the history list below can match too.
+  await page.locator('.actions-grid').getByRole('button', { name: 'Clear /tmp' }).click();
 
   // ConfirmDialog opens.
   const dialog = page.getByRole('dialog');
@@ -36,17 +37,18 @@ test('non-destructive command flows through ConfirmDialog and toasts success', a
 test('destructive command requires typing the hostname to enable confirm', async ({ page }) => {
   await login(page);
 
-  const firstRow = page.locator('tbody tr').first();
+  const firstRow = page.locator('.tr[role="row"]').first();
   if (!(await firstRow.isVisible().catch(() => false))) {
     test.skip(true, 'no devices in the fleet — run helmctl fake-fleet first');
   }
 
   // Capture the hostname from the row's mono cell BEFORE clicking through.
-  const hostname = (await firstRow.locator('td.mono').first().innerText()).trim();
+  const hostname = (await firstRow.locator('.host-name').first().innerText()).trim();
 
   await firstRow.click();
-  await page.getByRole('tab', { name: /Commands/ }).click();
-  await page.getByRole('button', { name: 'Reboot' }).click();
+  await page.getByRole('button', { name: /COMMANDS/i }).click();
+  // Scope to the quick-actions grid; a "reboot …" history row also matches.
+  await page.locator('.actions-grid').getByRole('button', { name: 'Reboot' }).click();
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
