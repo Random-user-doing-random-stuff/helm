@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Test image only. Production agents ship as cross-compiled musl binaries.
 
-FROM rust:1.96-bookworm AS builder
+FROM rust:1.97-bookworm AS builder
 WORKDIR /build
 
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
