@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import ToastContainer from './ToastContainer.svelte';
-import { toast } from '$lib/stores/toast.svelte';
+import { toast } from '#lib/stores/toast.svelte';
 
 describe('<ToastContainer>', () => {
   beforeEach(() => {

@@ -1,21 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { helm, type Script, type ScriptInput } from '$lib/api/client';
-  import { toast } from '$lib/stores/toast.svelte';
-  import Button from '$lib/components/Button.svelte';
-  import Card from '$lib/components/Card.svelte';
-  import Badge from '$lib/components/Badge.svelte';
-  import Modal from '$lib/components/Modal.svelte';
-  import Form from '$lib/components/Form.svelte';
-  import FormField from '$lib/components/FormField.svelte';
-  import Input from '$lib/components/Input.svelte';
-  import Select from '$lib/components/Select.svelte';
-  import Checkbox from '$lib/components/Checkbox.svelte';
-  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
-  import Banner from '$lib/components/Banner.svelte';
-  import Skeleton from '$lib/components/Skeleton.svelte';
-  import Icon from '$lib/components/Icon.svelte';
+  import { helm, type Script, type ScriptInput } from '#lib/api/client';
+  import { toast } from '#lib/stores/toast.svelte';
+  import Button from '#lib/components/Button.svelte';
+  import Card from '#lib/components/Card.svelte';
+  import Badge from '#lib/components/Badge.svelte';
+  import Modal from '#lib/components/Modal.svelte';
+  import Form from '#lib/components/Form.svelte';
+  import FormField from '#lib/components/FormField.svelte';
+  import Input from '#lib/components/Input.svelte';
+  import Select from '#lib/components/Select.svelte';
+  import Checkbox from '#lib/components/Checkbox.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+  import EmptyState from '#lib/components/EmptyState.svelte';
+  import Banner from '#lib/components/Banner.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import Icon from '#lib/components/Icon.svelte';
   import { ScrollText, Plus, Pencil, Archive } from '@lucide/svelte';
 
   let scripts = $state<Script[]>([]);

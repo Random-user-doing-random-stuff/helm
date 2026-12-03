@@ -8,20 +8,20 @@
     type CommandHistory,
     type CommandKind,
     type AgentRelease,
-  } from '$lib/api/client';
-  import { live } from '$lib/stores/live.svelte';
-  import { toast } from '$lib/stores/toast.svelte';
-  import Divider from '$lib/components/Divider.svelte';
-  import Badge from '$lib/components/Badge.svelte';
-  import Skeleton from '$lib/components/Skeleton.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-  import StatCell from '$lib/components/StatCell.svelte';
-  import BigMetric from '$lib/components/BigMetric.svelte';
-  import InfoGrid from '$lib/components/InfoGrid.svelte';
-  import Segmented from '$lib/components/Segmented.svelte';
-  import SearchInput from '$lib/components/SearchInput.svelte';
-  import Select from '$lib/components/Select.svelte';
+  } from '#lib/api/client';
+  import { live } from '#lib/stores/live.svelte';
+  import { toast } from '#lib/stores/toast.svelte';
+  import Divider from '#lib/components/Divider.svelte';
+  import Badge from '#lib/components/Badge.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+  import StatCell from '#lib/components/StatCell.svelte';
+  import BigMetric from '#lib/components/BigMetric.svelte';
+  import InfoGrid from '#lib/components/InfoGrid.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
+  import SearchInput from '#lib/components/SearchInput.svelte';
+  import Select from '#lib/components/Select.svelte';
   import { ChevronRight, RefreshCw, HardDrive, Trash2, Power, PowerOff } from '@lucide/svelte';
 
   // ─────────────────────────────────────────────────────────────────

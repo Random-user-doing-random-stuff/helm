@@ -1,18 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { helm } from '$lib/api/client';
-  import { toast } from '$lib/stores/toast.svelte';
-  import Card from '$lib/components/Card.svelte';
-  import Button from '$lib/components/Button.svelte';
-  import Stepper from '$lib/components/Stepper.svelte';
-  import Input from '$lib/components/Input.svelte';
-  import FormField from '$lib/components/FormField.svelte';
-  import Banner from '$lib/components/Banner.svelte';
-  import Spinner from '$lib/components/Spinner.svelte';
-  import Badge from '$lib/components/Badge.svelte';
-  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+  import { helm } from '#lib/api/client';
+  import { toast } from '#lib/stores/toast.svelte';
+  import Card from '#lib/components/Card.svelte';
+  import Button from '#lib/components/Button.svelte';
+  import Stepper from '#lib/components/Stepper.svelte';
+  import Input from '#lib/components/Input.svelte';
+  import FormField from '#lib/components/FormField.svelte';
+  import Banner from '#lib/components/Banner.svelte';
+  import Spinner from '#lib/components/Spinner.svelte';
+  import Badge from '#lib/components/Badge.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
   import { ShieldCheck, ShieldOff } from '@lucide/svelte';
-  import Icon from '$lib/components/Icon.svelte';
+  import Icon from '#lib/components/Icon.svelte';
 
   type Step = 'idle' | 'scan' | 'verify' | 'done';
   let step = $state<Step>('idle');

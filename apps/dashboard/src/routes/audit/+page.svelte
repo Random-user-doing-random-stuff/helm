@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { helm, type AuditEntry } from '$lib/api/client';
-  import Divider from '$lib/components/Divider.svelte';
-  import Vital from '$lib/components/Vital.svelte';
-  import Skeleton from '$lib/components/Skeleton.svelte';
-  import Button from '$lib/components/Button.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import Segmented from '$lib/components/Segmented.svelte';
-  import SearchInput from '$lib/components/SearchInput.svelte';
+  import { helm, type AuditEntry } from '#lib/api/client';
+  import Divider from '#lib/components/Divider.svelte';
+  import Vital from '#lib/components/Vital.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import Button from '#lib/components/Button.svelte';
+  import EmptyState from '#lib/components/EmptyState.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
+  import SearchInput from '#lib/components/SearchInput.svelte';
   import { ScrollText, Download } from '@lucide/svelte';
 
   let entries = $state<AuditEntry[]>([]);

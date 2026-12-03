@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { helm, type Tenant } from '$lib/api/client';
-  import Card from '$lib/components/Card.svelte';
-  import Badge from '$lib/components/Badge.svelte';
-  import ProgressBar from '$lib/components/ProgressBar.svelte';
-  import Banner from '$lib/components/Banner.svelte';
-  import Skeleton from '$lib/components/Skeleton.svelte';
+  import { helm, type Tenant } from '#lib/api/client';
+  import Card from '#lib/components/Card.svelte';
+  import Badge from '#lib/components/Badge.svelte';
+  import ProgressBar from '#lib/components/ProgressBar.svelte';
+  import Banner from '#lib/components/Banner.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
 
   let tenant = $state<Tenant | null>(null);
   let loading = $state(true);

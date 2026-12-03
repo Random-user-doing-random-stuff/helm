@@ -1,16 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import Button from '$lib/components/Button.svelte';
-  import Divider from '$lib/components/Divider.svelte';
-  import Badge from '$lib/components/Badge.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import Segmented from '$lib/components/Segmented.svelte';
-  import { auth } from '$lib/stores/auth.svelte';
-  import { theme, type Theme } from '$lib/stores/theme.svelte';
-  import { accent, type Accent } from '$lib/stores/accent.svelte';
-  import { tenant } from '$lib/stores/tenant.svelte';
-  import { helm, type User } from '$lib/api/client';
+  import Button from '#lib/components/Button.svelte';
+  import Divider from '#lib/components/Divider.svelte';
+  import Badge from '#lib/components/Badge.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
+  import { auth } from '#lib/stores/auth.svelte';
+  import { theme, type Theme } from '#lib/stores/theme.svelte';
+  import { accent, type Accent } from '#lib/stores/accent.svelte';
+  import { tenant } from '#lib/stores/tenant.svelte';
+  import { helm, type User } from '#lib/api/client';
   import { LogOut, ChevronRight } from '@lucide/svelte';
 
   // The cartography settings is a flat hairline screen, not a hub of

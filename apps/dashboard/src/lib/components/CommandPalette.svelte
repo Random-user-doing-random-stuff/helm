@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { focusTrap } from '$lib/actions/focusTrap';
+  import { focusTrap } from '#lib/actions/focusTrap';
   import Icon from './Icon.svelte';
   import Kbd from './Kbd.svelte';
   import StatusDot from './StatusDot.svelte';
-  import { fleet } from '$lib/stores/fleet.svelte';
+  import { fleet } from '#lib/stores/fleet.svelte';
   import {
     Search,
     LayoutGrid,

@@ -1,23 +1,23 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
-  import { helm, type Device, type CommandKind } from '$lib/api/client';
-  import { live } from '$lib/stores/live.svelte';
-  import { fleet } from '$lib/stores/fleet.svelte';
-  import { toast } from '$lib/stores/toast.svelte';
-  import Divider from '$lib/components/Divider.svelte';
-  import Vital from '$lib/components/Vital.svelte';
-  import MetricBar from '$lib/components/MetricBar.svelte';
-  import StatusDot from '$lib/components/StatusDot.svelte';
-  import Badge from '$lib/components/Badge.svelte';
-  import Skeleton from '$lib/components/Skeleton.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
-  import Button from '$lib/components/Button.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-  import Select from '$lib/components/Select.svelte';
-  import Segmented from '$lib/components/Segmented.svelte';
-  import SearchInput from '$lib/components/SearchInput.svelte';
+  import { helm, type Device, type CommandKind } from '#lib/api/client';
+  import { live } from '#lib/stores/live.svelte';
+  import { fleet } from '#lib/stores/fleet.svelte';
+  import { toast } from '#lib/stores/toast.svelte';
+  import Divider from '#lib/components/Divider.svelte';
+  import Vital from '#lib/components/Vital.svelte';
+  import MetricBar from '#lib/components/MetricBar.svelte';
+  import StatusDot from '#lib/components/StatusDot.svelte';
+  import Badge from '#lib/components/Badge.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import EmptyState from '#lib/components/EmptyState.svelte';
+  import Button from '#lib/components/Button.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+  import Select from '#lib/components/Select.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
+  import SearchInput from '#lib/components/SearchInput.svelte';
   import {
     Server,
     Search,

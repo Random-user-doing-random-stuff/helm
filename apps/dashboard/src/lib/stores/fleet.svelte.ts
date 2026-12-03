@@ -3,7 +3,7 @@
 // counts read from, so they show real state immediately instead of
 // waiting for a status event (which only fires on state CHANGE).
 
-import { helm, type Device } from '$lib/api/client';
+import { helm, type Device } from '#lib/api/client';
 import { live } from './live.svelte';
 
 export type CartStatus = 'ok' | 'warn' | 'crit' | 'unk';

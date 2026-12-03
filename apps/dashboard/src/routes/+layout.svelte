@@ -1,20 +1,20 @@
 <script lang="ts">
-  import '$lib/../app.css';
+  import '#lib/../app.css';
   import { onMount, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
-  import { auth } from '$lib/stores/auth.svelte';
-  import { live } from '$lib/stores/live.svelte';
-  import { theme } from '$lib/stores/theme.svelte';
-  import { accent } from '$lib/stores/accent.svelte';
-  import { tenant } from '$lib/stores/tenant.svelte';
-  import { fleet } from '$lib/stores/fleet.svelte';
-  import ToastContainer from '$lib/components/ToastContainer.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import HelmGlyph from '$lib/components/HelmGlyph.svelte';
-  import Kbd from '$lib/components/Kbd.svelte';
-  import CommandPalette from '$lib/components/CommandPalette.svelte';
-  import Drawer from '$lib/components/Drawer.svelte';
+  import { auth } from '#lib/stores/auth.svelte';
+  import { live } from '#lib/stores/live.svelte';
+  import { theme } from '#lib/stores/theme.svelte';
+  import { accent } from '#lib/stores/accent.svelte';
+  import { tenant } from '#lib/stores/tenant.svelte';
+  import { fleet } from '#lib/stores/fleet.svelte';
+  import ToastContainer from '#lib/components/ToastContainer.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import HelmGlyph from '#lib/components/HelmGlyph.svelte';
+  import Kbd from '#lib/components/Kbd.svelte';
+  import CommandPalette from '#lib/components/CommandPalette.svelte';
+  import Drawer from '#lib/components/Drawer.svelte';
   import {
     LayoutGrid,
     Siren,

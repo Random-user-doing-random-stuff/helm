@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { theme, type Theme } from '$lib/stores/theme.svelte';
+  import { theme, type Theme } from '#lib/stores/theme.svelte';
   import Icon from './Icon.svelte';
   import { Sun, Moon, Monitor } from '@lucide/svelte';
 
