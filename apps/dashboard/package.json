@@ -18,20 +18,14 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.61.0",
     "@sveltejs/adapter-node": "^6.0.0",
-    "@sveltejs/kit": "^3.0.0",
+    "@sveltejs/kit": "^3.1.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/svelte": "^5.4.2",
-<<<<<<< HEAD
     "@types/node": "^26.1.1",
-    "eslint": "^10.6.0",
-    "eslint-plugin-svelte": "^3.20.0",
-=======
-    "@types/node": "^26.0.1",
     "eslint": "^10.7.0",
     "eslint-plugin-svelte": "^3.22.0",
->>>>>>> origin/dependabot/npm_and_yarn/apps/dashboard/lint-format-967221c28b
     "globals": "^17.7.0",
     "jsdom": "^29.1.1",
     "prettier": "^3.9.6",
@@ -39,17 +33,10 @@
     "svelte": "^5.57.1",
     "svelte-check": "^4.7.6",
     "tslib": "^2.7.0",
-<<<<<<< HEAD
-    "typescript": "^7.0.2",
-    "typescript-eslint": "^8.61.0",
-    "vite": "^8.1.5",
-    "vitest": "^4.1.10"
-=======
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.65.0",
-    "vite": "^8.1.0",
-    "vitest": "^4.1.9"
->>>>>>> origin/dependabot/npm_and_yarn/apps/dashboard/typescript-eslint-8.65.0
+    "vite": "^8.4.1",
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "@lucide/svelte": "^1.27.0",

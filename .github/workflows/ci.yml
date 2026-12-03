@@ -80,7 +80,7 @@ jobs:
         # Version is picked up from `packageManager` in package.json
         # (per pnpm/action-setup v6 requirements).
       - uses: actions/setup-node@v7
-        with: { node-version: 20, cache: pnpm }
+        with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: vitest
         run: pnpm --filter dashboard test
@@ -159,14 +159,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { key: e2e }
-<<<<<<< HEAD
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-=======
       - uses: pnpm/action-setup@v6.0.9
-      - uses: actions/setup-node@v6
->>>>>>> origin/dependabot/github_actions/pnpm/action-setup-6.0.9
-        with: { node-version: 20, cache: pnpm }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
 
       - run: pnpm install --frozen-lockfile
 

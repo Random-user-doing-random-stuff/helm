@@ -42,8 +42,8 @@ hyper = "1"
 
 # OpenAPI: utoipa generates the spec from annotations on handlers + DTOs,
 # and utoipa-swagger-ui serves a self-hosted Swagger UI at /docs.
-utoipa = { version = "5", features = ["axum_extras", "chrono", "uuid"] }
-utoipa-swagger-ui = { version = "9", features = ["axum"] }
+utoipa = { version = "6", features = ["axum_extras", "chrono", "uuid"] }
+utoipa-swagger-ui = { version = "10.0.2", features = ["axum"] }
 
 # db
 sqlx = { version = "0.9", features = [

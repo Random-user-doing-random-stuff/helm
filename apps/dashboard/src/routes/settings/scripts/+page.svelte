@@ -248,8 +248,7 @@
                 bind:value={formValues.content}
                 rows="14"
                 spellcheck="false"
-                placeholder={`#!/bin/sh\nset -eu\necho "hello from $(hostname)"`}
-              ></textarea>
+                placeholder={`#!/bin/sh\nset -eu\necho "hello from $(hostname)"`}></textarea>
             </FormField>
           </div>
         </div>
