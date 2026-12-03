@@ -2,7 +2,6 @@ import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import ts from 'typescript-eslint';
-import svelteConfig from './svelte.config.js';
 
 // Flat config (ESLint 9/10 — the legacy .eslintrc format is gone). Stack:
 // @eslint/js + typescript-eslint (non-type-checked: fast, no project graph) +
@@ -51,14 +50,12 @@ export default ts.config(
   },
   {
     // Parse <script lang="ts"> in .svelte (and .svelte.ts/.js runes modules)
-    // with the TS parser, and hand the svelte config to the parser so it
-    // understands runes + the $lib alias.
+    // with the TS parser.
     files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
     languageOptions: {
       parserOptions: {
         parser: ts.parser,
         extraFileExtensions: ['.svelte'],
-        svelteConfig,
       },
     },
   },

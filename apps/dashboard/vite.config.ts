@@ -1,11 +1,15 @@
+import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 import pkg from './package.json' with { type: 'json' };
 
 const isTest = !!process.env.VITEST;
 
 export default defineConfig({
-  plugins: [sveltekit()],
+  // SvelteKit 3 takes its config here (svelte.config.js is no longer read).
+  // `$lib` -> src/lib is built in, so no alias is needed.
+  plugins: [sveltekit({ adapter: adapter(), preprocess: vitePreprocess() })],
   // Compile-time substitution so `__APP_VERSION__` resolves to the
   // current package.json version. Used by the rail footer stamp; keeps
   // the version we ship in sync with what's tagged.
