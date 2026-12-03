@@ -171,8 +171,11 @@ jobs:
         # poll for readiness instead of timing out the migration pool.
         run: cargo run -p helm-cli -- bootstrap
 
-      - name: Build server
-        run: cargo build -p helm-server --release
+      - name: Build server + helmctl
+        # helmctl must be built in release too: the bootstrap step above only
+        # produced target/debug/helmctl, so the fake-fleet step below used to
+        # fail with "No such file or directory" and the device specs skipped.
+        run: cargo build -p helm-server -p helm-cli --release
 
       - name: Start helm-server in background
         run: |
@@ -188,9 +191,13 @@ jobs:
 
       - name: Spawn a small fake fleet for the device-detail specs
         run: |
-          ./target/release/helmctl fake-fleet --count 3 &
+          ./target/release/helmctl fake-fleet --count 3 > /tmp/fake-fleet.log 2>&1 &
           echo $! > /tmp/fake-fleet.pid
           sleep 5
+          # Backgrounded with &, so a crash would otherwise go unnoticed.
+          if ! kill -0 "$(cat /tmp/fake-fleet.pid)" 2>/dev/null; then
+            echo "fake-fleet exited early:"; cat /tmp/fake-fleet.log; exit 1
+          fi
 
       - name: Run e2e
         run: pnpm --filter dashboard test:e2e
@@ -200,6 +207,7 @@ jobs:
         run: |
           kill $(cat /tmp/fake-fleet.pid) 2>/dev/null || true
           kill $(cat /tmp/helm-server.pid) 2>/dev/null || true
+          echo "── fake-fleet log (tail) ──"; tail -n 50 /tmp/fake-fleet.log 2>/dev/null || true
 
       - name: Upload Playwright report on failure
         if: failure()
