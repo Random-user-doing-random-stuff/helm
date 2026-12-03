@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import EmptyState from '#lib/components/EmptyState.svelte';
   import Button from '#lib/components/Button.svelte';
   import { CircleAlert, FileQuestion } from '@lucide/svelte';
 
-  const status = $derived($page.status);
+  const status = $derived(page.status);
   const isNotFound = $derived(status === 404);
-  const message = $derived($page.error?.message);
+  const message = $derived(page.error?.message);
 
   const title = $derived(
     isNotFound

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { helm } from '#lib/api/client';
   import { auth } from '#lib/stores/auth.svelte';
   import HelmGlyph from '#lib/components/HelmGlyph.svelte';
@@ -31,7 +31,7 @@
   // start with `/` but not `//`) so a crafted `?next=https://attacker` is
   // ignored — closes the open-redirect class of bug.
   const nextUrl = $derived.by(() => {
-    const raw = $page.url.searchParams.get('next');
+    const raw = page.url.searchParams.get('next');
     if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/';
     return raw;
   });

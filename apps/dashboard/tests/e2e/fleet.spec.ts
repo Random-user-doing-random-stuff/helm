@@ -1,47 +1,38 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { devicesGrid, login } from './helpers';
 
-async function login(page: Page) {
-  await page.goto('/login');
-  await page.getByLabel('Email').fill('admin@helm.local');
-  await page.getByLabel('Password', { exact: false }).fill('admin');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL('/');
-}
-
-test('fleet page shows KPI row and devices table or empty state', async ({ page }) => {
+test('fleet page shows vitals and the devices grid or empty state', async ({ page }) => {
   await login(page);
 
-  // KPIs always render — even on an empty fleet (all zeros).
-  await expect(page.getByText('Online', { exact: false })).toBeVisible();
-  await expect(page.getByText('Degraded', { exact: false })).toBeVisible();
-  await expect(page.getByText('Critical', { exact: false })).toBeVisible();
-  await expect(page.getByText('Offline', { exact: false })).toBeVisible();
+  // Vitals always render — even on an empty fleet (all zeros).
+  for (const label of ['ONLINE', 'DEGRADED', 'CRITICAL']) {
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  }
 
-  // Either we see the table (with fake-fleet running) or the empty state.
-  const tableOrEmpty = page
-    .getByRole('table')
-    .or(page.getByRole('heading', { name: /No devices yet/ }));
-  await expect(tableOrEmpty).toBeVisible();
+  // Either the grid (with fake-fleet running) or the empty state.
+  await expect(devicesGrid(page).or(page.getByText('No devices yet'))).toBeVisible();
 });
 
-test('clicking a status KPI filters the table', async ({ page }) => {
+test('status pills switch the active filter', async ({ page }) => {
   await login(page);
-  // We don't assume any device exists. Just confirm the KPI is clickable
-  // and toggles a data attribute — the filter logic itself is unit-tested.
-  const onlineKpi = page.getByRole('button', { name: /Online/ }).first();
-  // The KPI is only rendered as a button when onclick is wired (it is).
-  if (await onlineKpi.isVisible()) {
-    await onlineKpi.click();
-    // Re-clicking unfilters.
-    await onlineKpi.click();
-  }
+
+  const pills = page.getByRole('group', { name: 'Filter nodes by status' });
+  const all = pills.getByRole('button', { name: /^ALL/ });
+  const ok = pills.getByRole('button', { name: /^OK/ });
+
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await ok.click();
+  await expect(ok).toHaveAttribute('aria-pressed', 'true');
+  await expect(all).toHaveAttribute('aria-pressed', 'false');
+  await all.click();
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('search input is wired and updates the filter', async ({ page }) => {
   await login(page);
-  const search = page.getByPlaceholder(/Search hostname/);
+  const search = page.getByPlaceholder(/filter hostname/);
   await expect(search).toBeVisible();
   await search.fill('definitely-not-a-real-host-xyz');
-  // No devices match, so the "No devices match" empty state is shown.
-  await expect(page.getByText(/No devices match|No devices yet/)).toBeVisible();
+  // Nothing matches: either the no-match state or the empty-fleet state.
+  await expect(page.getByText(/NO MATCH|No devices yet/)).toBeVisible();
 });
