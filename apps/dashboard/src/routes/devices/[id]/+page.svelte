@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import {
     helm,
     type Device,
@@ -57,7 +57,7 @@
 
   // The [id] route guarantees the param; assert it so it's `string`, not
   // `string | undefined` (noUncheckedIndexedAccess), for the calls below.
-  const deviceId = $derived($page.params.id!);
+  const deviceId = $derived(page.params.id!);
   // Collapse the verbose Rust target triple to something readable in the picker.
   function friendlyArch(triple: string): string {
     if (triple.includes('aarch64')) return 'ARM64';

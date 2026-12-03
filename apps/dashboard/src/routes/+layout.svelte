@@ -2,7 +2,7 @@
   import '#lib/../app.css';
   import { onMount, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
   import { auth } from '#lib/stores/auth.svelte';
   import { live } from '#lib/stores/live.svelte';
   import { theme } from '#lib/stores/theme.svelte';
@@ -100,10 +100,10 @@
   // `isAuthenticated` getter) gives a single tracked dep.
   // ─────────────────────────────────────────────────────────────────
   $effect(() => {
-    const path = $page.url.pathname;
+    const path = page.url.pathname;
     if (path.startsWith('/login')) return;
     if (auth.isAuthenticated) return;
-    const next = encodeURIComponent(path + $page.url.search);
+    const next = encodeURIComponent(path + page.url.search);
     goto(`/login?next=${next}`, { replaceState: true });
   });
 
@@ -170,7 +170,7 @@
     },
   ];
 
-  const isLogin = $derived($page.url.pathname.startsWith('/login'));
+  const isLogin = $derived(page.url.pathname.startsWith('/login'));
 
   // ─────────────────────────────────────────────────────────────────
   // TopBar metadata derived from current path + tenant slug. The
@@ -204,7 +204,7 @@
     return { stamp: 'HELM', title: 'Helm', tail: [] };
   }
 
-  const meta = $derived(metaFor($page.url.pathname));
+  const meta = $derived(metaFor(page.url.pathname));
   const tenantSlug = $derived(tenant.current?.slug ?? '—');
   const crumbs = $derived([tenantSlug, ...meta.tail]);
 
@@ -269,7 +269,7 @@
 
       <nav class="rail-nav">
         {#each nav as item (item.id)}
-          {@const current = item.match($page.url.pathname)}
+          {@const current = item.match(page.url.pathname)}
           <a
             class="rail-item"
             href={item.href}
@@ -451,7 +451,7 @@
   {#snippet body()}
     <nav class="mobilenav" aria-label="Primary navigation">
       {#each nav as item (item.id)}
-        {@const current = item.match($page.url.pathname)}
+        {@const current = item.match(page.url.pathname)}
         <a
           class="mobilenav-item"
           href={item.href}
