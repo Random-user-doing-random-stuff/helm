@@ -1,15 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { helm, type Alert } from '$lib/api/client';
-  import Divider from '$lib/components/Divider.svelte';
-  import Badge from '$lib/components/Badge.svelte';
-  import Skeleton from '$lib/components/Skeleton.svelte';
-  import Button from '$lib/components/Button.svelte';
-  import Icon from '$lib/components/Icon.svelte';
-  import SevTile from '$lib/components/SevTile.svelte';
-  import Segmented from '$lib/components/Segmented.svelte';
-  import SearchInput from '$lib/components/SearchInput.svelte';
+  import { helm, type Alert } from '#lib/api/client';
+  import Divider from '#lib/components/Divider.svelte';
+  import Badge from '#lib/components/Badge.svelte';
+  import Skeleton from '#lib/components/Skeleton.svelte';
+  import Button from '#lib/components/Button.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import SevTile from '#lib/components/SevTile.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
+  import SearchInput from '#lib/components/SearchInput.svelte';
   import { Bell, Check, CheckCheck, BellOff, Settings2, ArrowRight, Server } from '@lucide/svelte';
 
   let alerts = $state<Alert[]>([]);

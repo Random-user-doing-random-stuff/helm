@@ -1,4 +1,4 @@
-@import '$lib/tokens/index.css';
+@import './lib/tokens/index.css';
 
 * {
   box-sizing: border-box;

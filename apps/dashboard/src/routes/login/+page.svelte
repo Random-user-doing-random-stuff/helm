@@ -2,11 +2,11 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
-  import { helm } from '$lib/api/client';
-  import { auth } from '$lib/stores/auth.svelte';
-  import HelmGlyph from '$lib/components/HelmGlyph.svelte';
-  import Button from '$lib/components/Button.svelte';
-  import Icon from '$lib/components/Icon.svelte';
+  import { helm } from '#lib/api/client';
+  import { auth } from '#lib/stores/auth.svelte';
+  import HelmGlyph from '#lib/components/HelmGlyph.svelte';
+  import Button from '#lib/components/Button.svelte';
+  import Icon from '#lib/components/Icon.svelte';
   import { Mail, Lock, KeyRound, ArrowRight } from '@lucide/svelte';
 
   // Two-step flow. The MFA step appears either because the server tells us

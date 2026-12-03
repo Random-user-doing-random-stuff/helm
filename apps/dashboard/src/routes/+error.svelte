@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
-  import EmptyState from '$lib/components/EmptyState.svelte';
-  import Button from '$lib/components/Button.svelte';
+  import EmptyState from '#lib/components/EmptyState.svelte';
+  import Button from '#lib/components/Button.svelte';
   import { CircleAlert, FileQuestion } from '@lucide/svelte';
 
   const status = $derived($page.status);

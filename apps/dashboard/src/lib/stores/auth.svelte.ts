@@ -1,5 +1,5 @@
 // Auth state as a runes-based store.
-import { helm } from '$lib/api/client';
+import { helm } from '#lib/api/client';
 
 class AuthStore {
   token = $state<string | null>(null);

@@ -2,7 +2,7 @@
 // StatusBar `TNT:...`) and by the Settings page. Reactive — refreshes on
 // auth.token change.
 
-import { helm, type Tenant } from '$lib/api/client';
+import { helm, type Tenant } from '#lib/api/client';
 
 class TenantStore {
   current = $state<Tenant | null>(null);

@@ -1,22 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { helm, type AlertRule, type AlertRuleInput } from '$lib/api/client';
-  import { toast } from '$lib/stores/toast.svelte';
-  import Button from '$lib/components/Button.svelte';
-  import Card from '$lib/components/Card.svelte';
-  import Badge from '$lib/components/Badge.svelte';
-  import Modal from '$lib/components/Modal.svelte';
-  import Form from '$lib/components/Form.svelte';
-  import FormField from '$lib/components/FormField.svelte';
-  import Input from '$lib/components/Input.svelte';
-  import Select from '$lib/components/Select.svelte';
-  import Checkbox from '$lib/components/Checkbox.svelte';
-  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-  import EmptyState from '$lib/components/EmptyState.svelte';
-  import Spinner from '$lib/components/Spinner.svelte';
-  import Banner from '$lib/components/Banner.svelte';
+  import { helm, type AlertRule, type AlertRuleInput } from '#lib/api/client';
+  import { toast } from '#lib/stores/toast.svelte';
+  import Button from '#lib/components/Button.svelte';
+  import Card from '#lib/components/Card.svelte';
+  import Badge from '#lib/components/Badge.svelte';
+  import Modal from '#lib/components/Modal.svelte';
+  import Form from '#lib/components/Form.svelte';
+  import FormField from '#lib/components/FormField.svelte';
+  import Input from '#lib/components/Input.svelte';
+  import Select from '#lib/components/Select.svelte';
+  import Checkbox from '#lib/components/Checkbox.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+  import EmptyState from '#lib/components/EmptyState.svelte';
+  import Spinner from '#lib/components/Spinner.svelte';
+  import Banner from '#lib/components/Banner.svelte';
   import { Bell, Plus, Pencil, Trash2 } from '@lucide/svelte';
-  import Icon from '$lib/components/Icon.svelte';
+  import Icon from '#lib/components/Icon.svelte';
 
   let rules = $state<AlertRule[]>([]);
   let loading = $state(true);
