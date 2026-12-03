@@ -23,12 +23,18 @@
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/svelte": "^5.4.2",
+<<<<<<< HEAD
     "@types/node": "^26.1.1",
     "eslint": "^10.6.0",
     "eslint-plugin-svelte": "^3.20.0",
+=======
+    "@types/node": "^26.0.1",
+    "eslint": "^10.7.0",
+    "eslint-plugin-svelte": "^3.22.0",
+>>>>>>> origin/dependabot/npm_and_yarn/apps/dashboard/lint-format-967221c28b
     "globals": "^17.7.0",
     "jsdom": "^29.1.1",
-    "prettier": "^3.9.3",
+    "prettier": "^3.9.6",
     "prettier-plugin-svelte": "^4.1.1",
     "svelte": "^5.56.6",
     "svelte-check": "^4.7.3",
