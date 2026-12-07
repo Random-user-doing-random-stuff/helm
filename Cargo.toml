@@ -62,10 +62,10 @@ rusqlite = { version = "0.39", features = ["bundled"] }
 rustls = "0.23"
 rustls-pemfile = "2"
 rcgen = { version = "0.14", features = ["x509-parser"] }
-argon2 = "0.5"
-jsonwebtoken = { version = "10", features = ["rust_crypto"] }
+argon2 = "0.6"
+jsonwebtoken = { version = "11", features = ["rust_crypto"] }
 ring = "0.17"
-ed25519-dalek = { version = "2", features = ["rand_core"] }
+ed25519-dalek = { version = "3", features = ["rand_core"] }
 sha2 = "0.11"
 hex = "0.4"
 base64 = "0.22"
