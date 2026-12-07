@@ -85,14 +85,14 @@ tracing-appender = "0.2"
 # reqwest TLS backend would drag in either native-tls (a system dep the project
 # avoids) or a second rustls crypto provider (aws-lc-rs). Verified single tonic
 # /rustls/reqwest via `cargo tree -d`.
-opentelemetry = "0.32"
-opentelemetry_sdk = "0.32"
-opentelemetry-otlp = { version = "0.32", default-features = false, features = [
+opentelemetry = "0.33"
+opentelemetry_sdk = "0.33"
+opentelemetry-otlp = { version = "0.33", default-features = false, features = [
     "trace",
     "http-proto",
     "reqwest-blocking-client",
 ] }
-tracing-opentelemetry = "0.33"
+tracing-opentelemetry = "0.34"
 
 # serde / config
 serde = { version = "1", features = ["derive"] }
